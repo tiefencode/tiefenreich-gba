@@ -93,51 +93,18 @@ namespace
 
     [[nodiscard]] const bn::sprite_item& item_of(game::Look look)
     {
-        switch(look)
-        {
-        case game::Look::arch:
-            return bn::sprite_items::arch;
-        case game::Look::banner:
-            return bn::sprite_items::banner;
-        case game::Look::barrel:
-            return bn::sprite_items::barrel;
-        case game::Look::block_moss:
-            return bn::sprite_items::block_moss;
-        case game::Look::block_overgrown:
-            return bn::sprite_items::block_overgrown;
-        case game::Look::block_stack:
-            return bn::sprite_items::block_stack;
-        case game::Look::column_base:
-            return bn::sprite_items::column_base;
-        case game::Look::column_stump:
-            return bn::sprite_items::column_stump;
-        case game::Look::pillar_cross:
-            return bn::sprite_items::pillar_cross;
-        case game::Look::pillar_vine:
-            return bn::sprite_items::pillar_vine;
-        case game::Look::pots:
-            return bn::sprite_items::pots;
-        case game::Look::rock_spire:
-            return bn::sprite_items::rock_spire;
-        case game::Look::rocks_pile:
-            return bn::sprite_items::rocks_pile;
-        case game::Look::rocks_small:
-            return bn::sprite_items::rocks_small;
-        case game::Look::ruin_fern:
-            return bn::sprite_items::ruin_fern;
-        case game::Look::sarcophagus:
-            return bn::sprite_items::sarcophagus;
-        case game::Look::statue_niche:
-            return bn::sprite_items::statue_niche;
-        case game::Look::tablet:
-            return bn::sprite_items::tablet;
-        case game::Look::wall_broken:
-            return bn::sprite_items::wall_broken;
-        case game::Look::wall_niche:
-            return bn::sprite_items::wall_niche;
-        default:
-            return bn::sprite_items::crate;
-        }
+        // In the order of game::Look
+        static constexpr const bn::sprite_item* items[] = {
+            &bn::sprite_items::arch, &bn::sprite_items::banner, &bn::sprite_items::barrel,
+            &bn::sprite_items::block_moss, &bn::sprite_items::block_overgrown, &bn::sprite_items::block_stack,
+            &bn::sprite_items::column_base, &bn::sprite_items::column_stump, &bn::sprite_items::crate,
+            &bn::sprite_items::pillar_cross, &bn::sprite_items::pillar_vine, &bn::sprite_items::pots,
+            &bn::sprite_items::rock_spire, &bn::sprite_items::rocks_pile, &bn::sprite_items::rocks_small,
+            &bn::sprite_items::ruin_fern, &bn::sprite_items::sarcophagus, &bn::sprite_items::statue_niche,
+            &bn::sprite_items::tablet, &bn::sprite_items::wall_broken, &bn::sprite_items::wall_niche,
+        };
+        static_assert(sizeof(items) / sizeof(items[0]) == int(game::Look::wall_niche) + 1);
+        return *items[int(look)];
     }
 
     [[nodiscard]] bn::sprite_ptr placed(const bn::sprite_item& item, const bn::camera_ptr& camera, int order = 0)
@@ -175,8 +142,8 @@ namespace
             return hurt_row * 4 + (player.hurt > 7 ? 0 : 1);
         }
 
-        const int view = player.facing == game::Facing::down ? idle_front :
-                         player.facing == game::Facing::up ? idle_back : idle_right;
+        const int view = player.facing == game::Side::down ? idle_front :
+                         player.facing == game::Side::up ? idle_back : idle_right;
 
         const int since_attack = armed ? player.since_shot : player.since_swing;
 
@@ -208,7 +175,7 @@ namespace
             return 9 + bn::min((game::attack_frames - enemy.attack) / 8, 2);
         }
 
-        return (enemy.facing == game::Facing::down ? 0 : enemy.facing == game::Facing::up ? 2 : 1) * 3 + step;
+        return (enemy.facing == game::Side::down ? 0 : enemy.facing == game::Side::up ? 2 : 1) * 3 + step;
     }
 
     [[nodiscard]] int boss_frame(const game::Boss& boss, int clock)
@@ -296,7 +263,7 @@ void View::update(const game::Game& game)
 {
     ++_clock;
 
-    if(! _drawn || game.screen != _screen)
+    if(game.screen != _screen)
     {
         _change_screen(game);
     }
@@ -325,7 +292,6 @@ void View::_change_screen(const game::Game& game)
     const bool in_game = game.screen == game::Screen::playing || game.screen == game::Screen::paused;
     const bool was_in_game = _stage.has_value();
     _screen = game.screen;
-    _drawn = true;
     bn::sound::stop_all();
 
     if(in_game != was_in_game || ! in_game)
@@ -441,7 +407,7 @@ void View::_draw_room(const game::World& world)
 
         for(const game::Enemy& enemy : world.enemies)
         {
-            enemy_in_door |= enemy.state == game::EnemyState::entering && enemy.entered == side;
+            enemy_in_door |= enemy.state == game::EnemyState::entering;
         }
 
         const bool wave_door = side == world.wave_side && (world.wave_left || enemy_in_door);
@@ -471,7 +437,7 @@ void View::_draw_player(const game::World& world)
     const bn::sprite_item& item = armed ? bn::sprite_items::player : bn::sprite_items::player_sword;
     stage.player.set_tiles(item.tiles_item(), player_frame(player, armed, _clock));
     stage.player.set_palette(item.palette_item());
-    stage.player.set_horizontal_flip(! player.dead && ! player.hurt && player.facing == game::Facing::left);
+    stage.player.set_horizontal_flip(! player.dead && ! player.hurt && player.facing == game::Side::left);
     stage.player.set_z_order(depth_order(player.position, game::player_half_height));
     stage.player.set_visible(player.dead || player.hurt || (player.invulnerable / 6) % 2 == 0);
     stage.player_shadow.set_position(screen(player.position));
@@ -482,7 +448,7 @@ void View::_draw_player(const game::World& world)
 
     if(swinging)
     {
-        const game::Vec direction = game::facing_vector(player.facing);
+        const game::Vec direction = game::outwards(player.facing);
         const int frame = (direction.x ? 0 : 2) + (player.since_swing < game::swing_frames / 2 ? 0 : 1);
         const game::Vec middle = { player.position.x + 11 * game::unit * direction.x,
                                    player.position.y + 11 * game::unit * direction.y };
@@ -530,7 +496,7 @@ void View::_draw_enemies(const game::World& world)
         sprite.set_position(screen(enemy.position, 12));
         sprite.set_tiles(item.tiles_item(), enemy_frame(enemy, _clock + i * 7));
         sprite.set_palette(enemy.flash ? white_palette : item.palette_item());
-        sprite.set_horizontal_flip(zombie == (enemy.facing == game::Facing::left));
+        sprite.set_horizontal_flip(zombie == (enemy.facing == game::Side::left));
         sprite.set_z_order(depth_order(enemy.position, game::enemy_half_height));
         ground.set_position(screen(enemy.position));
         ground.set_tiles(bn::sprite_items::shadow.tiles_item(), zombie ? 1 : 0);

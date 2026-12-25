@@ -25,6 +25,11 @@ struct Vec
 
 constexpr Rect playfield = { 20, 22, 280, 136 };
 
+// Enemies find their way over cells of 8 x 8 px
+constexpr int columns = playfield.w / 8;
+constexpr int rows = playfield.h / 8;
+constexpr int cells = columns * rows;
+
 constexpr int room_count = sizeof(room_layouts) / sizeof(room_layouts[0]);
 constexpr int start_room = 0;
 constexpr int boss_door_room = 2;
@@ -89,7 +94,6 @@ struct Input
     bool start = false;
 };
 
-enum class Facing : unsigned char { down, up, left, right };
 enum class Side : unsigned char { up, right, down, left };
 enum class DoorState : unsigned char { none, closed, locked, open, exit };
 
@@ -126,7 +130,7 @@ enum Event : unsigned
 struct Player
 {
     Vec position;                                  // centre of the footprint
-    Facing facing;
+    Side facing;
     int half_hearts;
     int invulnerable;
     int hurt;
@@ -177,8 +181,7 @@ struct Enemy
     EnemyKind kind;
     EnemyState state;
     Vec position;                                  // centre of the body
-    Facing facing;
-    Side entered;
+    Side facing;
     bool direct;
     int detour;                                    // frames for which it stays on the way round
     int hit_points;
@@ -218,7 +221,7 @@ struct Pickup
 class World
 {
 public:
-    explicit World(unsigned seed = 1);
+    explicit World(unsigned seed = 1) { start(seed); }
 
     void start(unsigned seed);
     void step(const Input& input);
@@ -252,11 +255,6 @@ public:
     unsigned events;
 
 private:
-    static constexpr int cell = 8;
-    static constexpr int columns = playfield.w / cell;
-    static constexpr int rows = playfield.h / cell;
-    static constexpr int cells = columns * rows;
-
     // Walking distances to one goal, in cells
     struct Field
     {
@@ -265,13 +263,11 @@ private:
     };
 
     unsigned _random;
-    bool _held[4];
+    bool _held[4] = {};
     unsigned char _order[4];
-    int _order_size;
-    bool _shoot_held;
-    bool _staff_held;
+    int _order_size = 0;
+    bool _staff_held = false;
     bool _staff_used;
-    Facing _locked;
     int _frame;
     int _wave_timer;
     int _transition;
@@ -284,7 +280,7 @@ private:
 
     [[nodiscard]] int _draw(int count);
     [[nodiscard]] int _pause(EnemyKind kind);
-    void _track_direction(Facing direction, bool held);
+    void _track_direction(Side direction, bool held);
     void _step_transition();
     void _step_player(const Input& input);
     void _step_staff(const Input& input);
@@ -304,9 +300,11 @@ private:
     void _hurt_boss();
     void _shoot_enemy(const Vec& from, const Vec& velocity, int range);
     void _throw_glob(const Vec& from, const Vec& to);
-    void _spawn(EnemyKind kind, const Vec& position, EnemyState state, Side side);
+    void _add(const EnemyShot& added);
+    void _spawn(EnemyKind kind, const Vec& position);
     void _hurt_player();
     void _hurt_staff();
+    bool _touch(const Rect& body);
     void _check_cleared();
     GAME_FAST void _update_field(Field& field, const Vec& goal);
     [[nodiscard]] bool _stops_shot(const Vec& position) const;
@@ -336,9 +334,13 @@ private:
 
 [[nodiscard]] int neighbour(int room, Side side);
 [[nodiscard]] Side opposite(Side side);
-[[nodiscard]] Vec facing_vector(Facing facing);
+[[nodiscard]] Vec outwards(Side side);
 [[nodiscard]] Rect body_at(const Vec& position, int half_width, int half_height);
-[[nodiscard]] bool overlaps(const Rect& a, const Rect& b);
+
+[[nodiscard]] constexpr bool overlaps(const Rect& a, const Rect& b)
+{
+    return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
 
 constexpr int player_half_width = 6;
 constexpr int player_half_height = 3;

@@ -115,11 +115,11 @@ static void test_player_walks_and_faces_the_last_pressed_direction()
     const Vec start = world.player.position;
     run(world, 10, "r");
     CHECK(world.player.position.x - start.x == 10 * player_speed);
-    CHECK(world.player.facing == Facing::right);
+    CHECK(world.player.facing == Side::right);
     run(world, 2, "ru");
-    CHECK(world.player.facing == Facing::up);
+    CHECK(world.player.facing == Side::up);
     run(world, 2, "r");
-    CHECK(world.player.facing == Facing::right);
+    CHECK(world.player.facing == Side::right);
     const Vec before = world.player.position;
     run(world, 10, "lr");
     CHECK(world.player.position.x == before.x);
@@ -151,7 +151,7 @@ static void test_holding_shoot_fixes_the_direction_and_keeps_the_rate()
     CHECK(alive(world.shots) == 1);
     CHECK(world.events & event_shot);
     run(world, fire_interval - 2, "ub");
-    CHECK(world.player.facing == Facing::right);
+    CHECK(world.player.facing == Side::right);
     CHECK(alive(world.shots) == 1);
     run(world, 2, "b");
     CHECK(alive(world.shots) == 2);
@@ -365,7 +365,7 @@ static void test_a_shot_pushes_and_a_strike_throws_an_enemy_away()
     World world = arena();
     Enemy& shot_at = put_zombie(world, at(150, 90));
     world.player.position = at(110, 90);
-    world.player.facing = Facing::right;
+    world.player.facing = Side::right;
     int farthest = 0;
     for(int i = 0; i < 60; ++i)
     {
@@ -377,7 +377,7 @@ static void test_a_shot_pushes_and_a_strike_throws_an_enemy_away()
     // The strike throws away from the player, not along the facing
     World other = arena();
     other.player.position = at(110, 90);
-    other.player.facing = Facing::right;
+    other.player.facing = Side::right;
     other.staff.state = StaffState::broken;
     other.staff.recharge = 600;
     Enemy& struck = put_zombie(other, at(124, 98));
@@ -629,6 +629,7 @@ static void test_enemies_attack_the_nearer_staff_until_it_breaks()
     run(world, 1, "a");
     run(world, 2);
     CHECK(world.staff.state == StaffState::held);
+    run(world, 1, "a");
     CHECK(world.staff.half_hearts == staff_half_hearts);
 }
 
@@ -744,7 +745,7 @@ static void test_an_obstacle_stops_the_sword()
             world.player.half_hearts = player_half_hearts;
             world.player.since_swing = swing_interval;
             run(world, 1);
-            world.player.facing = Facing::right;
+            world.player.facing = Side::right;
             put_zombie(world, right);
             run(world, 1, "b");
             CHECK((world.events & event_swing) != 0);

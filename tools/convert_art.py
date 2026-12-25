@@ -72,8 +72,8 @@ def read_png(path):
     return rows
 
 
-def halve(image, smooth=False):
-    """Halve an image; a sprite keeps the real pixel nearest to each block's mean, so it stays crisp."""
+def halve(image):
+    """Halve an image to the mean of each block."""
     result = []
     for y in range(0, len(image) - 1, 2):
         row = []
@@ -82,18 +82,14 @@ def halve(image, smooth=False):
             if len(block) < 2:
                 row.append(None)
                 continue
-            mean = tuple(sum(p[c] for p in block) / len(block) for c in range(3))
-            if smooth:
-                row.append(tuple(round(c) for c in mean))
-            else:
-                row.append(min(block, key=lambda p: (distance(p, mean), sum(p[:3])))[:3])
+            row.append(tuple(round(sum(p[c] for p in block) / len(block)) for c in range(3)))
         result.append(row)
     return result
 
 
 def halve_figure(image):
     """Halve a drawn figure softly, then raise each pixel's contrast against its neighbours, so it stays crisp."""
-    soft = halve(image, smooth=True)
+    soft = halve(image)
 
     def pixel(x, y):
         if soft[y][x] is None:
@@ -245,7 +241,6 @@ def write_background(name, picture, map_width):
 
     centres = quantise(histogram(tuple(round(v) for v in mean(tiles[t])) for t in used), 8)
     groups = {t: min(range(len(centres)), key=lambda i: distance(mean(tiles[t]), centres[i])) for t in used}
-    palettes = []
     for _ in range(4):
         palettes = []
         for g in range(len(centres)):
@@ -393,12 +388,12 @@ def main():
     def solid(picture):
         return [[p or (0, 0, 0) for p in row] for row in picture]
 
-    write_background("room", solid(halve(read_png(assets / "rooms/depths/background.png"), smooth=True)), 512)
+    write_background("room", solid(halve(read_png(assets / "rooms/depths/background.png"))), 512)
     title = solid(resize(read_png(assets / "ui/title_background.png"), 284, 160))
     title = [row[22:262] for row in title]
     paste(title, resize(read_png(assets / "ui/title.png"), 216, 72), 12, 2)
     write_background("title", title, 256)
-    court = solid(halve(read_png(assets / "rooms/surface/background.png"), smooth=True))
+    court = solid(halve(read_png(assets / "rooms/surface/background.png")))
     write_background("ending", [row[40:280] for row in court[10:170]], 256)
 
 

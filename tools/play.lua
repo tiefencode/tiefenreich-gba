@@ -4,7 +4,6 @@ local COLUMNS, ROWS = 35, 17
 -- Rooms on the way: over the key room to the boss
 local route = { { 0, "left" }, { 1, "up" }, { 4, "key" }, { 4, "down" }, { 1, "right" }, { 0, "up" }, { 3, "right" },
                 { 6, "down" }, { 2, "right" }, { 7, "up" } }
-local doors = { left = { 4, 90 }, right = { 316, 90 }, up = { 160, 4 }, down = { 160, 176 } }
 local leg, frame, pressed = 1, 0, 0
 local log = io.open(dir .. "log.txt", "w")
 local taken = {}
@@ -29,24 +28,22 @@ local function cell(x, y)
     return row * COLUMNS + column
 end
 
--- A cell of the game's walk maps: kind, x, y, right, down. The player fits wherever an enemy just fits.
-local CELL = 5
-
+-- A cell of the game's walk maps: x, y, ways out of it (1 left, 2 right, 4 up, 8 down)
 local function cell_address(c)
-    return walk_maps + (int(at.room) * COLUMNS * ROWS + c) * CELL
+    return walk_maps + (int(at.room) * COLUMNS * ROWS + c) * 3
 end
 
 local function connected(a, b, goal)
     if b < 0 or b >= COLUMNS * ROWS then return false end
-    if emu:read8(cell_address(goal)) == 0 and (a == goal or b == goal) then return true end
-    local first = math.min(a, b)
-    return emu:read8(cell_address(first) + (math.abs(a - b) == 1 and 3 or 4)) == 1
+    if emu:read8(cell_address(goal) + 2) == 0 and (a == goal or b == goal) then return true end
+    local way = ({ [-1] = 1, [1] = 2, [-COLUMNS] = 4, [COLUMNS] = 8 })[b - a]
+    return emu:read8(cell_address(a) + 2) & way ~= 0
 end
 
 local function place(c)
     local function signed(v) return v > 127 and v - 256 or v end
-    return 20 + c % COLUMNS * 8 + 4 + signed(emu:read8(cell_address(c) + 1)),
-           22 + c // COLUMNS * 8 + 4 + signed(emu:read8(cell_address(c) + 2))
+    return 20 + c % COLUMNS * 8 + 4 + signed(emu:read8(cell_address(c))),
+           22 + c // COLUMNS * 8 + 4 + signed(emu:read8(cell_address(c) + 1))
 end
 
 -- Next cell on the shortest way
@@ -216,11 +213,9 @@ callbacks:add("frame", function()
                     mask = walk(x, y, px(base + at.pickup_position))
                 end
             else
-                local door = doors[target]
                 local inner = { left = { 24, 90 }, right = { 296, 90 }, up = { 160, 26 }, down = { 160, 154 } }
                 local ix, iy = inner[target][1], inner[target][2]
                 if math.abs(x - ix) <= 4 and math.abs(y - iy) <= 4 or x < 20 or x > 300 or y < 22 or y > 158 then
-                    mask = walk(x, y, x, y)
                     if target == "left" or target == "right" then
                         mask = (y ~= 90 and (y < 90 and 1 << DOWN or 1 << UP) or 0) | 1 << (target == "left" and LEFT or RIGHT)
                     else

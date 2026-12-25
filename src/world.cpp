@@ -33,10 +33,16 @@ namespace
     constexpr int far_away = 1 << 30;
     constexpr unsigned char unreachable = 255;
 
-    constexpr signed char floor_grid[3][4] = {
-        { 4, 3, 6, -1 },
-        { 1, 0, 2, 7 },
-        { -1, 5, -1, -1 },
+    // The floor plan: the room behind the upper, right, lower and left door of each room, -1 for none
+    constexpr signed char neighbours[room_count][4] = {
+        { 3, 2, 5, 1 },
+        { 4, 0, -1, -1 },
+        { 6, 7, -1, 0 },
+        { -1, 6, 0, 4 },
+        { -1, 3, 1, -1 },
+        { 0, -1, -1, -1 },
+        { -1, -1, 2, 3 },
+        { -1, -1, -1, 2 },
     };
 
     constexpr short quarter_sine[] = { 0, 25, 50, 74, 98, 121, 142, 162, 181, 198, 213, 226, 237, 245, 251, 255, 256 };
@@ -127,7 +133,7 @@ namespace
         return { dx * length / distance, dy * length / distance };
     }
 
-    [[nodiscard]] bool inside(const Rect& body, const Rect& area)
+    [[nodiscard]] constexpr bool inside(const Rect& body, const Rect& area)
     {
         return body.x >= area.x && body.y >= area.y && body.x + body.w <= area.x + area.w &&
                 body.y + body.h <= area.y + area.h;
@@ -152,35 +158,12 @@ namespace
 
     [[nodiscard]] Vec inside_door(Side side)
     {
-        switch(side)
-        {
-        case Side::up:
-            return { door_x * unit, near_y * unit };
-        case Side::down:
-            return { door_x * unit, far_y * unit };
-        case Side::left:
-            return { near_x * unit, door_y * unit };
-        default:
-            return { far_x * unit, door_y * unit };
-        }
+        constexpr Vec places[] = { { door_x * unit, near_y * unit }, { far_x * unit, door_y * unit },
+                                   { door_x * unit, far_y * unit }, { near_x * unit, door_y * unit } };
+        return places[int(side)];
     }
 
-    [[nodiscard]] Vec outwards(Side side)
-    {
-        switch(side)
-        {
-        case Side::up:
-            return { 0, -1 };
-        case Side::down:
-            return { 0, 1 };
-        case Side::left:
-            return { -1, 0 };
-        default:
-            return { 1, 0 };
-        }
-    }
-
-    [[nodiscard]] Facing facing_of(const Vec& movement, Facing current)
+    [[nodiscard]] Side facing_of(const Vec& movement, Side current)
     {
         if(! movement.x && ! movement.y)
         {
@@ -189,10 +172,10 @@ namespace
 
         if(absolute(movement.x) >= absolute(movement.y))
         {
-            return movement.x < 0 ? Facing::left : Facing::right;
+            return movement.x < 0 ? Side::left : Side::right;
         }
 
-        return movement.y < 0 ? Facing::up : Facing::down;
+        return movement.y < 0 ? Side::up : Side::down;
     }
 
     // Where an orb is seen, which decides whom it hits
@@ -205,59 +188,60 @@ namespace
 
     [[nodiscard]] int cell_of(const Vec& position)
     {
-        const int column = limited((position.x / unit - playfield.x) / 8, 0, playfield.w / 8 - 1);
-        const int row = limited((position.y / unit - playfield.y) / 8, 0, playfield.h / 8 - 1);
-        return row * (playfield.w / 8) + column;
+        return limited((position.y / unit - playfield.y) / 8, 0, rows - 1) * columns +
+                limited((position.x / unit - playfield.x) / 8, 0, columns - 1);
     }
 
-    [[nodiscard]] Vec centre_of(int cell)
+    constexpr Vec centre_of(int cell)
     {
-        return { (playfield.x + cell % (playfield.w / 8) * 8 + 4) * unit,
-                 (playfield.y + cell / (playfield.w / 8) * 8 + 4) * unit };
+        return { (playfield.x + cell % columns * 8 + 4) * unit, (playfield.y + cell / columns * 8 + 4) * unit };
     }
 
-    // Whether there is room to walk in a cell of 8 x 8 px, and where: x and y are the way from its centre
+    // Inlined, so it runs from fast memory with is_free
+    [[gnu::always_inline]] constexpr bool hits_obstacle(const RoomLayout& layout, const Rect& body, bool high_only)
+    {
+        for(int i = 0; i < layout.obstacle_count; ++i)
+        {
+            const Obstacle& obstacle = layout.obstacles[i];
+
+            if(overlaps(body, obstacle.footprint) && ! (high_only && obstacle.shoot_over))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    constexpr int way_left = 1;
+    constexpr int way_right = 2;
+    constexpr int way_up = 4;
+    constexpr int way_down = 8;
+    constexpr int way_open = 16;
+
+    // Where an enemy walks in a cell, from its centre, and the ways to the cells around; no ways without room for it
     struct Cell
     {
-        bool open;
         signed char x;
         signed char y;
-        bool right;                                // whether the way to the next cell is free
-        bool down;
+        unsigned char ways;
     };
-
-    constexpr int map_columns = playfield.w / 8;
-    constexpr int map_rows = playfield.h / 8;
 
     struct WalkMaps
     {
-        Cell cells[room_count][map_columns * map_rows];
+        Cell cells[room_count][game::cells];
     };
 
     constexpr bool fits(const RoomLayout& layout, const Rect& body)
     {
-        if(body.x < playfield.x || body.x + body.w > playfield.x + playfield.w || body.y < playfield.y ||
-                body.y + body.h > playfield.y + playfield.h)
-        {
-            return false;
-        }
-
-        for(int i = 0; i < layout.obstacle_count; ++i)
-        {
-            const Rect& box = layout.obstacles[i].footprint;
-
-            if(body.x < box.x + box.w && box.x < body.x + body.w && body.y < box.y + box.h && box.y < body.y + body.h)
-            {
-                return false;
-            }
-        }
-
-        return true;
+        return inside(body, playfield) && ! hits_obstacle(layout, body, false);
     }
 
-    constexpr Rect walker_at(int x, int y)
+    constexpr Rect walker_at(int cell, int x, int y)
     {
-        return { x - enemy_walk_half_width, y - enemy_walk_half_height, 2 * enemy_walk_half_width, 2 * enemy_walk_half_height };
+        const Vec centre = centre_of(cell);
+        return { centre.x / unit + x - enemy_walk_half_width, centre.y / unit + y - enemy_walk_half_height,
+                 2 * enemy_walk_half_width, 2 * enemy_walk_half_height };
     }
 
     // Whether a body gets from one place to another, first along one axis and then along the other
@@ -271,33 +255,22 @@ namespace
                 (fits(layout, { from.x, y, from.w, h }) && fits(layout, { x, to.y, w, to.h }));
     }
 
-    constexpr Cell walk_cell(const RoomLayout& layout, int column, int row)
+    constexpr Cell walk_cell(const RoomLayout& layout, int cell)
     {
-        const int x = playfield.x + column * 8 + 4;
-        const int y = playfield.y + row * 8 + 4;
+        const Rect middle = walker_at(cell, 0, 0);
 
-        for(int down : { 0, -1, 1, -2, 2, -3, 3, -4 })
+        for(int y : { 0, -1, 1, -2, 2, -3, 3, -4 })
         {
-            for(int right : { 0, -1, 1, -2, 2, -3, 3, -4 })
+            for(int x : { 0, -1, 1, -2, 2, -3, 3, -4 })
             {
-                if(fits(layout, walker_at(x + right, y + down)))
+                if(fits(layout, { middle.x + x, middle.y + y, middle.w, middle.h }))
                 {
-                    return { true, static_cast<signed char>(right), static_cast<signed char>(down), false, false };
+                    return { static_cast<signed char>(x), static_cast<signed char>(y), way_open };
                 }
             }
         }
 
         return {};
-    }
-
-    constexpr bool neighbours_connect(const RoomLayout& layout, const Cell* cells, int from, int to)
-    {
-        const auto walker = [&](int cell)
-        {
-            return walker_at(playfield.x + cell % map_columns * 8 + 4 + cells[cell].x,
-                             playfield.y + cell / map_columns * 8 + 4 + cells[cell].y);
-        };
-        return cells[from].open && cells[to].open && connects(layout, walker(from), walker(to));
     }
 
     constexpr WalkMaps make_walk_maps()
@@ -306,22 +279,31 @@ namespace
 
         for(int room = 0; room < room_count; ++room)
         {
-            for(int row = 0; row < map_rows; ++row)
+            const RoomLayout& layout = room_layouts[room];
+            Cell* map = result.cells[room];
+            const auto link = [&](int from, int to, int way, int back)
             {
-                for(int column = 0; column < map_columns; ++column)
+                if(map[from].ways && map[to].ways && connects(layout, walker_at(from, map[from].x, map[from].y),
+                                                              walker_at(to, map[to].x, map[to].y)))
                 {
-                    result.cells[room][row * map_columns + column] = walk_cell(room_layouts[room], column, row);
+                    map[from].ways |= static_cast<unsigned char>(way);
+                    map[to].ways |= static_cast<unsigned char>(back);
                 }
-            }
+            };
 
-            Cell* cells = result.cells[room];
-
-            for(int i = 0; i < map_columns * map_rows; ++i)
+            for(int i = 0; i < cells; ++i)
             {
-                cells[i].right = i % map_columns < map_columns - 1 &&
-                        neighbours_connect(room_layouts[room], cells, i, i + 1);
-                cells[i].down = i < map_columns * (map_rows - 1) &&
-                        neighbours_connect(room_layouts[room], cells, i, i + map_columns);
+                map[i] = walk_cell(layout, i);
+
+                if(i % columns)
+                {
+                    link(i, i - 1, way_left, way_right);
+                }
+
+                if(i >= columns)
+                {
+                    link(i, i - columns, way_up, way_down);
+                }
             }
         }
 
@@ -329,26 +311,6 @@ namespace
     }
 
     constexpr WalkMaps walk_maps = make_walk_maps();
-
-    constexpr int way_left = 1;
-    constexpr int way_right = 2;
-    constexpr int way_up = 4;
-    constexpr int way_down = 8;
-    constexpr int way_open = 16;
-
-    [[nodiscard]] unsigned char ways_of(const Cell* map, int cell)
-    {
-        const int column = cell % map_columns;
-
-        if(! map[cell].open)
-        {
-            return 0;
-        }
-
-        return static_cast<unsigned char>(
-                way_open | (column > 0 && map[cell - 1].right ? way_left : 0) | (map[cell].right ? way_right : 0) |
-                (cell >= map_columns && map[cell - map_columns].down ? way_up : 0) | (map[cell].down ? way_down : 0));
-    }
 
     [[nodiscard]] Vec point_of(int room, int cell)
     {
@@ -381,21 +343,7 @@ namespace
 
 int neighbour(int room, Side side)
 {
-    for(int row = 0; row < 3; ++row)
-    {
-        for(int column = 0; column < 4; ++column)
-        {
-            if(floor_grid[row][column] == room)
-            {
-                const Vec step = outwards(side);
-                const int x = column + step.x;
-                const int y = row + step.y;
-                return x < 0 || x > 3 || y < 0 || y > 2 ? -1 : floor_grid[y][x];
-            }
-        }
-    }
-
-    return -1;
+    return neighbours[room][int(side)];
 }
 
 Side opposite(Side side)
@@ -403,43 +351,15 @@ Side opposite(Side side)
     return Side((int(side) + 2) % 4);
 }
 
-Vec facing_vector(Facing facing)
+Vec outwards(Side side)
 {
-    switch(facing)
-    {
-    case Facing::up:
-        return { 0, -1 };
-    case Facing::left:
-        return { -1, 0 };
-    case Facing::right:
-        return { 1, 0 };
-    default:
-        return { 0, 1 };
-    }
+    constexpr Vec directions[] = { { 0, -1 }, { 1, 0 }, { 0, 1 }, { -1, 0 } };
+    return directions[int(side)];
 }
 
 Rect body_at(const Vec& position, int half_width, int half_height)
 {
     return { position.x / unit - half_width, position.y / unit - half_height, half_width * 2, half_height * 2 };
-}
-
-bool overlaps(const Rect& a, const Rect& b)
-{
-    return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-}
-
-World::World(unsigned seed)
-{
-    for(bool& held : _held)
-    {
-        held = false;
-    }
-
-    _order_size = 0;
-    _shoot_held = false;
-    _staff_held = false;
-    _locked = Facing::down;
-    start(seed);
 }
 
 void World::start(unsigned seed)
@@ -464,10 +384,9 @@ void World::start(unsigned seed)
     player.since_shot = fire_interval;
     player.since_swing = swing_interval;
     staff = Staff();
-    staff.half_hearts = staff_half_hearts;
     enter(start_room, Side::down);
     player.position = { 160 * unit, 98 * unit };
-    player.facing = Facing::down;
+    player.facing = Side::down;
 }
 
 void World::enter(int new_room, Side side)
@@ -502,7 +421,7 @@ void World::enter(int new_room, Side side)
 
     for(int i = 0; i < cells; ++i)
     {
-        _ways[i] = ways_of(walk_maps.cells[room], i);
+        _ways[i] = walk_maps.cells[room][i].ways;
     }
 
     _player_field.goal = -1;
@@ -603,17 +522,7 @@ bool World::is_free(const Rect& body) const
         }
     }
 
-    const RoomLayout& layout = room_layouts[room];
-
-    for(int i = 0; i < layout.obstacle_count; ++i)
-    {
-        if(overlaps(body, layout.obstacles[i].footprint))
-        {
-            return false;
-        }
-    }
-
-    return true;
+    return ! hits_obstacle(room_layouts[room], body, false);
 }
 
 int World::slimelets() const
@@ -655,10 +564,10 @@ void World::step(const Input& input)
     _field_updated = false;
 
     // Directions are tracked at all times, so a held key acts at once after a pause in control
-    _track_direction(Facing::left, input.left);
-    _track_direction(Facing::right, input.right);
-    _track_direction(Facing::up, input.up);
-    _track_direction(Facing::down, input.down);
+    _track_direction(Side::left, input.left);
+    _track_direction(Side::right, input.right);
+    _track_direction(Side::up, input.up);
+    _track_direction(Side::down, input.down);
 
     if(_transition)
     {
@@ -709,7 +618,7 @@ void World::_step_transition()
     }
 }
 
-void World::_track_direction(Facing direction, bool held)
+void World::_track_direction(Side direction, bool held)
 {
     const int index = int(direction);
 
@@ -761,22 +670,11 @@ void World::_step_player(const Input& input)
     const bool armed = staff.state == StaffState::held;
     const bool shooting = input.shoot;
 
-    if(_order_size)
+    // Holding B keeps the direction
+    if(_order_size && ! (shooting && player.shooting))
     {
-        player.facing = Facing(_order[_order_size - 1]);
+        player.facing = Side(_order[_order_size - 1]);
     }
-
-    if(shooting)
-    {
-        if(! _shoot_held)
-        {
-            _locked = player.facing;
-        }
-
-        player.facing = _locked;
-    }
-
-    _shoot_held = shooting;
 
     const int x = int(input.right) - int(input.left);
     const int y = int(input.down) - int(input.up);
@@ -812,7 +710,7 @@ void World::_step_player(const Input& input)
 
     if(shooting && armed && player.since_shot >= fire_interval)
     {
-        const Vec direction = facing_vector(player.facing);
+        const Vec direction = outwards(player.facing);
         Vec position = player.position;
 
         // Close to an obstacle or enemy the shot starts there instead of behind it
@@ -888,8 +786,6 @@ void World::_step_staff(const Input& input)
             if(staff.take >= take_frames)
             {
                 staff.state = StaffState::held;
-                staff.take = 0;
-                _staff_used = true;
                 events |= event_pickup;
                 return;
             }
@@ -918,7 +814,6 @@ void World::_step_staff(const Input& input)
         if(--staff.recharge <= 0)
         {
             staff.state = StaffState::held;
-            staff.half_hearts = staff_half_hearts;
             events |= event_staff_charged;
         }
         break;
@@ -970,18 +865,7 @@ bool World::_stops_shot(const Vec& position) const
 // Whether an obstacle too high to shoot over stands there
 bool World::_in_the_way(const Vec& position) const
 {
-    const Rect body = body_at(position, shot_half, shot_half);
-    const RoomLayout& layout = room_layouts[room];
-
-    for(int i = 0; i < layout.obstacle_count; ++i)
-    {
-        if(! layout.obstacles[i].shoot_over && overlaps(body, layout.obstacles[i].footprint))
-        {
-            return true;
-        }
-    }
-
-    return false;
+    return hits_obstacle(room_layouts[room], body_at(position, shot_half, shot_half), true);
 }
 
 void World::_step_shots()
@@ -1064,7 +948,6 @@ void World::_hurt_boss()
         return;
     }
 
-    boss.hit_points = 0;
     boss.state = BossState::dying;
     boss.timer = boss_dying_frames;
     events |= event_boss_dies;
@@ -1108,7 +991,7 @@ void World::_swing()
 // Whether a point of the box lies in the quarter circle before the player, with nothing in between
 bool World::_strikes(const Rect& hurtbox) const
 {
-    const Vec direction = facing_vector(player.facing);
+    const Vec direction = outwards(player.facing);
     const int x = player.position.x / unit;
     const int y = player.position.y / unit;
 
@@ -1208,8 +1091,7 @@ void World::_step_wave()
     --wave_left;
     const Vec inner = inside_door(wave_side);
     const Vec out = outwards(wave_side);
-    _spawn(EnemyKind::zombie, { inner.x + out.x * 24 * unit, inner.y + out.y * 24 * unit }, EnemyState::entering,
-           wave_side);
+    _spawn(EnemyKind::zombie, { inner.x + out.x * 24 * unit, inner.y + out.y * 24 * unit });
 
     if(! wave_left)
     {
@@ -1217,7 +1099,7 @@ void World::_step_wave()
     }
 }
 
-void World::_spawn(EnemyKind kind, const Vec& position, EnemyState state, Side side)
+void World::_spawn(EnemyKind kind, const Vec& position)
 {
     for(Enemy& enemy : enemies)
     {
@@ -1225,9 +1107,8 @@ void World::_spawn(EnemyKind kind, const Vec& position, EnemyState state, Side s
         {
             enemy = Enemy();
             enemy.kind = kind;
-            enemy.state = state;
+            enemy.state = kind == EnemyKind::zombie ? EnemyState::entering : EnemyState::chasing;
             enemy.position = position;
-            enemy.entered = side;
             enemy.hit_points = kind == EnemyKind::zombie ? zombie_hit_points : slimelet_hit_points;
             enemy.voice = _pause(kind);
             return;
@@ -1259,8 +1140,8 @@ void World::_step_enemy(int index)
     {
     case EnemyState::entering:
     {
-        const Vec out = outwards(enemy.entered);
-        const Vec inner = inside_door(enemy.entered);
+        const Vec out = outwards(wave_side);
+        const Vec inner = inside_door(wave_side);
         enemy.position.x -= out.x * enemy_speed;
         enemy.position.y -= out.y * enemy_speed;
         enemy.facing = facing_of({ -out.x, -out.y }, enemy.facing);
@@ -1294,20 +1175,31 @@ void World::_step_enemy(int index)
         events |= enemy.kind == EnemyKind::zombie ? event_enemy_idle : event_slimelet_idle;
     }
 
-    const Rect touch = body_at(enemy.position, enemy_half_width + 1, enemy_half_height + 1);
-
-    if(! player.invulnerable && overlaps(touch, body_at(player.position, player_half_width, player_half_height)))
+    if(_touch(body_at(enemy.position, enemy_half_width + 1, enemy_half_height + 1)))
     {
         enemy.attack = attack_frames;
+    }
+}
+
+// Hurts the player and the standing staff if a body touches them
+bool World::_touch(const Rect& body)
+{
+    const bool player_hit = ! player.invulnerable &&
+            overlaps(body, body_at(player.position, player_half_width, player_half_height));
+    const bool staff_hit = staff.state == StaffState::standing && ! staff.invulnerable &&
+            overlaps(body, body_at(staff.position, staff_half_width, staff_half_height));
+
+    if(player_hit)
+    {
         _hurt_player();
     }
 
-    if(staff.state == StaffState::standing && ! staff.invulnerable &&
-            overlaps(touch, body_at(staff.position, staff_half_width, staff_half_height)))
+    if(staff_hit)
     {
-        enemy.attack = attack_frames;
         _hurt_staff();
     }
+
+    return player_hit || staff_hit;
 }
 
 void World::_hurt_player()
@@ -1347,7 +1239,6 @@ void World::_hurt_staff()
 
     staff.state = StaffState::broken;
     staff.recharge = recharge_frames;
-    staff.take = 0;
     events |= event_staff_breaks;
 }
 
@@ -1554,8 +1445,7 @@ void World::_step_boss()
         return;
     }
 
-    const bool at_staff = _staff_is_nearer(boss.position);
-    const Vec goal = at_staff ? staff.position : player.position;
+    const Vec goal = _staff_is_nearer(boss.position) ? staff.position : player.position;
     boss.faces_left = goal.x < boss.position.x;
 
     if(--boss.idle <= 0)
@@ -1591,18 +1481,7 @@ void World::_step_boss()
         }
     }
 
-    const Rect touch = body_at(boss.position, boss_half_width + 1, boss_half_height + 1);
-
-    if(overlaps(touch, body_at(player.position, player_half_width, player_half_height)))
-    {
-        _hurt_player();
-    }
-
-    if(staff.state == StaffState::standing && ! staff.invulnerable &&
-            overlaps(touch, body_at(staff.position, staff_half_width, staff_half_height)))
-    {
-        _hurt_staff();
-    }
+    _touch(body_at(boss.position, boss_half_width + 1, boss_half_height + 1));
 }
 
 void World::_boss_attack()
@@ -1660,7 +1539,7 @@ void World::_boss_attack()
         {
             const Vec spot = { limited(boss.position.x + spots[i].x * unit, near_x * unit, far_x * unit),
                                limited(boss.position.y + spots[i].y * unit, near_y * unit, far_y * unit) };
-            _spawn(EnemyKind::slimelet, spot, EnemyState::chasing, Side::up);
+            _spawn(EnemyKind::slimelet, spot);
         }
         return;
     }
@@ -1671,30 +1550,24 @@ void World::_boss_attack()
 
 void World::_shoot_enemy(const Vec& from, const Vec& velocity, int range)
 {
-    const int speed = square_root(velocity.x * velocity.x + velocity.y * velocity.y);
-
-    for(EnemyShot& shot : enemy_shots)
-    {
-        if(! shot.alive && speed)
-        {
-            const int frames = range / speed;
-            shot = { true, false, from, velocity, frames, frames };
-            return;
-        }
-    }
+    const int frames = range / square_root(velocity.x * velocity.x + velocity.y * velocity.y);
+    _add({ true, false, from, velocity, frames, frames });
 }
 
 void World::_throw_glob(const Vec& from, const Vec& to)
 {
-    const int distance = square_root(distance_squared(from, to)) * unit;
-    const int needed = distance / glob_speed;
+    const int needed = square_root(distance_squared(from, to)) * unit / glob_speed;
     const int frames = needed < glob_min_frames ? glob_min_frames : needed;
+    _add({ true, true, from, { (to.x - from.x) / frames, (to.y - from.y) / frames }, frames, frames });
+}
 
+void World::_add(const EnemyShot& added)
+{
     for(EnemyShot& shot : enemy_shots)
     {
         if(! shot.alive)
         {
-            shot = { true, true, from, { (to.x - from.x) / frames, (to.y - from.y) / frames }, frames, frames };
+            shot = added;
             return;
         }
     }

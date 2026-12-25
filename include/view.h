@@ -54,8 +54,7 @@ private:
     bn::vector<bn::sprite_ptr, 40> _text_sprites;
     bn::optional<bn::regular_bg_ptr> _background;
     bn::optional<Stage> _stage;
-    game::Screen _screen = game::Screen::title;
-    bool _drawn = false;
+    game::Screen _screen = game::Screen::playing;
     int _choice = 0;
     int _clock = 0;
     bn::random _random;
