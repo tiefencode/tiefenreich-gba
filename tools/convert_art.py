@@ -14,6 +14,7 @@ import zlib
 from pathlib import Path
 
 OUT = Path(__file__).resolve().parent.parent / "graphics"
+SHARPNESS = 0.7                                    # 0 is a soft picture
 KEY = (255, 0, 255)
 
 
@@ -90,38 +91,18 @@ def halve(image, smooth=False):
     return result
 
 
-def brightness(p):
-    return p[0] * 3 + p[1] * 5 + p[2] * 2
-
-
-def halve_figure(image, lights=False):
-    """Halve a drawn figure: its dark outline stays closed, and small lights in the dark, such as eyes, stay lit."""
-    height, width = len(image) // 2, len(image[0]) // 2
-    blocks = [[[p for p in (*image[y * 2][x * 2:x * 2 + 2], *image[y * 2 + 1][x * 2:x * 2 + 2]) if p[3] >= 128]
-               for x in range(width)] for y in range(height)]
-
-    def solid(x, y):
-        return 0 <= x < width and 0 <= y < height and len(blocks[y][x]) >= 2
+def halve_figure(image):
+    """Halve a drawn figure softly, then raise each pixel's contrast against its neighbours, so it stays crisp."""
+    soft = halve(image, smooth=True)
 
     def pixel(x, y):
-        block = blocks[y][x]
-        if not solid(x, y):
+        if soft[y][x] is None:
             return None
-        dark, bright = min(block, key=brightness)[:3], max(block, key=brightness)[:3]
-        if brightness(dark) < 450 and not all(solid(x + i, y + j) for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1))):
-            return dark
-        if lights and brightness(bright) > 1500:
-            around = [brightness(p) for row in blocks[max(y - 1, 0):y + 2] for b in row[max(x - 1, 0):x + 2] for p in b]
-            mean = sum(around) / len(around)
-            if mean < 900 and brightness(bright) > mean + 700:
-                return bright
-        lit = [p for p in block if brightness(p) >= 350]
-        if len(lit) < 2:
-            return dark
-        mean = tuple(sum(p[c] for p in lit) / len(lit) for c in range(3))
-        return min(lit, key=lambda p: (distance(p, mean), sum(p[:3])))[:3]
+        around = [p for row in soft[max(y - 1, 0):y + 2] for p in row[max(x - 1, 0):x + 2] if p]
+        means = [sum(p[c] for p in around) / len(around) for c in range(3)]
+        return tuple(max(0, min(255, round(v + SHARPNESS * (v - mean)))) for v, mean in zip(soft[y][x], means))
 
-    return [[pixel(x, y) for x in range(width)] for y in range(height)]
+    return [[pixel(x, y) for x in range(len(soft[0]))] for y in range(len(soft))]
 
 
 def distance(a, b):
@@ -344,14 +325,14 @@ def main():
     assets = source / "assets"
     OUT.mkdir(exist_ok=True)
 
-    def half(path, lights=False):
-        return halve_figure(read_png(assets / path), lights)
+    def half(path):
+        return halve_figure(read_png(assets / path))
 
-    staff_sheet = cells(half("player/player.png", lights=True), 32, 32)
-    sword_sheet = cells(half("player/player_sword.png", lights=True), 32, 32)
+    staff_sheet = cells(half("player/player.png"), 32, 32)
+    sword_sheet = cells(half("player/player_sword.png"), 32, 32)
     # The few pixels of the staff's crystal count more, or the browns of the cloak take all colours
     crystal = [[[p for p in row if p and p[2] > p[1] + 50] for row in frame] for frame in staff_sheet]
-    palette = shared_palette([staff_sheet] + [crystal] * 12)
+    palette = shared_palette([staff_sheet] + [crystal] * 3)
     write_sprite("player", staff_sheet, (32, 32), palette)
     write_sprite("player_sword", sword_sheet, (32, 32))
     write_sprite("zombie", cells(half("enemies/zombie.png"), 32, 32), (32, 32))
