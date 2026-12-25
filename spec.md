@@ -66,8 +66,8 @@ rooms are connected by a door.
   high, and enter a narrower one only to reach a target standing in it. No
   place the player can walk to shall be safe from them; two barrels in room 02
   stand 8 px nearer to the wall than in the original for that.
-- **ROOM-7** WHILE a shot passes over a low obstacle, it shall rise visibly
-  above the obstacle's picture and be drawn in front of it.
+- **ROOM-7** WHILE a shot passes over a low obstacle, it shall be drawn in front
+  of it. It keeps its height; the original's rise is left out on purpose.
 
 ### Waves
 

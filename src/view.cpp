@@ -64,7 +64,6 @@ namespace
     constexpr int door_order = 2000;
     constexpr int shadow_order = 1000;
     constexpr int room_order = 500;                // figures and obstacles, less for what stands lower
-    constexpr int over_obstacle = 13;              // in front of the obstacle a shot flies over, 12 px deep
     constexpr int status_order = 0;
     constexpr int text_order = -100;               // the text generator keeps only 8 bits
 
@@ -416,7 +415,9 @@ void View::_draw_room(const game::World& world)
         {
             const game::Obstacle& obstacle = layout.obstacles[i];
             const int bottom = obstacle.footprint.y + obstacle.footprint.h;
-            bn::sprite_ptr sprite = placed(item_of(obstacle.look), _camera, room_order - bottom);
+            // A low one sorts by its back edge: figures behind it stay behind, shots over it are in front
+            const int edge = obstacle.shoot_over ? obstacle.footprint.y + 2 : bottom;
+            bn::sprite_ptr sprite = placed(item_of(obstacle.look), _camera, room_order - edge);
             sprite.set_position(obstacle.footprint.x + obstacle.footprint.w / 2 - room_centre_x,
                                 bottom - 32 - room_centre_y);
             sprite.set_visible(true);
@@ -575,9 +576,8 @@ void View::_draw_shots(const game::World& world)
 
         if(shot.alive)
         {
-            const int hop = world.hop(shot.position, shot.velocity);
-            stage.shots[i].set_position(screen(shot.position, game::orb_height + bn::max(shot.lift, hop)));
-            stage.shots[i].set_z_order(depth_order(shot.position, hop ? over_obstacle : 0));
+            stage.shots[i].set_position(screen(shot.position, game::shot_height + 3 + shot.lift));
+            stage.shots[i].set_z_order(depth_order(shot.position, 6));
         }
     }
 

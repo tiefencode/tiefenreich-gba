@@ -28,7 +28,7 @@ namespace
     constexpr int glob_drop_range = 40 * unit;
     constexpr int full_turn = 1024;
     constexpr int idle_min_frames = 120;
-    constexpr int hop_ramp = 8;                    // px before and behind an obstacle in which a shot rises and sinks
+    constexpr int detour_frames = 60;
     constexpr int idle_max_frames = 240;
     constexpr int far_away = 1 << 30;
     constexpr unsigned char unreachable = 255;
@@ -652,36 +652,6 @@ int World::slimelets() const
     }
 
     return count;
-}
-
-int World::hop(const Vec& ground, const Vec& velocity) const
-{
-    const RoomLayout& layout = room_layouts[room];
-    const int x = ground.x / unit;
-    const int y = ground.y / unit;
-    const bool upright = absolute(velocity.y) > absolute(velocity.x);
-    int result = 0;
-
-    for(int i = 0; i < layout.obstacle_count; ++i)
-    {
-        const Obstacle& obstacle = layout.obstacles[i];
-        const Rect& box = obstacle.footprint;
-        const int bottom = box.y + box.h;
-        const int beside = x < box.x ? box.x - x : (x > box.x + box.w ? x - box.x - box.w : 0);
-        const int below = y > bottom ? y - bottom : 0;
-
-        if(! obstacle.shoot_over || beside >= hop_ramp || below >= hop_ramp || (below && ! upright))
-        {
-            continue;
-        }
-
-        const int needed = y - below - orb_height - (bottom - obstacle.height) + 3;
-        const int away = beside > below ? beside : below;
-        const int height = needed * (hop_ramp - away) / hop_ramp;
-        result = height > result ? height : result;
-    }
-
-    return result;
 }
 
 int World::fade() const
@@ -1452,9 +1422,16 @@ void World::_chase(int index)
         return;
     }
 
-    if((_frame + index) % 8 == 0)
+    // Straight ahead and the way round can lead back and forth, so the way round is kept for a while
+    if(enemy.detour)
     {
-        enemy.direct = _reaches(enemy.position, goal);
+        --enemy.detour;
+    }
+    else if((_frame + index) % 8 == 0)
+    {
+        const bool direct = _reaches(enemy.position, goal);
+        enemy.detour = enemy.direct && ! direct ? detour_frames : 0;
+        enemy.direct = direct;
     }
 
     Vec target = goal;
@@ -1485,20 +1462,22 @@ void World::_chase(int index)
         if(best != from && best != field.goal)
         {
             target = point_of(room, best);
-            squeeze = ! (_ways[best] & way_wide);
+            squeeze = ! (_ways[best] & _ways[from] & way_wide);
         }
     }
 
-    const Vec movement = towards(enemy.position, target, enemy_speed);
+    const Vec left = { target.x - enemy.position.x, target.y - enemy.position.y };
+    const bool arrives = absolute(left.x) <= enemy_speed && absolute(left.y) <= enemy_speed;
+    const Vec movement = arrives ? left : towards(enemy.position, target, enemy_speed);
     const Vec before = enemy.position;
     enemy.facing = facing_of(movement, enemy.facing);
     _walk(enemy, movement, squeeze);
 
-    // Caught on a corner by less than a pixel: the slow axis rounds to zero, so close it at full speed
+    // Caught on a corner: past it at full speed on both axes, with no more room than the body needs
     if(enemy.position.x == before.x && enemy.position.y == before.y)
     {
         _walk(enemy, { limited(target.x - before.x, -enemy_speed, enemy_speed),
-                       limited(target.y - before.y, -enemy_speed, enemy_speed) }, squeeze);
+                       limited(target.y - before.y, -enemy_speed, enemy_speed) }, true);
     }
 }
 

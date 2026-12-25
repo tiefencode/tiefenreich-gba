@@ -180,6 +180,7 @@ struct Enemy
     Facing facing;
     Side entered;
     bool direct;
+    int detour;                                    // frames for which it stays on the way round
     int hit_points;
     int timer;
     int flash;
@@ -232,9 +233,6 @@ public:
     [[nodiscard]] DoorState door(Side side) const;
     [[nodiscard]] GAME_FAST bool is_free(const Rect& body) const;
     [[nodiscard]] int slimelets() const;
-
-    // How much higher a shot is drawn while it passes over a low obstacle
-    [[nodiscard]] int hop(const Vec& ground, const Vec& velocity) const;
     [[nodiscard]] int fade() const;                // 0 clear to fade_frames black
 
     Player player;
@@ -353,6 +351,5 @@ constexpr int boss_half_height = 6;
 constexpr int staff_half_width = 3;
 constexpr int staff_half_height = 2;
 constexpr int shot_height = 6;
-constexpr int orb_height = shot_height + 3;        // where a shot is drawn above the ground
 
 }

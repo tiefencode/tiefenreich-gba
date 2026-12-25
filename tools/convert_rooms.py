@@ -8,8 +8,6 @@ import re
 import sys
 from pathlib import Path
 
-from convert_art import read_png
-
 ROOMS = ["room_01", "room_02", "room_03", "room_04", "room_05", "room_06", "room_07", "room_boss"]
 
 # Moved against the original, where only 8 px were left beside them: enemies need more, and a part of the room
@@ -23,9 +21,7 @@ def main():
     for scene in sorted((source / "src/rooms/obstacles").glob("*.tscn")):
         text = scene.read_text()
         size = re.search(r"^footprint = Vector2i\((\d+), (\d+)\)", text, re.M)
-        picture = read_png(source / f"assets/rooms/obstacles/{scene.stem}.png")
-        drawn = [y for y, row in enumerate(picture) if any(p[3] >= 128 for p in row)]
-        shapes[scene.stem] = (int(size[1]), int(size[2]), (drawn[-1] - drawn[0] + 1) // 2, "shoot_over = true" in text)
+        shapes[scene.stem] = (int(size[1]), int(size[2]), "shoot_over = true" in text)
     rooms = []
     for room in ROOMS:
         text = (source / f"levels/depths/{room}.tscn").read_text()
@@ -37,10 +33,10 @@ def main():
             if name not in shapes:
                 continue
             x, y = map(float, re.search(r"^position = Vector2\(([-\d.]+), ([-\d.]+)\)", node, re.M).groups())
-            width, height, drawn, over = shapes[name]
+            width, height, over = shapes[name]
             x, y = round(x) // 2, round(y) // 2
             x, y = MOVED.get((room, name, x, y), (x, y))
-            placed.append((name, x, y, width // 2, height // 2, drawn, over))
+            placed.append((name, x, y, width // 2, height // 2, over))
         count = re.search(r"^enemy_count = (\d+)", text, re.M)
         rooms.append((room, int(count[1]) if count else 0, placed))
     looks = sorted({o[0] for r in rooms for o in r[2]})
@@ -48,12 +44,12 @@ def main():
              "namespace game", "{", "", "struct Rect", "{", "    int x;", "    int y;", "    int w;", "    int h;", "};", "",
              "enum class Look : unsigned char", "{"]
     lines += [f"    {look}," for look in looks]
-    lines += ["};", "", "struct Obstacle", "{", "    Look look;", "    Rect footprint;", "    int height;", "    bool shoot_over;", "};", ""]
+    lines += ["};", "", "struct Obstacle", "{", "    Look look;", "    Rect footprint;", "    bool shoot_over;", "};", ""]
     for room, _, placed in rooms:
         if placed:
             lines.append(f"constexpr Obstacle {room}_obstacles[] = {{")
-            lines += [f"    {{ Look::{n}, {{ {x}, {y}, {w}, {h} }}, {d}, {'true' if o else 'false'} }},"
-                      for n, x, y, w, h, d, o in placed]
+            lines += [f"    {{ Look::{n}, {{ {x}, {y}, {w}, {h} }}, {'true' if o else 'false'} }},"
+                      for n, x, y, w, h, o in placed]
             lines += ["};", ""]
     lines += ["struct RoomLayout", "{", "    const Obstacle* obstacles;", "    int obstacle_count;", "    int enemies;", "};", "",
               "constexpr RoomLayout room_layouts[] = {"]
