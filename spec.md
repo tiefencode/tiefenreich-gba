@@ -11,6 +11,18 @@ its boss, played in one go. Built in stages, each playable on its own.
   the well as the start of a run, English texts.
 - **Out for good:** sword, further floors, saving, water and puddles.
 
+## Target
+
+A native GBA demake for a physical small run of 10 to 25 cartridges.
+
+| | |
+|---|---|
+| Hardware | ARM7TDMI at 16.78 MHz, 288 KB RAM, 96 KB VRAM, 240 x 160 px at 60 Hz, at most 128 hardware sprites |
+| Cartridge | insideGadgets ROM-Only: 16 MB rewritable NOR flash, no save memory, no battery, no real-time clock |
+| Unlocks | through a password system, since nothing is stored; what it unlocks is not specified and belongs to no stage yet |
+| Programming | GBxCart RW |
+| Runs on | original GBA hardware and Analogue Pocket |
+
 ## Base
 
 - A room is 320 x 180 px, half the original's, on a 240 x 160 px screen; the
@@ -151,5 +163,6 @@ Lengths and speeds are GBA pixels. "New" has no counterpart in the original.
   the ending.
 - No frame is dropped in room 04 with five zombies and the standing staff, nor
   in the boss fight with four slimelets and a ring of shots.
-- The developer plays one run in mGBA and accepts it. A check on real hardware
-  follows when the cartridge arrives.
+- The ROM stays below 16 MB and uses neither save memory nor a clock.
+- The developer plays one run in mGBA and accepts it. A check on the cartridge
+  in original hardware follows when it arrives.
