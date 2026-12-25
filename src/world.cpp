@@ -257,7 +257,7 @@ namespace
 
     constexpr Rect walker_at(int x, int y)
     {
-        return { x - walk_half_width, y - walk_half_height, 2 * walk_half_width, 2 * walk_half_height };
+        return { x - enemy_walk_half_width, y - enemy_walk_half_height, 2 * enemy_walk_half_width, 2 * enemy_walk_half_height };
     }
 
     // Whether a body gets from one place to another, first along one axis and then along the other
@@ -774,7 +774,7 @@ void World::_step_player(const Input& input)
     const int x = int(input.right) - int(input.left);
     const int y = int(input.down) - int(input.up);
     const int speed = x && y ? player_speed * diagonal / unit : player_speed;
-    _slide(player.position, { x * speed, y * speed }, walk_half_width, walk_half_height);
+    _slide(player.position, { x * speed, y * speed }, player_half_width, player_half_height);
     player.walking = x || y;
     player.shooting = shooting;
 
@@ -1355,7 +1355,7 @@ void World::_chase(int index)
     if(enemy.knockback)
     {
         --enemy.knockback;
-        _slide(enemy.position, enemy.knockback_direction, walk_half_width, walk_half_height);
+        _slide(enemy.position, enemy.knockback_direction, enemy_walk_half_width, enemy_walk_half_height);
         return;
     }
 
@@ -1369,7 +1369,7 @@ void World::_chase(int index)
         {
             const Vec push = { enemy.position.x < other.position.x ? -enemy_speed / 2 : enemy_speed / 2,
                                enemy.position.y < other.position.y ? -enemy_speed / 2 : enemy_speed / 2 };
-            _slide(enemy.position, push, walk_half_width, walk_half_height);
+            _slide(enemy.position, push, enemy_walk_half_width, enemy_walk_half_height);
             break;
         }
     }
@@ -1424,14 +1424,14 @@ void World::_chase(int index)
     const Vec movement = towards(enemy.position, target, enemy_speed);
     const Vec before = enemy.position;
     enemy.facing = facing_of(movement, enemy.facing);
-    _slide(enemy.position, movement, walk_half_width, walk_half_height);
+    _slide(enemy.position, movement, enemy_walk_half_width, enemy_walk_half_height);
 
     // Caught on a corner by less than a pixel: the slow axis rounds to zero, so close it at full speed
     if(enemy.position.x == before.x && enemy.position.y == before.y)
     {
         _slide(enemy.position, { limited(target.x - before.x, -enemy_speed, enemy_speed),
                                  limited(target.y - before.y, -enemy_speed, enemy_speed) },
-               walk_half_width, walk_half_height);
+               enemy_walk_half_width, enemy_walk_half_height);
     }
 
     // Caught on the straight way: take the way round for a while
@@ -1495,7 +1495,7 @@ bool World::_reaches(const Vec& from, const Vec& to) const
 
     for(int i = 0; i < 40; ++i)
     {
-        const Rect body = body_at(position, walk_half_width, walk_half_height);
+        const Rect body = body_at(position, enemy_walk_half_width, enemy_walk_half_height);
 
         if(overlaps(body, goal))
         {

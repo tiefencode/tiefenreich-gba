@@ -339,12 +339,12 @@ private:
 [[nodiscard]] Rect body_at(const Vec& position, int half_width, int half_height);
 [[nodiscard]] bool overlaps(const Rect& a, const Rect& b);
 
-constexpr int walk_half_width = 7;                 // the room player and enemies alike need between obstacles
-constexpr int walk_half_height = 5;
 constexpr int player_half_width = 6;
 constexpr int player_half_height = 3;
 constexpr int enemy_half_width = 6;
 constexpr int enemy_half_height = 4;
+constexpr int enemy_walk_half_width = 7;           // the room an enemy needs between obstacles, more than the player
+constexpr int enemy_walk_half_height = 5;
 constexpr int boss_half_width = 16;
 constexpr int boss_half_height = 6;
 constexpr int staff_half_width = 3;

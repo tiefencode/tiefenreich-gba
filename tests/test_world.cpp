@@ -137,7 +137,7 @@ static void test_player_stays_inside_every_room()
             for(int i = 0; i < 300 && world.room == room; ++i)
             {
                 world.step(pad(keys));
-                CHECK(world.fade() || world.is_free(body_at(world.player.position, walk_half_width, walk_half_height)));
+                CHECK(world.fade() || world.is_free(body_at(world.player.position, player_half_width, player_half_height)));
             }
         }
     }
@@ -228,7 +228,7 @@ static void test_every_door_and_middle_can_be_reached()
                 put_zombie(world, start);
                 const bool reached = run_until(world, 3000, "", [&]
                 {
-                    CHECK(world.is_free(body_at(world.enemies[0].position, walk_half_width, walk_half_height)));
+                    CHECK(world.is_free(body_at(world.enemies[0].position, enemy_walk_half_width, enemy_walk_half_height)));
                     return world.player.half_hearts < player_half_hearts;
                 });
                 if(! reached) std::printf("room %d from %d to %d\n", room, int(from), int(to));
@@ -238,12 +238,12 @@ static void test_every_door_and_middle_can_be_reached()
     }
 }
 
-// Every place in the room a walker gets to from the door, on a grid of 2 px
+// Every place in the room a body gets to from the door, on a grid of 2 px
 static constexpr int grid_wide = 320 / 2;
 static constexpr int grid_high = 180 / 2;
 static int walkable[grid_high * grid_wide];
 
-static int find_walkable(const World& world, const Vec& start)
+static int find_walkable(const World& world, const Vec& start, int half_width, int half_height)
 {
     static bool seen[grid_high * grid_wide];
     std::memset(seen, 0, sizeof(seen));
@@ -256,7 +256,7 @@ static int find_walkable(const World& world, const Vec& start)
         const int from = walkable[head++];
         for(int next : { from - 1, from + 1, from - grid_wide, from + grid_wide })
         {
-            const Rect body = body_at(at(next % grid_wide * 2, next / grid_wide * 2), walk_half_width, walk_half_height);
+            const Rect body = body_at(at(next % grid_wide * 2, next / grid_wide * 2), half_width, half_height);
             const bool in_room = body.x >= playfield.x && body.x + body.w <= playfield.x + playfield.w &&
                                  body.y >= playfield.y && body.y + body.h <= playfield.y + playfield.h;
             if(! in_room || seen[next] || ! world.is_free(body)) continue;
@@ -288,7 +288,7 @@ static void test_enemies_get_from_anywhere_to_anywhere()
         World world;
         world.enter(room, Side::up);
         const Vec door = world.player.position;
-        const int count = find_walkable(world, door);
+        const int count = find_walkable(world, door, enemy_walk_half_width, enemy_walk_half_height);
         CHECK(count > 3000);
         const auto place = [](int cell) { return at(cell % grid_wide * 2, cell / grid_wide * 2); };
         // No place is safe
@@ -300,6 +300,52 @@ static void test_enemies_get_from_anywhere_to_anywhere()
             check_catches(room, from, place(walkable[(i * 7919) % count]));
         }
     }
+}
+
+static void test_only_the_player_fits_through_narrow_gaps()
+{
+    int gaps = 0;
+    for(int room = 0; room < boss_room; ++room)
+    {
+        World world;
+        world.enter(room, Side::up);
+        const Vec door = world.player.position;
+        const int count = find_walkable(world, door, player_half_width, player_half_height);
+        for(int i = 0; i < count; i += 23)
+        {
+            const Vec goal = at(walkable[i] % grid_wide * 2, walkable[i] / grid_wide * 2);
+            if(world.is_free(body_at(goal, enemy_walk_half_width, enemy_walk_half_height))) continue;
+            ++gaps;
+            bool walks = false;
+            for(const char* keys : { "l", "r", "u", "d" })
+            {
+                World walk;
+                walk.enter(room, Side::up);
+                for(int step = 0; step < 100 && walk.fade(); ++step) { walk.step(Input()); }
+                walk.player.position = goal;
+                for(int step = 0; step < 4; ++step) { walk.step(pad(keys)); }
+                walks |= walk.player.position.x != goal.x || walk.player.position.y != goal.y;
+            }
+            CHECK(walks);
+            World chase;
+            chase.enter(room, Side::up);
+            chase.wave_left = 0;
+            Enemy& zombie = put_zombie(chase, door);
+            chase.player.position = goal;
+            for(int step = 0; step < 900; ++step)
+            {
+                chase.player.half_hearts = 6;
+                chase.step(Input());
+                CHECK(chase.is_free(body_at(zombie.position, enemy_walk_half_width, enemy_walk_half_height)));
+            }
+            // Once the player is out again, it comes
+            chase.player = Player();
+            chase.player.half_hearts = 6;
+            chase.player.position = door;
+            CHECK(run_until(chase, 1500, "", [&]{ return chase.player.half_hearts < 6; }));
+        }
+    }
+    CHECK(gaps > 100);
 }
 
 // --- waves
@@ -1022,6 +1068,7 @@ int main()
     test_walking_through_a_door_leads_to_the_next_room();
     test_every_door_and_middle_can_be_reached();
     test_enemies_get_from_anywhere_to_anywhere();
+    test_only_the_player_fits_through_narrow_gaps();
     test_a_wave_closes_the_doors_until_its_last_enemy_dies();
     test_a_room_with_one_door_sends_its_wave_through_it();
     test_no_wave_comes_through_the_locked_door();
