@@ -36,7 +36,7 @@
 #include "bn_sprite_items_pillar_cross.h"
 #include "bn_sprite_items_pillar_vine.h"
 #include "bn_sprite_items_player.h"
-#include "bn_sprite_items_player_unarmed.h"
+#include "bn_sprite_items_player_sword.h"
 #include "bn_sprite_items_pots.h"
 #include "bn_sprite_items_rock_spire.h"
 #include "bn_sprite_items_rocks_pile.h"
@@ -467,8 +467,9 @@ void View::_draw_player(const game::World& world)
     const game::Staff& staff = world.staff;
     const bool armed = staff.state == game::StaffState::held;
     stage.player.set_position(screen(player.position, 12));
-    stage.player.set_tiles((armed ? bn::sprite_items::player : bn::sprite_items::player_unarmed).tiles_item(),
-                           player_frame(player, _clock));
+    const bn::sprite_item& item = armed ? bn::sprite_items::player : bn::sprite_items::player_sword;
+    stage.player.set_tiles(item.tiles_item(), player_frame(player, _clock));
+    stage.player.set_palette(item.palette_item());
     stage.player.set_horizontal_flip(! player.dead && ! player.hurt && player.facing == game::Facing::left);
     stage.player.set_z_order(depth_order(player.position, game::player_half_height));
     stage.player.set_visible(player.dead || player.hurt || (player.invulnerable / 6) % 2 == 0);

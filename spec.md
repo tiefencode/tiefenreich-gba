@@ -72,7 +72,8 @@ rooms are connected by a door.
 - **STAFF-1** WHEN the player presses A while holding the staff, the staff
   shall stand at the player's feet.
 - **STAFF-2** WHILE the staff is not in the player's hands, the player shall
-  have no weapon: B does nothing.
+  have no weapon: B does nothing. The figure shows the original's sword then,
+  for looks only.
 - **STAFF-3** WHILE the staff stands and an enemy is in the room, it shall
   shoot at the nearest enemy in any direction, with the player's damage and
   fire rate.

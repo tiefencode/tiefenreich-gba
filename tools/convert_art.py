@@ -90,6 +90,40 @@ def halve(image, smooth=False):
     return result
 
 
+def brightness(p):
+    return p[0] * 3 + p[1] * 5 + p[2] * 2
+
+
+def halve_figure(image, lights=False):
+    """Halve a drawn figure: its dark outline stays closed, and small lights in the dark, such as eyes, stay lit."""
+    height, width = len(image) // 2, len(image[0]) // 2
+    blocks = [[[p for p in (*image[y * 2][x * 2:x * 2 + 2], *image[y * 2 + 1][x * 2:x * 2 + 2]) if p[3] >= 128]
+               for x in range(width)] for y in range(height)]
+
+    def solid(x, y):
+        return 0 <= x < width and 0 <= y < height and len(blocks[y][x]) >= 2
+
+    def pixel(x, y):
+        block = blocks[y][x]
+        if not solid(x, y):
+            return None
+        dark, bright = min(block, key=brightness)[:3], max(block, key=brightness)[:3]
+        if brightness(dark) < 450 and not all(solid(x + i, y + j) for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+            return dark
+        if lights and brightness(bright) > 1500:
+            around = [brightness(p) for row in blocks[max(y - 1, 0):y + 2] for b in row[max(x - 1, 0):x + 2] for p in b]
+            mean = sum(around) / len(around)
+            if mean < 900 and brightness(bright) > mean + 700:
+                return bright
+        lit = [p for p in block if brightness(p) >= 350]
+        if len(lit) < 2:
+            return dark
+        mean = tuple(sum(p[c] for p in lit) / len(lit) for c in range(3))
+        return min(lit, key=lambda p: (distance(p, mean), sum(p[:3])))[:3]
+
+    return [[pixel(x, y) for x in range(width)] for y in range(height)]
+
+
 def distance(a, b):
     return (a[0] - b[0]) ** 2 * 3 + (a[1] - b[1]) ** 2 * 4 + (a[2] - b[2]) ** 2 * 2
 
@@ -259,24 +293,6 @@ def write_background(name, picture, map_width):
     (OUT / f"{name}.json").write_text(json.dumps({"type": "regular_bg", "bpp_mode": "bpp_4_manual"}, indent=4) + "\n")
 
 
-def disarm(cell):
-    """The figure of the sword sheet without its blade: the bright pixels right of the hood's face."""
-    result = [list(row) for row in cell]
-    for y in range(13, 32):
-        for x in range(17, 32):
-            p = cell[y][x]
-            if p is not None and min(p) > 85:
-                result[y][x] = None
-    # An outline pixel left alone by the blade goes too
-    for _ in range(3):
-        for y in range(13, 31):
-            for x in range(17, 31):
-                near = [result[y + dy][x + dx] for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0))]
-                if result[y][x] is not None and sum(n is not None for n in near) < 2:
-                    result[y][x] = None
-    return result
-
-
 def ellipse(width, height, cell_width, cell_height):
     result = [[None] * cell_width for _ in range(cell_height)]
     for y in range(cell_height):
@@ -312,14 +328,16 @@ def main():
     assets = source / "assets"
     OUT.mkdir(exist_ok=True)
 
-    def half(path):
-        return halve(read_png(assets / path))
+    def half(path, lights=False):
+        return halve_figure(read_png(assets / path), lights)
 
-    armed = cells(half("player/player.png"), 32, 32)
-    unarmed = [disarm(c) for c in cells(half("player/player_sword.png"), 32, 32)]
-    palette = shared_palette([armed])
-    write_sprite("player", armed, (32, 32), palette)
-    write_sprite("player_unarmed", unarmed, (32, 32), palette)
+    staff_sheet = cells(half("player/player.png", lights=True), 32, 32)
+    sword_sheet = cells(half("player/player_sword.png", lights=True), 32, 32)
+    # The few pixels of the staff's crystal count more, or the browns of the cloak take all colours
+    crystal = [[[p for p in row if p and p[2] > p[1] + 50] for row in frame] for frame in staff_sheet]
+    palette = shared_palette([staff_sheet] + [crystal] * 12)
+    write_sprite("player", staff_sheet, (32, 32), palette)
+    write_sprite("player_sword", sword_sheet, (32, 32))
     write_sprite("zombie", cells(half("enemies/zombie.png"), 32, 32), (32, 32))
 
     boss = cells(half("bosses/slime_boss.png"), 64, 64)
