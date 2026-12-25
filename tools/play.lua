@@ -82,6 +82,8 @@ local function finish(result)
 end
 
 local over, last_keys = false, 0
+-- The worst cases of the acceptance, forced or waited for: five zombies, four slimelets with a ring, the fullest pause
+local seen_wave, seen_ring, pause_frame = false, false, 0
 callbacks:add("frame", function()
     if over then return end
     frame = frame + 1
@@ -93,7 +95,15 @@ callbacks:add("frame", function()
             select(3, nearest_enemy(x, y)), last_keys))
         log:flush()
     end
-    if screen == 0 then
+    if (screen == 1 and frame > 200 and pause_frame < 5) or screen == 2 then
+        -- Pause in the start room, choose the second line, look, go back and resume
+        pause_frame = pause_frame + 1
+        if pause_frame < 5 then mask = 1 << START
+        elseif pause_frame >= 15 and pause_frame < 18 then mask = 1 << DOWN
+        elseif pause_frame == 30 then shot("pause")
+        elseif pause_frame >= 40 and pause_frame < 43 then mask = 1 << UP
+        elseif pause_frame >= 50 and pause_frame < 53 then mask = 1 << A end
+    elseif screen == 0 then
         if frame == 100 then shot("title") end
         if frame > 110 and frame % 20 < 3 then mask = 1 << START end
     elseif screen == 3 then
@@ -103,6 +113,8 @@ callbacks:add("frame", function()
             local function value(i) return emu:read32(probe + 4 * i) end
             log:write(string.format("playing: highest load %d %% in room %d with %d enemy shots, mean %.1f %%, missed %d of %d frames\n",
                 value(0), value(5), value(6), value(1) / value(2), value(3), value(2)))
+            log:write(string.format("seen: five zombies %s, ring among four slimelets %s, pause %s\n", tostring(seen_wave),
+                tostring(seen_ring), tostring(taken["pause"])))
             log:write(string.format("changing rooms or screens: missed %d frames\n", value(4)))
             over = true
             finish("reached the ending after " .. frame .. " frames")
@@ -115,9 +127,18 @@ callbacks:add("frame", function()
         local staff = emu:read8(game + at.staff)
         while route[leg] and route[leg][1] ~= room and route[leg + 1] and route[leg + 1][1] == room do leg = leg + 1 end
         if count >= 4 then shot("wave" .. room) end
+        if count >= 5 and room ~= 7 then seen_wave = true end
         if room == 7 and int(at.boss_hit_points) < 400 then shot("boss") end
         if ex or int(at.wave_left) > 0 then
-            if room == 7 then
+            if room == 7 and not seen_ring then
+                -- Summon until four slimelets live, then a ring among them
+                emu:write32(game + at.boss_hit_points, 500)
+                if int(at.boss_attacking) > 17 then emu:write8(game + at.boss_attack, count >= 4 and 1 or 3) end
+                if int(at.boss_attacking) == 10 and emu:read8(game + at.boss_attack) == 1 and count >= 4 then
+                    seen_ring = true
+                    shot("ring")
+                end
+            elseif room == 7 then
                 -- The boss is shot by hand: turn to it, then hold the direction
                 local dx, dy = (ex or x) - x, (ey or y) - y
                 if frame % 40 < 2 then

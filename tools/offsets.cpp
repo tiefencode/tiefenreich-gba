@@ -18,6 +18,8 @@ int main()
     FIELD("boss", world.boss);
     FIELD("boss_position", world.boss.position);
     FIELD("boss_hit_points", world.boss.hit_points);
+    FIELD("boss_attacking", world.boss.attacking);
+    FIELD("boss_attack", world.boss.attack);
     FIELD("enemies", world.enemies);
     FIELD("pickups", world.pickups);
     FIELD("room", world.room);

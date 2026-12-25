@@ -648,7 +648,7 @@ void View::_play(unsigned events)
     {
         if(events & entry.event)
         {
-            entry.sound.play();
+            entry.sound.play_optional();
         }
     }
 }
