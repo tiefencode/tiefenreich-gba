@@ -5,18 +5,70 @@ namespace game
 
 namespace
 {
-    constexpr int near_edge = 28;
-    constexpr int far_edge = 292;
+    constexpr int near_x = 28;                     // where an arriving player or enemy stands inside a door
+    constexpr int far_x = 292;
+    constexpr int near_y = 28;
+    constexpr int far_y = 152;
+    constexpr int door_x = 160;
     constexpr int door_y = 90;
+    constexpr int door_half_width = 9;
+    constexpr int door_reach = 14;                 // how far a door's corridor overlaps the playfield
+    constexpr int leave_margin = 12;
     constexpr int muzzle_distance = 14;
-    constexpr int muzzle_lift = 6;
+    constexpr int staff_offset = 6;
+    constexpr int staff_lift = 15;
     constexpr int shot_half = 2;
     constexpr int diagonal = 181;                  // unit / sqrt(2)
+    constexpr int glob_speed = 384;
+    constexpr int glob_min_frames = 30;
+    constexpr int glob_spread = 30;
+    constexpr int glob_drops = 6;
+    constexpr int glob_drop_range = 40 * unit;
+    constexpr int full_turn = 1024;
+    constexpr int far_away = 1 << 30;
     constexpr unsigned char unreachable = 255;
+
+    constexpr signed char floor_grid[3][4] = {
+        { 4, 3, 6, -1 },
+        { 1, 0, 2, 7 },
+        { -1, 5, -1, -1 },
+    };
+
+    constexpr short quarter_sine[] = { 0, 25, 50, 74, 98, 121, 142, 162, 181, 198, 213, 226, 237, 245, 251, 255, 256 };
+
+    // Sine in 1/256 of an angle in 1/1024 turns
+    [[nodiscard]] int sine(int angle)
+    {
+        angle &= full_turn - 1;
+        const bool negative = angle >= full_turn / 2;
+        angle &= full_turn / 2 - 1;
+
+        if(angle > full_turn / 4)
+        {
+            angle = full_turn / 2 - angle;
+        }
+
+        const int index = angle / 16;
+        const int low = quarter_sine[index];
+        const int value = angle % 16 ? low + (quarter_sine[index + 1] - low) * (angle % 16) / 16 : low;
+        return negative ? -value : value;
+    }
+
+    [[nodiscard]] Vec turned(const Vec& vector, int angle)
+    {
+        const int sin = sine(angle);
+        const int cos = sine(angle + full_turn / 4);
+        return { (vector.x * cos - vector.y * sin) / unit, (vector.x * sin + vector.y * cos) / unit };
+    }
 
     [[nodiscard]] int absolute(int value)
     {
         return value < 0 ? -value : value;
+    }
+
+    [[nodiscard]] int limited(int value, int low, int high)
+    {
+        return value < low ? low : (value > high ? high : value);
     }
 
     [[nodiscard]] int square_root(int value)
@@ -47,6 +99,14 @@ namespace
         return result;
     }
 
+    // Square of the distance in whole pixels
+    [[nodiscard]] int distance_squared(const Vec& a, const Vec& b)
+    {
+        const int dx = (a.x - b.x) / unit;
+        const int dy = (a.y - b.y) / unit;
+        return dx * dx + dy * dy;
+    }
+
     // Vector of the given length towards a target, both in 1/256 px
     [[nodiscard]] Vec towards(const Vec& from, const Vec& to, int length)
     {
@@ -62,52 +122,57 @@ namespace
         return { dx * length / distance, dy * length / distance };
     }
 
-    [[nodiscard]] int limited(int value, int limit)
-    {
-        return value > limit ? limit : (value < -limit ? -limit : value);
-    }
-
     [[nodiscard]] bool inside(const Rect& body, const Rect& area)
     {
         return body.x >= area.x && body.y >= area.y && body.x + body.w <= area.x + area.w &&
                 body.y + body.h <= area.y + area.h;
     }
 
-    void slide(Vec& position, const Vec& movement, int half_width, int half_height)
+    [[nodiscard]] Rect corridor(Side side)
     {
-        Vec moved = { position.x + movement.x, position.y };
-
-        if(is_free(body_at(moved, half_width, half_height)))
+        switch(side)
         {
-            position = moved;
-        }
-
-        moved = { position.x, position.y + movement.y };
-
-        if(is_free(body_at(moved, half_width, half_height)))
-        {
-            position = moved;
+        case Side::up:
+            return { door_x - door_half_width, 0, door_half_width * 2, playfield.y + door_reach };
+        case Side::down:
+            return { door_x - door_half_width, playfield.y + playfield.h - door_reach, door_half_width * 2,
+                     playfield.y + door_reach };
+        case Side::left:
+            return { 0, door_y - door_half_width, playfield.x + door_reach, door_half_width * 2 };
+        default:
+            return { playfield.x + playfield.w - door_reach, door_y - door_half_width, playfield.x + door_reach,
+                     door_half_width * 2 };
         }
     }
 
-    [[nodiscard]] bool stops_shot(const Vec& position)
+    [[nodiscard]] Vec inside_door(Side side)
     {
-        const Rect body = body_at(position, shot_half, shot_half);
-
-        if(! inside(body, playfield))
+        switch(side)
         {
-            return true;
+        case Side::up:
+            return { door_x * unit, near_y * unit };
+        case Side::down:
+            return { door_x * unit, far_y * unit };
+        case Side::left:
+            return { near_x * unit, door_y * unit };
+        default:
+            return { far_x * unit, door_y * unit };
         }
+    }
 
-        for(const Obstacle& obstacle : obstacles)
+    [[nodiscard]] Vec outwards(Side side)
+    {
+        switch(side)
         {
-            if(! obstacle.shoot_over && overlaps(body, obstacle.footprint))
-            {
-                return true;
-            }
+        case Side::up:
+            return { 0, -1 };
+        case Side::down:
+            return { 0, 1 };
+        case Side::left:
+            return { -1, 0 };
+        default:
+            return { 1, 0 };
         }
-
-        return false;
     }
 
     [[nodiscard]] Facing facing_of(const Vec& movement, Facing current)
@@ -124,6 +189,63 @@ namespace
 
         return movement.y < 0 ? Facing::up : Facing::down;
     }
+
+    // Where an orb is seen, which decides whom it hits
+    [[nodiscard]] Rect orb_at(const Vec& ground)
+    {
+        Rect body = body_at(ground, shot_half, shot_half);
+        body.y -= shot_height;
+        return body;
+    }
+
+    [[nodiscard]] int cell_of(const Vec& position)
+    {
+        const int column = limited((position.x / unit - playfield.x) / 8, 0, playfield.w / 8 - 1);
+        const int row = limited((position.y / unit - playfield.y) / 8, 0, playfield.h / 8 - 1);
+        return row * (playfield.w / 8) + column;
+    }
+
+    [[nodiscard]] Vec centre_of(int cell)
+    {
+        return { (playfield.x + cell % (playfield.w / 8) * 8 + 4) * unit,
+                 (playfield.y + cell / (playfield.w / 8) * 8 + 4) * unit };
+    }
+
+    [[nodiscard]] bool fights(const Enemy& enemy)
+    {
+        return enemy.state == EnemyState::entering || enemy.state == EnemyState::chasing;
+    }
+
+    [[nodiscard]] bool hits(const Rect& orb, const Enemy& enemy)
+    {
+        const int height = enemy.kind == EnemyKind::zombie ? 20 : 10;
+        return fights(enemy) &&
+                overlaps(orb, { enemy.position.x / unit - 8, enemy.position.y / unit - height, 16, height + 3 });
+    }
+}
+
+int neighbour(int room, Side side)
+{
+    for(int row = 0; row < 3; ++row)
+    {
+        for(int column = 0; column < 4; ++column)
+        {
+            if(floor_grid[row][column] == room)
+            {
+                const Vec step = outwards(side);
+                const int x = column + step.x;
+                const int y = row + step.y;
+                return x < 0 || x > 3 || y < 0 || y > 2 ? -1 : floor_grid[y][x];
+            }
+        }
+    }
+
+    return -1;
+}
+
+Side opposite(Side side)
+{
+    return Side((int(side) + 2) % 4);
 }
 
 Vec facing_vector(Facing facing)
@@ -151,16 +273,183 @@ bool overlaps(const Rect& a, const Rect& b)
     return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 }
 
-bool is_free(const Rect& body)
+World::World(unsigned seed)
+{
+    for(bool& held : _held)
+    {
+        held = false;
+    }
+
+    _order_size = 0;
+    _shoot_held = false;
+    _staff_held = false;
+    _locked = Facing::down;
+    start(seed);
+}
+
+void World::start(unsigned seed)
+{
+    _random = seed ? seed : 1;
+    _frame = 0;
+    _transition = 0;
+    _staff_used = false;
+    events = 0;
+    has_key = false;
+    boss_unlocked = false;
+    finished = false;
+
+    for(int i = 0; i < room_count; ++i)
+    {
+        cleared[i] = ! room_layouts[i].enemies && i != boss_room;
+        pickups[i] = Pickup();
+    }
+
+    player = Player();
+    player.half_hearts = player_half_hearts;
+    player.since_shot = fire_interval;
+    staff = Staff();
+    staff.half_hearts = staff_half_hearts;
+    enter(start_room, Side::down);
+    player.position = { 160 * unit, 98 * unit };
+    player.facing = Facing::down;
+}
+
+void World::enter(int new_room, Side side)
+{
+    room = new_room;
+    player.position = inside_door(side);
+    wave_left = 0;
+    wave_side = side;
+    _wave_timer = spawn_interval;
+    boss = Boss();
+
+    if(staff.state == StaffState::standing)
+    {
+        staff.state = StaffState::held;
+    }
+
+    for(Enemy& enemy : enemies)
+    {
+        enemy = Enemy();
+    }
+
+    for(Shot& shot : shots)
+    {
+        shot = Shot();
+    }
+
+    for(EnemyShot& shot : enemy_shots)
+    {
+        shot = EnemyShot();
+    }
+
+    for(int i = 0; i < cells; ++i)
+    {
+        _blocked[i] = ! is_free(body_at(centre_of(i), enemy_half_width, enemy_half_height));
+    }
+
+    _player_field.goal = -1;
+    _staff_field.goal = -1;
+
+    if(cleared[room])
+    {
+        return;
+    }
+
+    if(room == boss_room)
+    {
+        boss.state = BossState::fighting;
+        boss.position = { 160 * unit, 86 * unit };
+        boss.hit_points = boss_hit_points;
+        boss.clock = boss_attack_interval / 2;
+        events |= event_boss_appears;
+    }
+    else
+    {
+        Side candidates[4];
+        int count = 0;
+
+        for(int i = 0; i < 4; ++i)
+        {
+            const bool locked = room == boss_door_room && Side(i) == Side::right && ! boss_unlocked;
+
+            if(Side(i) != side && neighbour(room, Side(i)) >= 0 && ! locked)
+            {
+                candidates[count++] = Side(i);
+            }
+        }
+
+        wave_left = room_layouts[room].enemies;
+        wave_side = count ? candidates[_draw(count)] : side;
+    }
+
+    events |= event_door_closes;
+}
+
+bool World::combat() const
+{
+    if(wave_left || boss.state == BossState::fighting)
+    {
+        return true;
+    }
+
+    for(const Enemy& enemy : enemies)
+    {
+        if(fights(enemy))
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+DoorState World::door(Side side) const
+{
+    if(room == boss_room && side == Side::up)
+    {
+        return combat() ? DoorState::closed : DoorState::exit;
+    }
+
+    if(neighbour(room, side) < 0)
+    {
+        return DoorState::none;
+    }
+
+    if(combat())
+    {
+        return DoorState::closed;
+    }
+
+    return room == boss_door_room && side == Side::right && ! boss_unlocked ? DoorState::locked : DoorState::open;
+}
+
+bool World::is_free(const Rect& body) const
 {
     if(! inside(body, playfield))
     {
-        return false;
+        bool in_door = false;
+
+        for(int i = 0; i < 4 && ! in_door; ++i)
+        {
+            if(inside(body, corridor(Side(i))))
+            {
+                const DoorState state = door(Side(i));
+                in_door = state == DoorState::open || state == DoorState::exit;
+            }
+        }
+
+        if(! in_door)
+        {
+            return false;
+        }
     }
 
-    for(const Obstacle& obstacle : obstacles)
+    const RoomLayout& layout = room_layouts[room];
+
+    for(int i = 0; i < layout.obstacle_count; ++i)
     {
-        if(overlaps(body, obstacle.footprint))
+        if(overlaps(body, layout.obstacles[i].footprint))
         {
             return false;
         }
@@ -169,31 +458,48 @@ bool is_free(const Rect& body)
     return true;
 }
 
-World::World()
+int World::slimelets() const
 {
-    player.position = { 160 * unit, 98 * unit };
-    zombie.timer = respawn_frames;
+    int count = 0;
 
-    for(int row = 0; row < rows; ++row)
+    for(const Enemy& enemy : enemies)
     {
-        for(int column = 0; column < columns; ++column)
-        {
-            const Vec centre = { (playfield.x + column * cell + cell / 2) * unit,
-                                 (playfield.y + row * cell + cell / 2) * unit };
-            _blocked[row * columns + column] = ! is_free(body_at(centre, zombie_half_width, zombie_half_height));
-        }
+        count += enemy.kind == EnemyKind::slimelet && fights(enemy);
     }
+
+    return count;
+}
+
+int World::fade() const
+{
+    return _transition > fade_frames ? 2 * fade_frames - _transition + 1 : _transition;
+}
+
+int World::_draw(int count)
+{
+    _random ^= _random << 13;
+    _random ^= _random >> 17;
+    _random ^= _random << 5;
+    return int((_random >> 8) % unsigned(count));
 }
 
 void World::step(const Input& input)
 {
     ++_frame;
+    events = 0;
+    _field_updated = false;
 
-    // Directions are tracked while dead too, so a held key acts at once after the restart
+    // Directions are tracked at all times, so a held key acts at once after a pause in control
     _track_direction(Facing::left, input.left);
     _track_direction(Facing::right, input.right);
     _track_direction(Facing::up, input.up);
     _track_direction(Facing::down, input.down);
+
+    if(_transition)
+    {
+        _step_transition();
+        return;
+    }
 
     if(player.dead)
     {
@@ -201,17 +507,36 @@ void World::step(const Input& input)
 
         if(player.dead > death_frames)
         {
-            const int total_kills = kills;
-            *this = World();
-            kills = total_kills;
+            start(_random);
         }
 
         return;
     }
 
     _step_player(input);
+    _step_staff(input);
+    _step_wave();
+
+    for(int i = 0; i < max_enemies; ++i)
+    {
+        _step_enemy(i);
+    }
+
+    _step_boss();
     _step_shots();
-    _step_zombie();
+    _step_enemy_shots();
+    _step_pickup();
+    _step_doors();
+}
+
+void World::_step_transition()
+{
+    --_transition;
+
+    if(_transition == fade_frames)
+    {
+        enter(_next_room, _next_side);
+    }
 }
 
 void World::_track_direction(Facing direction, bool held)
@@ -244,14 +569,34 @@ void World::_track_direction(Facing direction, bool held)
     _order_size = kept;
 }
 
+void World::_slide(Vec& position, const Vec& movement, int half_width, int half_height) const
+{
+    Vec moved = { position.x + movement.x, position.y };
+
+    if(movement.x && is_free(body_at(moved, half_width, half_height)))
+    {
+        position = moved;
+    }
+
+    moved = { position.x, position.y + movement.y };
+
+    if(movement.y && is_free(body_at(moved, half_width, half_height)))
+    {
+        position = moved;
+    }
+}
+
 void World::_step_player(const Input& input)
 {
+    const bool armed = staff.state == StaffState::held;
+    const bool shooting = input.shoot && armed;
+
     if(_order_size)
     {
         player.facing = Facing(_order[_order_size - 1]);
     }
 
-    if(input.shoot)
+    if(shooting)
     {
         if(! _shoot_held)
         {
@@ -261,14 +606,14 @@ void World::_step_player(const Input& input)
         player.facing = _locked;
     }
 
-    _shoot_held = input.shoot;
+    _shoot_held = shooting;
 
     const int x = int(input.right) - int(input.left);
     const int y = int(input.down) - int(input.up);
     const int speed = x && y ? player_speed * diagonal / unit : player_speed;
-    slide(player.position, { x * speed, y * speed }, player_half_width, player_half_height);
+    _slide(player.position, { x * speed, y * speed }, player_half_width, player_half_height);
     player.walking = x || y;
-    player.shooting = input.shoot;
+    player.shooting = shooting;
 
     if(player.invulnerable)
     {
@@ -285,30 +630,23 @@ void World::_step_player(const Input& input)
         ++player.since_shot;
     }
 
-    if(input.shoot && player.since_shot >= fire_interval)
+    if(shooting && player.since_shot >= fire_interval)
     {
-        _fire();
-    }
-}
-
-void World::_fire()
-{
-    for(Shot& shot : shots)
-    {
-        if(shot.alive)
-        {
-            continue;
-        }
-
         const Vec direction = facing_vector(player.facing);
-        Vec position = { player.position.x, player.position.y - muzzle_lift * unit };
+        Vec position = player.position;
 
-        // Close to an obstacle the shot starts in front of it instead of behind it
+        // Close to an obstacle or enemy the shot starts there instead of behind it
         for(int i = 0; i < muzzle_distance; ++i)
         {
             const Vec next = { position.x + direction.x * unit, position.y + direction.y * unit };
+            bool stopped = _stops_shot(next);
 
-            if(stops_shot(next))
+            for(const Enemy& enemy : enemies)
+            {
+                stopped |= hits(orb_at(position), enemy);
+            }
+
+            if(stopped)
             {
                 break;
             }
@@ -316,13 +654,154 @@ void World::_fire()
             position = next;
         }
 
-        shot.alive = true;
-        shot.position = position;
-        shot.direction = direction;
-        shot.travelled = 0;
+        _shoot(position, { direction.x * shot_speed, direction.y * shot_speed }, 0);
         player.since_shot = 0;
-        return;
     }
+}
+
+void World::_step_staff(const Input& input)
+{
+    const bool pressed = input.staff && ! _staff_held;
+    _staff_held = input.staff;
+
+    if(! input.staff)
+    {
+        _staff_used = false;
+    }
+
+    switch(staff.state)
+    {
+    case StaffState::held:
+        if(pressed && ! _staff_used)
+        {
+            staff.position = { player.position.x, player.position.y + staff_offset * unit };
+
+            if(! is_free(body_at(staff.position, staff_half_width, staff_half_height)))
+            {
+                staff.position = player.position;
+            }
+
+            staff.state = StaffState::standing;
+            staff.half_hearts = staff_half_hearts;
+            staff.invulnerable = 0;
+            staff.since_shot = 0;
+            staff.take = 0;
+            _staff_used = true;
+            _staff_field.goal = -1;
+            events |= event_staff_set;
+        }
+        break;
+
+    case StaffState::standing:
+    {
+        if(staff.invulnerable)
+        {
+            --staff.invulnerable;
+        }
+
+        const bool near = distance_squared(player.position, staff.position) <= take_distance * take_distance;
+
+        if(input.staff && ! _staff_used && near)
+        {
+            ++staff.take;
+
+            if(staff.take >= take_frames)
+            {
+                staff.state = StaffState::held;
+                staff.take = 0;
+                _staff_used = true;
+                events |= event_pickup;
+                return;
+            }
+        }
+        else
+        {
+            staff.take = 0;
+        }
+
+        if(staff.since_shot < fire_interval)
+        {
+            ++staff.since_shot;
+        }
+
+        Vec target;
+
+        if(staff.since_shot >= fire_interval && _nearest_enemy(staff.position, target))
+        {
+            _shoot(staff.position, towards(staff.position, target, shot_speed), staff_lift);
+            staff.since_shot = 0;
+        }
+        break;
+    }
+
+    default:
+        if(--staff.recharge <= 0)
+        {
+            staff.state = StaffState::held;
+            staff.half_hearts = staff_half_hearts;
+            events |= event_pickup;
+        }
+        break;
+    }
+}
+
+bool World::_nearest_enemy(const Vec& from, Vec& position) const
+{
+    int nearest = far_away;
+
+    for(const Enemy& enemy : enemies)
+    {
+        const int distance = fights(enemy) ? distance_squared(from, enemy.position) : far_away;
+
+        if(distance < nearest)
+        {
+            nearest = distance;
+            position = enemy.position;
+        }
+    }
+
+    if(boss.state == BossState::fighting && distance_squared(from, boss.position) < nearest)
+    {
+        nearest = 0;
+        position = boss.position;
+    }
+
+    return nearest < far_away;
+}
+
+void World::_shoot(const Vec& from, const Vec& velocity, int lift)
+{
+    for(Shot& shot : shots)
+    {
+        if(! shot.alive)
+        {
+            shot = { true, from, velocity, 0, lift };
+            events |= event_shot;
+            return;
+        }
+    }
+}
+
+bool World::_stops_shot(const Vec& position) const
+{
+    const Rect body = body_at(position, shot_half, shot_half);
+
+    if(! inside(body, playfield))
+    {
+        return true;
+    }
+
+    const RoomLayout& layout = room_layouts[room];
+
+    for(int i = 0; i < layout.obstacle_count; ++i)
+    {
+        if(! layout.obstacles[i].shoot_over && overlaps(body, layout.obstacles[i].footprint))
+        {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 void World::_step_shots()
@@ -334,228 +813,404 @@ void World::_step_shots()
             continue;
         }
 
-        shot.position.x += shot.direction.x * shot_speed;
-        shot.position.y += shot.direction.y * shot_speed;
+        shot.position.x += shot.velocity.x;
+        shot.position.y += shot.velocity.y;
         shot.travelled += shot_speed;
 
-        if(shot.travelled >= shot_range || stops_shot(shot.position))
+        if(shot.lift)
+        {
+            --shot.lift;
+        }
+
+        if(shot.travelled >= shot_range || _stops_shot(shot.position))
         {
             shot.alive = false;
+            events |= event_impact;
             continue;
         }
 
-        if(zombie.state != ZombieState::entering && zombie.state != ZombieState::chasing)
+        const Rect orb = orb_at(shot.position);
+
+        for(Enemy& enemy : enemies)
         {
-            continue;
+            if(! hits(orb, enemy))
+            {
+                continue;
+            }
+
+            shot.alive = false;
+            enemy.hit_points -= shot_damage;
+            enemy.flash = flash_frames;
+            enemy.knockback = knockback_frames;
+            enemy.knockback_direction = { shot.velocity.x * knockback_speed / shot_speed,
+                                          shot.velocity.y * knockback_speed / shot_speed };
+
+            if(enemy.hit_points <= 0)
+            {
+                enemy.state = EnemyState::dying;
+                enemy.timer = dying_frames;
+                events |= enemy.kind == EnemyKind::zombie ? event_enemy_dies : event_slimelet_dies;
+                _check_cleared();
+            }
+            else
+            {
+                events |= event_enemy_hurt;
+            }
+            break;
         }
 
-        const Rect hurtbox = { zombie.position.x / unit - 8, zombie.position.y / unit - 20, 16, 23 };
+        const Rect hurtbox = { boss.position.x / unit - 24, boss.position.y / unit - 36, 48, 42 };
 
-        if(! overlaps(body_at(shot.position, shot_half, shot_half), hurtbox))
+        if(! shot.alive || boss.state != BossState::fighting || ! overlaps(orb, hurtbox))
         {
             continue;
         }
 
         shot.alive = false;
-        zombie.hit_points -= shot_damage;
-        zombie.flash = flash_frames;
-        zombie.knockback = knockback_frames;
-        zombie.knockback_direction = shot.direction;
+        boss.hit_points -= shot_damage;
+        boss.flash = flash_frames;
 
-        if(zombie.hit_points <= 0)
+        if(boss.hit_points > 0)
         {
-            zombie.state = ZombieState::dying;
-            zombie.timer = dying_frames;
-            ++kills;
+            events |= event_enemy_hurt;
+            continue;
         }
-    }
-}
 
-void World::_step_zombie()
-{
-    if(zombie.flash)
-    {
-        --zombie.flash;
-    }
+        boss.hit_points = 0;
+        boss.state = BossState::dying;
+        boss.timer = boss_dying_frames;
+        events |= event_boss_dies;
 
-    if(zombie.attack)
-    {
-        --zombie.attack;
-    }
-
-    switch(zombie.state)
-    {
-    default:
-        if(--zombie.timer <= 0)
+        for(Enemy& enemy : enemies)
         {
-            zombie = Zombie();
-            zombie.state = ZombieState::entering;
-            zombie.position = { (_enter_left ? 4 : 316) * unit, door_y * unit };
-            zombie.facing = _enter_left ? Facing::right : Facing::left;
-            _enter_left = ! _enter_left;
-        }
-        return;
-
-    case ZombieState::entering:
-        zombie.position.x += zombie.facing == Facing::right ? zombie_speed : -zombie_speed;
-
-        if(zombie.position.x >= near_edge * unit && zombie.position.x <= far_edge * unit)
-        {
-            zombie.state = ZombieState::chasing;
-            _field_cell = -1;
-        }
-        break;
-
-    case ZombieState::chasing:
-        _chase();
-        break;
-
-    case ZombieState::dying:
-        if(--zombie.timer <= 0)
-        {
-            zombie.state = ZombieState::away;
-            zombie.timer = respawn_frames;
-        }
-        return;
-    }
-
-    const Rect body = body_at(zombie.position, zombie_half_width + 1, zombie_half_height + 1);
-
-    if(overlaps(body, body_at(player.position, player_half_width, player_half_height)) && ! player.invulnerable)
-    {
-        --player.half_hearts;
-        player.invulnerable = invulnerable_frames;
-        player.hurt = hurt_frames;
-        zombie.attack = 3 * 60 / 8;
-
-        if(player.half_hearts <= 0)
-        {
-            player.half_hearts = 0;
-            player.dead = 1;
-
-            for(Shot& shot : shots)
+            if(fights(enemy))
             {
-                shot.alive = false;
+                enemy.state = EnemyState::dying;
+                enemy.timer = dying_frames;
             }
         }
+
+        for(EnemyShot& enemy_shot : enemy_shots)
+        {
+            enemy_shot.alive = false;
+        }
+
+        _check_cleared();
     }
 }
 
-void World::_chase()
+void World::_check_cleared()
 {
-    if(zombie.knockback)
-    {
-        --zombie.knockback;
-        slide(zombie.position, { zombie.knockback_direction.x * knockback_speed,
-                                 zombie.knockback_direction.y * knockback_speed },
-              zombie_half_width, zombie_half_height);
-        return;
-    }
-
-    const Rect body = body_at(zombie.position, zombie_half_width, zombie_half_height);
-
-    if(overlaps(body, body_at(player.position, player_half_width, player_half_height)))
+    if(cleared[room] || combat())
     {
         return;
     }
 
-    if(_frame % 8 == 0)
+    cleared[room] = true;
+    events |= event_door_opens;
+
+    if(room == boss_room)
     {
-        _direct = _sees_player();
+        return;
     }
 
-    Vec target = player.position;
+    PickupKind kind = PickupKind::key;
 
-    if(! _direct)
+    if(room != key_room)
     {
-        _update_field();
+        const int drawn = _draw(100);
+        kind = drawn < 40 ? PickupKind::none : (drawn < 75 ? PickupKind::half_heart : PickupKind::heart);
+    }
 
-        const int from = _cell_of(zombie.position);
+    if(kind == PickupKind::none)
+    {
+        return;
+    }
+
+    // The free place nearest to the middle the player can walk to
+    _update_field(_player_field, player.position);
+    const Vec middle = { door_x * unit, door_y * unit };
+    int nearest = far_away;
+    int place = cell_of(player.position);
+
+    for(int i = 0; i < cells; ++i)
+    {
+        const int distance = distance_squared(centre_of(i), middle);
+
+        if(! _blocked[i] && _player_field.distance[i] != unreachable && distance < nearest)
+        {
+            nearest = distance;
+            place = i;
+        }
+    }
+
+    pickups[room] = { kind, centre_of(place) };
+}
+
+void World::_step_wave()
+{
+    if(! wave_left || --_wave_timer > 0)
+    {
+        return;
+    }
+
+    _wave_timer = spawn_interval;
+    --wave_left;
+    const Vec inner = inside_door(wave_side);
+    const Vec out = outwards(wave_side);
+    _spawn(EnemyKind::zombie, { inner.x + out.x * 24 * unit, inner.y + out.y * 24 * unit }, EnemyState::entering,
+           wave_side);
+
+    if(! wave_left)
+    {
+        events |= event_door_closes;
+    }
+}
+
+void World::_spawn(EnemyKind kind, const Vec& position, EnemyState state, Side side)
+{
+    for(Enemy& enemy : enemies)
+    {
+        if(enemy.state == EnemyState::none)
+        {
+            enemy = Enemy();
+            enemy.kind = kind;
+            enemy.state = state;
+            enemy.position = position;
+            enemy.entered = side;
+            enemy.hit_points = kind == EnemyKind::zombie ? zombie_hit_points : slimelet_hit_points;
+            return;
+        }
+    }
+}
+
+bool World::_staff_is_nearer(const Vec& position) const
+{
+    return staff.state == StaffState::standing &&
+            distance_squared(position, staff.position) < distance_squared(position, player.position);
+}
+
+void World::_step_enemy(int index)
+{
+    Enemy& enemy = enemies[index];
+
+    if(enemy.flash)
+    {
+        --enemy.flash;
+    }
+
+    if(enemy.attack)
+    {
+        --enemy.attack;
+    }
+
+    switch(enemy.state)
+    {
+    case EnemyState::entering:
+    {
+        const Vec out = outwards(enemy.entered);
+        const Vec inner = inside_door(enemy.entered);
+        enemy.position.x -= out.x * enemy_speed;
+        enemy.position.y -= out.y * enemy_speed;
+        enemy.facing = facing_of({ -out.x, -out.y }, enemy.facing);
+
+        if((enemy.position.x - inner.x) * out.x + (enemy.position.y - inner.y) * out.y <= 0)
+        {
+            enemy.position = inner;
+            enemy.state = EnemyState::chasing;
+        }
+        break;
+    }
+
+    case EnemyState::chasing:
+        _chase(index);
+        break;
+
+    case EnemyState::dying:
+        if(--enemy.timer <= 0)
+        {
+            enemy.state = EnemyState::none;
+        }
+        return;
+
+    default:
+        return;
+    }
+
+    const Rect touch = body_at(enemy.position, enemy_half_width + 1, enemy_half_height + 1);
+
+    if(! player.invulnerable && overlaps(touch, body_at(player.position, player_half_width, player_half_height)))
+    {
+        enemy.attack = attack_frames;
+        _hurt_player();
+    }
+
+    if(staff.state == StaffState::standing && ! staff.invulnerable &&
+            overlaps(touch, body_at(staff.position, staff_half_width, staff_half_height)))
+    {
+        enemy.attack = attack_frames;
+        _hurt_staff();
+    }
+}
+
+void World::_hurt_player()
+{
+    if(player.invulnerable || player.dead)
+    {
+        return;
+    }
+
+    --player.half_hearts;
+    player.invulnerable = invulnerable_frames;
+    player.hurt = hurt_frames;
+    events |= event_player_hurt;
+
+    if(player.half_hearts <= 0)
+    {
+        player.half_hearts = 0;
+        player.dead = 1;
+
+        for(Shot& shot : shots)
+        {
+            shot.alive = false;
+        }
+    }
+}
+
+void World::_hurt_staff()
+{
+    --staff.half_hearts;
+    staff.invulnerable = invulnerable_frames;
+
+    if(staff.half_hearts > 0)
+    {
+        events |= event_staff_hit;
+        return;
+    }
+
+    staff.state = StaffState::broken;
+    staff.recharge = recharge_frames;
+    staff.take = 0;
+    events |= event_staff_breaks;
+}
+
+void World::_chase(int index)
+{
+    Enemy& enemy = enemies[index];
+
+    if(enemy.knockback)
+    {
+        --enemy.knockback;
+        _slide(enemy.position, enemy.knockback_direction, enemy_half_width, enemy_half_height);
+        return;
+    }
+
+    // Two enemies on one spot drift apart
+    for(int i = 0; i < index; ++i)
+    {
+        const Enemy& other = enemies[i];
+
+        if(fights(other) && absolute(enemy.position.x - other.position.x) < 10 * unit &&
+                absolute(enemy.position.y - other.position.y) < 7 * unit)
+        {
+            const Vec push = { enemy.position.x < other.position.x ? -enemy_speed / 2 : enemy_speed / 2,
+                               enemy.position.y < other.position.y ? -enemy_speed / 2 : enemy_speed / 2 };
+            _slide(enemy.position, push, enemy_half_width, enemy_half_height);
+            break;
+        }
+    }
+
+    const bool at_staff = _staff_is_nearer(enemy.position);
+    const Vec goal = at_staff ? staff.position : player.position;
+    const Rect body = body_at(enemy.position, enemy_half_width, enemy_half_height);
+
+    if(overlaps(body, body_at(goal, staff_half_width, staff_half_height)))
+    {
+        return;
+    }
+
+    if((_frame + index) % 8 == 0)
+    {
+        enemy.direct = _reaches(enemy.position, goal);
+    }
+
+    Vec target = goal;
+
+    if(! enemy.direct)
+    {
+        Field& field = at_staff ? _staff_field : _player_field;
+        _update_field(field, goal);
+
+        const int from = cell_of(enemy.position);
         const int column = from % columns;
-        const int row = from / columns;
         int best = from;
-
-        if(column > 0 && _distance[from - 1] < _distance[best])
+        const auto look = [&](bool exists, int to)
         {
-            best = from - 1;
-        }
+            if(exists && field.distance[to] < field.distance[best])
+            {
+                best = to;
+            }
+        };
 
-        if(column < columns - 1 && _distance[from + 1] < _distance[best])
-        {
-            best = from + 1;
-        }
+        look(column > 0, from - 1);
+        look(column < columns - 1, from + 1);
+        look(from >= columns, from - columns);
+        look(from < columns * (rows - 1), from + columns);
 
-        if(row > 0 && _distance[from - columns] < _distance[best])
+        if(best != from && best != field.goal)
         {
-            best = from - columns;
-        }
-
-        if(row < rows - 1 && _distance[from + columns] < _distance[best])
-        {
-            best = from + columns;
-        }
-
-        if(best != from && best != _field_cell)
-        {
-            target = { (playfield.x + best % columns * cell + cell / 2) * unit,
-                       (playfield.y + best / columns * cell + cell / 2) * unit };
+            target = centre_of(best);
         }
     }
 
-    const Vec movement = towards(zombie.position, target, zombie_speed);
-    zombie.facing = facing_of(movement, zombie.facing);
-
-    const Vec before = zombie.position;
-    slide(zombie.position, movement, zombie_half_width, zombie_half_height);
+    const Vec movement = towards(enemy.position, target, enemy_speed);
+    const Vec before = enemy.position;
+    enemy.facing = facing_of(movement, enemy.facing);
+    _slide(enemy.position, movement, enemy_half_width, enemy_half_height);
 
     // Caught on a corner by less than a pixel: the slow axis rounds to zero, so close it at full speed
-    if(zombie.position.x == before.x && zombie.position.y == before.y)
+    if(enemy.position.x == before.x && enemy.position.y == before.y)
     {
-        slide(zombie.position, { limited(target.x - before.x, zombie_speed), limited(target.y - before.y, zombie_speed) },
-              zombie_half_width, zombie_half_height);
+        _slide(enemy.position, { limited(target.x - before.x, -enemy_speed, enemy_speed),
+                                 limited(target.y - before.y, -enemy_speed, enemy_speed) },
+               enemy_half_width, enemy_half_height);
     }
 }
 
-int World::_cell_of(const Vec& position)
+// Breadth-first distances from the goal's cell, redone when the goal changes cells, one field per frame
+void World::_update_field(Field& field, const Vec& goal)
 {
-    const int column = (position.x / unit - playfield.x) / cell;
-    const int row = (position.y / unit - playfield.y) / cell;
-    return row * columns + column;
-}
+    const int goal_cell = cell_of(goal);
 
-// Breadth-first distances from the player's cell, redone only when the player changes cells
-void World::_update_field()
-{
-    const int player_cell = _cell_of(player.position);
-
-    if(player_cell == _field_cell)
+    if(goal_cell == field.goal || (_field_updated && field.goal >= 0))
     {
         return;
     }
 
-    _field_cell = player_cell;
+    _field_updated = true;
+    field.goal = goal_cell;
 
-    for(unsigned char& distance : _distance)
+    for(unsigned char& distance : field.distance)
     {
         distance = unreachable;
     }
 
-    static short queue[columns * rows];
+    static short queue[cells];
     int head = 0;
     int tail = 0;
-    queue[tail++] = static_cast<short>(player_cell);
-    _distance[player_cell] = 0;
+    queue[tail++] = static_cast<short>(goal_cell);
+    field.distance[goal_cell] = 0;
 
     while(head < tail)
     {
         const int from = queue[head++];
         const int column = from % columns;
-        const auto next_distance = static_cast<unsigned char>(_distance[from] + 1);
+        const auto next_distance = static_cast<unsigned char>(field.distance[from] + 1);
         const auto visit = [&](int to)
         {
-            if(! _blocked[to] && _distance[to] == unreachable)
+            if(! _blocked[to] && field.distance[to] == unreachable)
             {
-                _distance[to] = next_distance;
+                field.distance[to] = next_distance;
                 queue[tail++] = static_cast<short>(to);
             }
         };
@@ -582,16 +1237,16 @@ void World::_update_field()
     }
 }
 
-// Whether the zombie's body fits along the straight line to the player
-bool World::_sees_player() const
+// Whether an enemy's body fits along the straight line
+bool World::_reaches(const Vec& from, const Vec& to) const
 {
-    Vec position = zombie.position;
-    const Vec stride = towards(position, player.position, 4 * unit);
-    const Rect goal = body_at(player.position, player_half_width, player_half_height);
+    Vec position = from;
+    const Vec stride = towards(from, to, 8 * unit);
+    const Rect goal = body_at(to, staff_half_width, staff_half_height);
 
-    for(int i = 0; i < 80; ++i)
+    for(int i = 0; i < 40; ++i)
     {
-        const Rect body = body_at(position, zombie_half_width, zombie_half_height);
+        const Rect body = body_at(position, enemy_half_width, enemy_half_height);
 
         if(overlaps(body, goal))
         {
@@ -608,6 +1263,373 @@ bool World::_sees_player() const
     }
 
     return false;
+}
+
+void World::_step_boss()
+{
+    if(boss.flash)
+    {
+        --boss.flash;
+    }
+
+    if(boss.state == BossState::dying)
+    {
+        if(--boss.timer <= 0)
+        {
+            boss.state = BossState::none;
+        }
+        return;
+    }
+
+    if(boss.state != BossState::fighting)
+    {
+        return;
+    }
+
+    const bool at_staff = _staff_is_nearer(boss.position);
+    const Vec goal = at_staff ? staff.position : player.position;
+    boss.faces_left = goal.x < boss.position.x;
+
+    if(boss.attacking)
+    {
+        --boss.attacking;
+
+        if(boss.attacking == boss_attack_frames - boss_attack_hit)
+        {
+            _boss_attack();
+        }
+    }
+    else
+    {
+        if(! overlaps(body_at(boss.position, boss_half_width, boss_half_height),
+                      body_at(goal, staff_half_width, staff_half_height)))
+        {
+            _slide(boss.position, towards(boss.position, goal, boss_speed), boss_half_width, boss_half_height);
+        }
+
+        if(--boss.clock <= 0)
+        {
+            boss.clock = boss_attack_interval;
+            boss.attacking = boss_attack_frames;
+            boss.attack = BossAttack(_draw(slimelets() < max_slimelets ? 4 : 3));
+        }
+    }
+
+    const Rect touch = body_at(boss.position, boss_half_width + 1, boss_half_height + 1);
+
+    if(overlaps(touch, body_at(player.position, player_half_width, player_half_height)))
+    {
+        _hurt_player();
+    }
+
+    if(staff.state == StaffState::standing && ! staff.invulnerable &&
+            overlaps(touch, body_at(staff.position, staff_half_width, staff_half_height)))
+    {
+        _hurt_staff();
+    }
+}
+
+void World::_boss_attack()
+{
+    const Vec goal = _staff_is_nearer(boss.position) ? staff.position : player.position;
+    Vec aim = towards(boss.position, goal, boss_shot_speed);
+
+    if(! aim.x && ! aim.y)
+    {
+        aim = { 0, boss_shot_speed };
+    }
+
+    switch(boss.attack)
+    {
+    case BossAttack::burst:
+    {
+        constexpr int cone = full_turn * 50 / 360;
+        const int count = 6 + _draw(3);
+
+        for(int i = 0; i < count; ++i)
+        {
+            const int angle = i * cone / (count - 1) - cone / 2 + _draw(35) - 17;
+            const int percent = 80 + _draw(41);
+            const Vec velocity = turned(aim, angle);
+            _shoot_enemy(boss.position, { velocity.x * percent / 100, velocity.y * percent / 100 }, boss_shot_range);
+        }
+        break;
+    }
+
+    case BossAttack::ring:
+        for(int i = 0; i < 16; ++i)
+        {
+            const Vec velocity = turned(aim, i * full_turn / 16);
+            _shoot_enemy(boss.position, { velocity.x * 3 / 4, velocity.y * 3 / 4 }, boss_shot_range);
+        }
+        break;
+
+    case BossAttack::globs:
+        for(int i = 0; i < boss_glob_count; ++i)
+        {
+            const Vec spread = { (_draw(2 * glob_spread + 1) - glob_spread) * unit,
+                                 (_draw(2 * glob_spread + 1) - glob_spread) * unit };
+            _throw_glob(boss.position,
+                        { limited(goal.x + spread.x, (playfield.x + 8) * unit, (playfield.x + playfield.w - 8) * unit),
+                          limited(goal.y + spread.y, (playfield.y + 8) * unit, (playfield.y + playfield.h - 8) * unit) });
+        }
+        break;
+
+    default:
+    {
+        constexpr Vec spots[] = { { -28, 0 }, { 28, 0 }, { 0, 20 } };
+        const int count = 1 + _draw(3);
+
+        for(int i = 0; i < count && slimelets() < max_slimelets; ++i)
+        {
+            const Vec spot = { limited(boss.position.x + spots[i].x * unit, near_x * unit, far_x * unit),
+                               limited(boss.position.y + spots[i].y * unit, near_y * unit, far_y * unit) };
+            _spawn(EnemyKind::slimelet, spot, EnemyState::chasing, Side::up);
+        }
+        break;
+    }
+    }
+
+    events |= event_boss_shot;
+}
+
+void World::_shoot_enemy(const Vec& from, const Vec& velocity, int range)
+{
+    const int speed = square_root(velocity.x * velocity.x + velocity.y * velocity.y);
+
+    for(EnemyShot& shot : enemy_shots)
+    {
+        if(! shot.alive && speed)
+        {
+            const int frames = range / speed;
+            shot = { true, false, from, velocity, frames, frames };
+            return;
+        }
+    }
+}
+
+void World::_throw_glob(const Vec& from, const Vec& to)
+{
+    const int distance = square_root(distance_squared(from, to)) * unit;
+    const int needed = distance / glob_speed;
+    const int frames = needed < glob_min_frames ? glob_min_frames : needed;
+
+    for(EnemyShot& shot : enemy_shots)
+    {
+        if(! shot.alive)
+        {
+            shot = { true, true, from, { (to.x - from.x) / frames, (to.y - from.y) / frames }, frames, frames };
+            return;
+        }
+    }
+}
+
+void World::_step_enemy_shots()
+{
+    const Rect hurtbox = { player.position.x / unit - 5, player.position.y / unit - 16, 10, 19 };
+    const Rect staff_box = { staff.position.x / unit - 4, staff.position.y / unit - 24, 8, 26 };
+
+    for(EnemyShot& shot : enemy_shots)
+    {
+        if(! shot.alive)
+        {
+            continue;
+        }
+
+        shot.position.x += shot.velocity.x;
+        shot.position.y += shot.velocity.y;
+        --shot.left;
+
+        if(shot.glob)
+        {
+            if(shot.left <= 0)
+            {
+                shot.alive = false;
+                events |= event_glob_lands;
+                const int turn = _draw(full_turn);
+
+                for(int i = 0; i < glob_drops; ++i)
+                {
+                    _shoot_enemy(shot.position, turned({ boss_shot_speed, 0 }, turn + i * full_turn / glob_drops),
+                                 glob_drop_range);
+                }
+            }
+            continue;
+        }
+
+        if(shot.left <= 0 || _stops_shot(shot.position))
+        {
+            shot.alive = false;
+            continue;
+        }
+
+        const Rect orb = orb_at(shot.position);
+
+        if(staff.state == StaffState::standing && overlaps(orb, staff_box))
+        {
+            shot.alive = false;
+
+            if(! staff.invulnerable)
+            {
+                _hurt_staff();
+            }
+        }
+        else if(! player.invulnerable && overlaps(orb, hurtbox))
+        {
+            shot.alive = false;
+            _hurt_player();
+        }
+    }
+}
+
+void World::_step_pickup()
+{
+    Pickup& pickup = pickups[room];
+
+    if(pickup.kind == PickupKind::none || player.dead ||
+            ! overlaps(body_at(pickup.position, 6, 5), body_at(player.position, player_half_width, player_half_height)))
+    {
+        return;
+    }
+
+    if(pickup.kind == PickupKind::key)
+    {
+        has_key = true;
+        events |= event_pickup;
+    }
+    else
+    {
+        if(player.half_hearts >= player_half_hearts)
+        {
+            return;
+        }
+
+        const int healed = player.half_hearts + (pickup.kind == PickupKind::heart ? 2 : 1);
+        player.half_hearts = healed > player_half_hearts ? player_half_hearts : healed;
+        events |= event_heal;
+    }
+
+    pickup.kind = PickupKind::none;
+}
+
+void World::_step_doors()
+{
+    if(player.dead)
+    {
+        return;
+    }
+
+    const int x = player.position.x / unit;
+    const int y = player.position.y / unit;
+
+    if(has_key && door(Side::right) == DoorState::locked && absolute(y - door_y) < door_half_width &&
+            x + player_half_width >= playfield.x + playfield.w - 2)
+    {
+        has_key = false;
+        boss_unlocked = true;
+        events |= event_unlock;
+    }
+
+    Side side;
+
+    if(x < leave_margin)
+    {
+        side = Side::left;
+    }
+    else if(x > 2 * door_x - leave_margin)
+    {
+        side = Side::right;
+    }
+    else if(y < leave_margin)
+    {
+        side = Side::up;
+    }
+    else if(y > 2 * door_y - leave_margin)
+    {
+        side = Side::down;
+    }
+    else
+    {
+        return;
+    }
+
+    if(door(side) == DoorState::exit)
+    {
+        finished = true;
+        return;
+    }
+
+    _next_room = neighbour(room, side);
+    _next_side = opposite(side);
+    _transition = 2 * fade_frames;
+}
+
+void Game::step(const Input& input)
+{
+    ++_clock;
+    events = 0;
+
+    const bool start = input.start && ! _last.start;
+    const bool confirm = start || (input.staff && ! _last.staff);
+
+    switch(screen)
+    {
+    case Screen::playing:
+        if(start)
+        {
+            screen = Screen::paused;
+            choice = 0;
+            events = event_menu;
+            break;
+        }
+
+        world.step(input);
+        events = world.events;
+
+        if(world.finished)
+        {
+            screen = Screen::ending;
+        }
+        break;
+
+    case Screen::paused:
+        if((input.up && ! _last.up) || (input.down && ! _last.down))
+        {
+            choice = 1 - choice;
+            events = event_menu;
+        }
+
+        if(start || (confirm && ! choice))
+        {
+            screen = Screen::playing;
+            events = event_menu;
+        }
+        else if(confirm)
+        {
+            screen = Screen::title;
+            events = event_menu;
+        }
+        break;
+
+    case Screen::ending:
+        if(start)
+        {
+            screen = Screen::title;
+            events = event_menu;
+        }
+        break;
+
+    default:
+        if(start)
+        {
+            world.start(_clock);
+            screen = Screen::playing;
+            events = event_menu;
+        }
+        break;
+    }
+
+    _last = input;
 }
 
 }

@@ -39,9 +39,9 @@ BUILD       	:=  build
 LIBBUTANO   	:=  third_party/butano/butano
 PYTHON      	:=  python3
 SOURCES     	:=  src
-INCLUDES    	:=  include
+INCLUDES    	:=  include third_party/butano/common/include
 DATA        	:=
-GRAPHICS    	:=  graphics
+GRAPHICS    	:=  graphics third_party/butano/common/graphics
 AUDIO       	:=  audio
 AUDIOBACKEND	:=  maxmod
 AUDIOTOOL		:=  
@@ -49,7 +49,7 @@ DMGAUDIO    	:=  dmg_audio
 DMGAUDIOBACKEND	:=  default
 ROMTITLE    	:=  TIEFENREICH
 ROMCODE     	:=  STFP
-USERFLAGS   	:=  -DBN_CFG_SPRITES_MAX_SORT_LAYERS=48
+USERFLAGS   	:=  -DBN_CFG_SPRITES_MAX_SORT_LAYERS=128
 USERCXXFLAGS	:=  
 USERASFLAGS 	:=  
 USERLDFLAGS 	:=  

@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""Write include/rooms.h from the original's room scenes, at half size.
+
+Usage: tools/convert_rooms.py <path to the tiefenreich checkout>
+"""
+
+import re
+import sys
+from pathlib import Path
+
+ROOMS = ["room_01", "room_02", "room_03", "room_04", "room_05", "room_06", "room_07", "room_boss"]
+
+
+def main():
+    source = Path(sys.argv[1])
+    shapes = {}
+    for scene in sorted((source / "src/rooms/obstacles").glob("*.tscn")):
+        text = scene.read_text()
+        size = re.search(r"^footprint = Vector2i\((\d+), (\d+)\)", text, re.M)
+        shapes[scene.stem] = (int(size[1]), int(size[2]), "shoot_over = true" in text)
+    rooms = []
+    for room in ROOMS:
+        text = (source / f"levels/depths/{room}.tscn").read_text()
+        paths = dict((i, p) for p, i in re.findall(r'^\[ext_resource.*?path="([^"]+)".*?id="([^"]+)"', text, re.M))
+        placed = []
+        for node in re.split(r"^(?=\[node)", text, flags=re.M)[1:]:
+            instance = re.search(r'instance=ExtResource\("([^"]+)"\)', node)
+            name = Path(paths[instance[1]]).stem if instance else ""
+            if name not in shapes:
+                continue
+            x, y = map(float, re.search(r"^position = Vector2\(([-\d.]+), ([-\d.]+)\)", node, re.M).groups())
+            width, height, over = shapes[name]
+            placed.append((name, round(x) // 2, round(y) // 2, width // 2, height // 2, over))
+        count = re.search(r"^enemy_count = (\d+)", text, re.M)
+        rooms.append((room, int(count[1]) if count else 0, placed))
+    looks = sorted({o[0] for r in rooms for o in r[2]})
+    lines = ["#pragma once", "", "// Written by tools/convert_rooms.py from the original's levels/depths", "",
+             "namespace game", "{", "", "struct Rect", "{", "    int x;", "    int y;", "    int w;", "    int h;", "};", "",
+             "enum class Look : unsigned char", "{"]
+    lines += [f"    {look}," for look in looks]
+    lines += ["};", "", "struct Obstacle", "{", "    Look look;", "    Rect footprint;", "    bool shoot_over;", "};", ""]
+    for room, _, placed in rooms:
+        if placed:
+            lines.append(f"constexpr Obstacle {room}_obstacles[] = {{")
+            lines += [f"    {{ Look::{n}, {{ {x}, {y}, {w}, {h} }}, {'true' if o else 'false'} }}," for n, x, y, w, h, o in placed]
+            lines += ["};", ""]
+    lines += ["struct RoomLayout", "{", "    const Obstacle* obstacles;", "    int obstacle_count;", "    int enemies;", "};", "",
+              "constexpr RoomLayout room_layouts[] = {"]
+    lines += [f"    {{ {room + '_obstacles' if placed else 'nullptr'}, {len(placed)}, {count} }}," for room, count, placed in rooms]
+    lines += ["};", "", f"constexpr int max_obstacles = {max(len(r[2]) for r in rooms)};", "", "}", ""]
+    (Path(__file__).resolve().parent.parent / "include/rooms.h").write_text("\n".join(lines))
+
+
+if __name__ == "__main__":
+    main()

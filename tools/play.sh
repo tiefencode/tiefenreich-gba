@@ -1,0 +1,28 @@
+#!/bin/sh
+# Plays the built ROM from title to ending in a background mGBA and reports load and missed frames.
+# The player's hearts are refilled on the way: the run checks flow and speed, not balance.
+# Usage: tools/play.sh <empty output folder>
+set -e
+cd "$(dirname "$0")/.."
+out="$(cd "$1" && pwd)/"
+rm -f build/main.o
+make -j8 USERFLAGS="-DBN_CFG_SPRITES_MAX_SORT_LAYERS=128 -DPROBE" > "$out/build.txt" 2>&1
+cp tiefenreich-gba.gba "$out/play.gba"
+symbols="$(/opt/devkitpro/devkitARM/bin/arm-none-eabi-nm tiefenreich-gba.elf)"
+address() { echo "$symbols" | awk -v name="$1" '$3 == name { print "0x" $1 }'; }
+clang++ -std=c++20 -Iinclude tools/offsets.cpp -o build/tests/offsets
+{
+    echo "local dir, game, probe = \"$out\", $(address _ZZ4mainE4game), $(address probe)"
+    echo "local at = { $(build/tests/offsets) }"
+    cat tools/play.lua
+} > "$out/run.lua"
+rm -f build/main.o
+make -j8 > /dev/null 2>&1
+before=" $(pgrep -x mGBA | tr '\n' ' ') "
+open -g -n -a mGBA --args -C videoSync=0 -C audioSync=0 --script "$out/run.lua" "$out/play.gba"
+i=0
+while [ ! -f "$out/done" ] && [ $i -lt 55 ]; do sleep 1; i=$((i + 1)); done
+for process in $(pgrep -x mGBA); do
+    case "$before" in *" $process "*) ;; *) kill "$process" ;; esac
+done
+cat "$out/log.txt"

@@ -1,7 +1,16 @@
 #pragma once
 
-// Game rules of the one-room prototype. Plain C++ without Butano, so the tests run on the host.
+#include "rooms.h"
+
+// Game rules. Plain C++ without Butano, so the tests run on the host.
 // Lengths are GBA pixels (half the original's), positions are in 1/256 px, times in frames at 60 fps.
+
+// The two functions that decide the load run as ARM code from the fast internal RAM
+#ifdef __arm__
+    #define GAME_FAST __attribute__((section(".iwram.game"), long_call, target("arm"), noinline))
+#else
+    #define GAME_FAST
+#endif
 
 namespace game
 {
@@ -14,67 +23,56 @@ struct Vec
     int y = 0;
 };
 
-struct Rect
-{
-    int x;
-    int y;
-    int w;
-    int h;
-};
-
-enum class Look : unsigned char { pillar_cross, pillar_vine, block_moss, banner, sarcophagus, statue_niche, barrel, crate };
-
-struct Obstacle
-{
-    Look look;
-    Rect footprint;
-    bool shoot_over;
-};
-
 constexpr Rect playfield = { 20, 22, 280, 136 };
 
-// levels/depths/room_01.tscn at half size; crates and barrels are fixed here
-constexpr Obstacle obstacles[] = {
-    { Look::pillar_cross, { 120, 50, 24, 12 }, false },
-    { Look::pillar_cross, { 176, 50, 24, 12 }, false },
-    { Look::pillar_vine, { 72, 50, 24, 12 }, false },
-    { Look::pillar_vine, { 224, 50, 24, 12 }, false },
-    { Look::block_moss, { 148, 58, 24, 12 }, true },
-    { Look::banner, { 268, 54, 16, 8 }, false },
-    { Look::banner, { 36, 54, 16, 8 }, false },
-    { Look::sarcophagus, { 196, 110, 48, 16 }, false },
-    { Look::sarcophagus, { 76, 110, 48, 16 }, false },
-    { Look::statue_niche, { 144, 130, 32, 12 }, false },
-    { Look::barrel, { 200, 74, 16, 12 }, false },
-    { Look::barrel, { 100, 74, 16, 12 }, false },
-    { Look::crate, { 236, 62, 18, 12 }, true },
-    { Look::crate, { 236, 78, 18, 12 }, true },
-    { Look::crate, { 232, 94, 18, 12 }, true },
-    { Look::crate, { 176, 102, 18, 12 }, true },
-    { Look::crate, { 124, 102, 18, 12 }, true },
-    { Look::crate, { 64, 62, 18, 12 }, true },
-    { Look::crate, { 64, 78, 18, 12 }, true },
-    { Look::crate, { 68, 94, 18, 12 }, true },
-};
-constexpr int obstacle_count = sizeof(obstacles) / sizeof(obstacles[0]);
+constexpr int room_count = sizeof(room_layouts) / sizeof(room_layouts[0]);
+constexpr int start_room = 0;
+constexpr int boss_door_room = 2;
+constexpr int key_room = 4;
+constexpr int boss_room = 7;
 
-constexpr int player_speed = 256;          // 120 px/s in the original
+// Damage and hit points are counted in halves of the original's
+constexpr int player_speed = 256;                  // 120 px/s in the original
 constexpr int player_half_hearts = 6;
 constexpr int fire_interval = 30;
-constexpr int shot_speed = 458;            // 214.5 px/s at Fire Rate 2
+constexpr int shot_speed = 458;                    // 214.5 px/s at Fire Rate 2
 constexpr int shot_range = 100 * unit;
-constexpr int shot_damage = 7;             // 3.5, counted in halves
+constexpr int shot_damage = 7;
 constexpr int invulnerable_frames = 60;
 constexpr int hurt_frames = 15;
 constexpr int death_frames = 100;
-constexpr int zombie_speed = 128;          // 60 px/s in the original
-constexpr int zombie_hit_points = 42;      // 21, counted in halves
+
+constexpr int enemy_speed = 128;                   // 60 px/s in the original
+constexpr int zombie_hit_points = 42;
+constexpr int slimelet_hit_points = 14;
 constexpr int flash_frames = 6;
 constexpr int knockback_frames = 3;
 constexpr int knockback_speed = 341;
 constexpr int dying_frames = 32;
-constexpr int respawn_frames = 120;
-constexpr int max_shots = 6;
+constexpr int attack_frames = 22;
+constexpr int spawn_interval = 36;
+
+constexpr int staff_half_hearts = 3;
+constexpr int take_frames = 120;
+constexpr int take_distance = 10;
+constexpr int recharge_frames = 600;
+
+constexpr int boss_hit_points = 500;
+constexpr int boss_speed = 64;
+constexpr int boss_attack_interval = 240;
+constexpr int boss_attack_frames = 32;
+constexpr int boss_attack_hit = 16;
+constexpr int boss_dying_frames = 60;
+constexpr int boss_shot_speed = 341;
+constexpr int boss_shot_range = 160 * unit;
+constexpr int boss_glob_count = 5;
+constexpr int max_slimelets = 4;
+
+constexpr int fade_frames = 10;
+
+constexpr int max_enemies = 8;
+constexpr int max_shots = 8;
+constexpr int max_enemy_shots = 48;
 
 struct Input
 {
@@ -83,94 +81,249 @@ struct Input
     bool up = false;
     bool down = false;
     bool shoot = false;
+    bool staff = false;
+    bool start = false;
 };
 
 enum class Facing : unsigned char { down, up, left, right };
+enum class Side : unsigned char { up, right, down, left };
+enum class DoorState : unsigned char { none, closed, locked, open, exit };
+
+enum Event : unsigned
+{
+    event_shot = 1 << 0,
+    event_impact = 1 << 1,
+    event_player_hurt = 1 << 2,
+    event_enemy_hurt = 1 << 3,
+    event_enemy_dies = 1 << 4,
+    event_slimelet_dies = 1 << 5,
+    event_door_closes = 1 << 6,
+    event_door_opens = 1 << 7,
+    event_unlock = 1 << 8,
+    event_pickup = 1 << 9,
+    event_heal = 1 << 10,
+    event_staff_set = 1 << 11,
+    event_staff_hit = 1 << 12,
+    event_staff_breaks = 1 << 13,
+    event_boss_appears = 1 << 14,
+    event_boss_shot = 1 << 15,
+    event_boss_dies = 1 << 16,
+    event_glob_lands = 1 << 17,
+    event_menu = 1 << 18
+};
 
 struct Player
 {
-    Vec position;                          // centre of the footprint
-    Facing facing = Facing::down;
-    int half_hearts = player_half_hearts;
-    int invulnerable = 0;
-    int hurt = 0;
-    int since_shot = fire_interval;
-    int dead = 0;                          // frames since death, 0 while alive
-    bool walking = false;
-    bool shooting = false;
+    Vec position;                                  // centre of the footprint
+    Facing facing;
+    int half_hearts;
+    int invulnerable;
+    int hurt;
+    int since_shot;
+    int dead;                                      // frames since death, 0 while alive
+    bool walking;
+    bool shooting;
+};
+
+enum class StaffState : unsigned char { held, standing, broken };
+
+struct Staff
+{
+    StaffState state;
+    Vec position;                                  // foot
+    int half_hearts;
+    int invulnerable;
+    int since_shot;
+    int recharge;
+    int take;                                      // frames A has been held next to it
 };
 
 struct Shot
 {
-    bool alive = false;
-    Vec position;
-    Vec direction;
-    int travelled = 0;
+    bool alive;
+    Vec position;                                  // on the ground, the orb flies shot_height above it
+    Vec velocity;
+    int travelled;
+    int lift;                                      // px drawn higher, sinking after a staff's shot
 };
 
-enum class ZombieState : unsigned char { away, entering, chasing, dying };
-
-struct Zombie
+struct EnemyShot
 {
-    ZombieState state = ZombieState::away;
-    Vec position;                          // centre of the body
-    Facing facing = Facing::right;
-    int hit_points = zombie_hit_points;
-    int timer = 0;
-    int flash = 0;
-    int knockback = 0;
+    bool alive;
+    bool glob;                                     // flies over everything and bursts where it lands
+    Vec position;
+    Vec velocity;
+    int left;                                      // frames
+    int duration;
+};
+
+enum class EnemyKind : unsigned char { zombie, slimelet };
+enum class EnemyState : unsigned char { none, entering, chasing, dying };
+
+struct Enemy
+{
+    EnemyKind kind;
+    EnemyState state;
+    Vec position;                                  // centre of the body
+    Facing facing;
+    Side entered;
+    bool direct;
+    int hit_points;
+    int timer;
+    int flash;
+    int knockback;
     Vec knockback_direction;
-    int attack = 0;
+    int attack;
+};
+
+enum class BossState : unsigned char { none, fighting, dying };
+enum class BossAttack : unsigned char { burst, ring, globs, summon };
+
+struct Boss
+{
+    BossState state;
+    Vec position;                                  // centre of the body
+    int hit_points;
+    int clock;
+    int attacking;                                 // frames left of the running attack
+    BossAttack attack;
+    int timer;
+    int flash;
+    bool faces_left;
+};
+
+enum class PickupKind : unsigned char { none, half_heart, heart, key };
+
+struct Pickup
+{
+    PickupKind kind;
+    Vec position;
 };
 
 class World
 {
 public:
-    World();
+    explicit World(unsigned seed = 1);
 
+    void start(unsigned seed);
     void step(const Input& input);
 
+    // Puts the player into a room as if arriving through the door on that side
+    void enter(int room, Side side);
+
+    [[nodiscard]] bool combat() const;
+    [[nodiscard]] DoorState door(Side side) const;
+    [[nodiscard]] GAME_FAST bool is_free(const Rect& body) const;
+    [[nodiscard]] int slimelets() const;
+    [[nodiscard]] int fade() const;                // 0 clear to fade_frames black
+
     Player player;
-    Zombie zombie;
+    Staff staff;
+    Boss boss;
+    Enemy enemies[max_enemies];
     Shot shots[max_shots];
-    int kills = 0;
+    EnemyShot enemy_shots[max_enemy_shots];
+    Pickup pickups[room_count];
+    bool cleared[room_count];
+    int room;
+    bool has_key;
+    bool boss_unlocked;
+    bool finished;                                 // left through the exit
+    Side wave_side;
+    int wave_left;
+    unsigned events;
 
 private:
     static constexpr int cell = 8;
     static constexpr int columns = playfield.w / cell;
     static constexpr int rows = playfield.h / cell;
+    static constexpr int cells = columns * rows;
 
-    bool _held[4] = {};
-    unsigned char _order[4] = {};
-    int _order_size = 0;
-    bool _shoot_held = false;
-    Facing _locked = Facing::down;
-    bool _enter_left = true;
-    int _frame = 0;
-    int _field_cell = -1;
-    bool _direct = false;
-    bool _blocked[columns * rows] = {};
-    unsigned char _distance[columns * rows] = {};
+    // Walking distances to one goal, in cells
+    struct Field
+    {
+        int goal;
+        unsigned char distance[cells];
+    };
 
+    unsigned _random;
+    bool _held[4];
+    unsigned char _order[4];
+    int _order_size;
+    bool _shoot_held;
+    bool _staff_held;
+    bool _staff_used;
+    Facing _locked;
+    int _frame;
+    int _wave_timer;
+    int _transition;
+    int _next_room;
+    Side _next_side;
+    bool _blocked[cells];
+    Field _player_field;
+    Field _staff_field;
+    bool _field_updated;
+
+    [[nodiscard]] int _draw(int count);
     void _track_direction(Facing direction, bool held);
+    void _step_transition();
     void _step_player(const Input& input);
-    void _fire();
+    void _step_staff(const Input& input);
     void _step_shots();
-    void _step_zombie();
-    void _chase();
-    void _update_field();
-    [[nodiscard]] bool _sees_player() const;
-    [[nodiscard]] static int _cell_of(const Vec& position);
+    void _step_enemy_shots();
+    void _step_wave();
+    void _step_enemy(int index);
+    void _chase(int index);
+    void _step_boss();
+    void _boss_attack();
+    void _step_pickup();
+    void _step_doors();
+    void _shoot(const Vec& from, const Vec& velocity, int lift);
+    void _shoot_enemy(const Vec& from, const Vec& velocity, int range);
+    void _throw_glob(const Vec& from, const Vec& to);
+    void _spawn(EnemyKind kind, const Vec& position, EnemyState state, Side side);
+    void _hurt_player();
+    void _hurt_staff();
+    void _check_cleared();
+    GAME_FAST void _update_field(Field& field, const Vec& goal);
+    [[nodiscard]] bool _stops_shot(const Vec& position) const;
+    [[nodiscard]] bool _reaches(const Vec& from, const Vec& to) const;
+    void _slide(Vec& position, const Vec& movement, int half_width, int half_height) const;
+    [[nodiscard]] bool _staff_is_nearer(const Vec& position) const;
+    [[nodiscard]] bool _nearest_enemy(const Vec& from, Vec& position) const;
 };
 
+enum class Screen : unsigned char { title, playing, paused, ending };
+
+class Game
+{
+public:
+    void step(const Input& input);
+
+    Screen screen = Screen::title;
+    int choice = 0;                                // in the pause: 0 continue, 1 back to the title
+    unsigned events = 0;
+    World world;
+
+private:
+    unsigned _clock = 1;
+    Input _last;
+};
+
+[[nodiscard]] int neighbour(int room, Side side);
+[[nodiscard]] Side opposite(Side side);
 [[nodiscard]] Vec facing_vector(Facing facing);
 [[nodiscard]] Rect body_at(const Vec& position, int half_width, int half_height);
 [[nodiscard]] bool overlaps(const Rect& a, const Rect& b);
-[[nodiscard]] bool is_free(const Rect& body);
 
 constexpr int player_half_width = 6;
 constexpr int player_half_height = 3;
-constexpr int zombie_half_width = 6;
-constexpr int zombie_half_height = 4;
+constexpr int enemy_half_width = 6;
+constexpr int enemy_half_height = 4;
+constexpr int boss_half_width = 16;
+constexpr int boss_half_height = 6;
+constexpr int staff_half_width = 3;
+constexpr int staff_half_height = 2;
+constexpr int shot_height = 6;
 
 }

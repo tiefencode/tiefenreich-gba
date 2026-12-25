@@ -148,10 +148,14 @@ def write_bmp(path, indices, palette):
     path.write_bytes(head + info + table + pixels)
 
 
-def write_sprite(name, frames, size):
-    """Stack frames of one size below each other, sharing 15 colours."""
+def shared_palette(sheets):
+    return quantise(histogram(p for frames in sheets for f in frames for row in f for p in row), 15)
+
+
+def write_sprite(name, frames, size, palette=None):
+    """Stack frames of one size below each other; the 15 colours are their own or shared with other sheets."""
     width, height = size
-    palette = quantise(histogram(p for f in frames for row in f for p in row), 15)
+    palette = palette or shared_palette([frames])
     nearest = {None: 0}
     rows = []
     for frame in frames:
@@ -192,24 +196,31 @@ def paste(target, image, left, top):
                 target[top + y][left + x] = p
 
 
-def write_room(source):
-    """The room with its doors: 320 x 180 in a 512 x 256 map, 15 colours per tile from 8 palettes."""
-    room = halve(read_png(source / "assets/rooms/depths/background.png"), smooth=True)
-    shut = halve(read_png(source / "assets/rooms/door_closed.png"))
-    opened = halve(read_png(source / "assets/rooms/door_open.png"))
-    paste(room, shut, 140, 2)
-    paste(room, turn(opened), 300, 70)
-    paste(room, turn(turn(shut)), 140, 158)
-    paste(room, turn(turn(turn(opened))), 0, 70)
-    room = [[p or (0, 0, 0) for p in row] for row in room]
-    # The room sits in the middle of the map, so the room's centre is the background's centre
-    left, top = 96, 38
-    full = [[(0, 0, 0)] * 512 for _ in range(256)]
-    paste(full, room, left, top)
+def resize(image, width, height):
+    """Shrink a picture by any factor, averaging the covered pixels."""
+    result = []
+    for y in range(height):
+        rows = image[y * len(image) // height:max((y + 1) * len(image) // height, y * len(image) // height + 1)]
+        line = []
+        for x in range(width):
+            left, right = x * len(image[0]) // width, (x + 1) * len(image[0]) // width
+            block = [p for row in rows for p in row[left:max(right, left + 1)]]
+            solid = [p for p in block if p[3] >= 128]
+            line.append(tuple(round(sum(p[i] for p in solid) / len(solid)) for i in range(3))
+                        if len(solid) * 2 >= len(block) else None)
+        result.append(line)
+    return result
+
+
+def write_background(name, picture, map_width):
+    """Centre a picture in a map of the given width and 256 px height, 15 colours per tile from 8 palettes."""
+    left, top = (map_width - len(picture[0])) // 2, (256 - len(picture)) // 2
+    full = [[(0, 0, 0)] * map_width for _ in range(256)]
+    paste(full, picture, left, top)
     full = [[gba(p) for p in row] for row in full]
     tiles = {}
     for ty in range(32):
-        for tx in range(64):
+        for tx in range(map_width // 8):
             tiles[tx, ty] = histogram(full[ty * 8 + y][tx * 8 + x] for y in range(8) for x in range(8))
     used = [t for t in tiles if len(tiles[t]) > 1 or (0, 0, 0) not in tiles[t]]
 
@@ -232,7 +243,7 @@ def write_room(source):
         for t in used:
             groups[t] = min(range(len(palettes)), key=lambda g: sum(
                 n * min(distance(c, p) for p in palettes[g]) for c, n in tiles[t].items()))
-    indices = [[0] * 512 for _ in range(256)]
+    indices = [[0] * map_width for _ in range(256)]
     for (tx, ty), counts in tiles.items():
         if (tx, ty) not in groups:
             continue
@@ -244,8 +255,26 @@ def write_room(source):
     table = []
     for p in palettes:
         table += ([(0, 0, 0)] + p + [(0, 0, 0)] * 16)[:16]
-    write_bmp(OUT / "room.bmp", indices, table)
-    (OUT / "room.json").write_text(json.dumps({"type": "regular_bg", "bpp_mode": "bpp_4_manual"}, indent=4) + "\n")
+    write_bmp(OUT / f"{name}.bmp", indices, table)
+    (OUT / f"{name}.json").write_text(json.dumps({"type": "regular_bg", "bpp_mode": "bpp_4_manual"}, indent=4) + "\n")
+
+
+def disarm(cell):
+    """The figure of the sword sheet without its blade: the bright pixels right of the hood's face."""
+    result = [list(row) for row in cell]
+    for y in range(13, 32):
+        for x in range(17, 32):
+            p = cell[y][x]
+            if p is not None and min(p) > 85:
+                result[y][x] = None
+    # An outline pixel left alone by the blade goes too
+    for _ in range(3):
+        for y in range(13, 31):
+            for x in range(17, 31):
+                near = [result[y + dy][x + dx] for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0))]
+                if result[y][x] is not None and sum(n is not None for n in near) < 2:
+                    result[y][x] = None
+    return result
 
 
 def ellipse(width, height, cell_width, cell_height):
@@ -258,18 +287,23 @@ def ellipse(width, height, cell_width, cell_height):
     return result
 
 
-def orb():
-    """The player's glowing orb, drawn by a shader in the original, in its first shot colour."""
+def orb(core, ring, rim):
+    """A glowing orb, drawn by a shader in the original."""
     result = [[None] * 8 for _ in range(8)]
     for y in range(8):
         for x in range(8):
             r = math.hypot(x - 3.5, y - 3.5)
-            if r < 1.5:
-                result[y][x] = (255, 255, 255)
-            elif r < 2.6:
-                result[y][x] = (250, 200, 255)
-            elif r < 3.7:
-                result[y][x] = (222, 110, 255)
+            result[y][x] = core if r < 1.5 else ring if r < 2.6 else rim if r < 3.7 else None
+    return result
+
+
+def bar(width, share, colour, left=1, right=1):
+    """One cell of a bar: dark frame, filled up to share pixels."""
+    result = [[None] * width for _ in range(8)]
+    for y in range(2, 6):
+        for x in range(width):
+            edge = y in (2, 5) or (left and x == 0) or (right and x == width - 1)
+            result[y][x] = (16, 12, 20) if edge else colour if x - left < share else (60, 48, 60)
     return result
 
 
@@ -277,16 +311,78 @@ def main():
     source = Path(sys.argv[1])
     assets = source / "assets"
     OUT.mkdir(exist_ok=True)
-    write_sprite("player", cells(halve(read_png(assets / "player/player.png")), 32, 32), (32, 32))
-    write_sprite("zombie", cells(halve(read_png(assets / "enemies/zombie.png")), 32, 32), (32, 32))
-    hearts = [halve(read_png(assets / f"ui/heart_{state}.png")) for state in ("empty", "half", "full")]
-    write_sprite("heart", [place(h, 16, 16, bottom=False) for h in hearts], (16, 16))
-    write_sprite("shot", [orb()], (8, 8))
+
+    def half(path):
+        return halve(read_png(assets / path))
+
+    armed = cells(half("player/player.png"), 32, 32)
+    unarmed = [disarm(c) for c in cells(half("player/player_sword.png"), 32, 32)]
+    palette = shared_palette([armed])
+    write_sprite("player", armed, (32, 32), palette)
+    write_sprite("player_unarmed", unarmed, (32, 32), palette)
+    write_sprite("zombie", cells(half("enemies/zombie.png"), 32, 32), (32, 32))
+
+    boss = cells(half("bosses/slime_boss.png"), 64, 64)
+    slimelet = [place(c, 32, 32) for c in cells(half("enemies/slimelet.png"), 20, 20)]
+    glob = [half("enemies/projectiles/slime_glob.png")]
+    palette = shared_palette([boss, slimelet, glob])
+    write_sprite("boss", boss, (64, 64), palette)
+    write_sprite("slimelet", slimelet, (32, 32), palette)
+    write_sprite("glob", glob, (16, 16), palette)
+
+    hearts = [place(half(f"ui/heart_{state}.png"), 16, 16, bottom=False) for state in ("empty", "half", "full")]
+    drops = [place(half(f"pickups/{name}.png"), 16, 16, bottom=False) for name in ("heart_half", "heart", "key")]
+    key = [place(half("ui/key.png"), 16, 16, bottom=False)]
+    crystal = place(half("ui/crystal.png"), 16, 16, bottom=False)
+    dim = [[tuple(c // 3 for c in p) if p else None for p in row] for row in crystal]
+    takes = [bar(16, n * 14 / 8, (200, 120, 255)) for n in range(9)]
+    icons = hearts + drops + key + [crystal, dim]
+    palette = shared_palette([icons, takes])
+    write_sprite("heart", hearts, (16, 16), palette)
+    write_sprite("pickup", drops, (16, 16), palette)
+    write_sprite("key", key, (16, 16), palette)
+    write_sprite("crystal", [crystal, dim], (16, 16), palette)
+    write_sprite("take_bar", takes, (16, 8), palette)
+
+    staff = [place(half("player/staff.png"), 16, 32)]
+    purple = [orb((255, 255, 255), (250, 200, 255), (222, 110, 255))]
+    slime = [orb((255, 255, 255), (240, 240, 120), (200, 190, 40))]
+    health = [bar(8, n, (190, 200, 50), 0, 0) for n in range(9)]
+    palette = shared_palette([staff])
+    write_sprite("staff", staff, (16, 32), palette)
+    palette = shared_palette([purple, slime, health])
+    write_sprite("shot", purple, (8, 8), palette)
+    write_sprite("enemy_shot", slime, (8, 8), palette)
+    write_sprite("health_bar", health, (8, 8), palette)
     write_sprite("shadow", [ellipse(17, 6, 32, 16), ellipse(23, 8, 32, 16)], (32, 16))
-    for name in ("pillar_cross", "pillar_vine", "block_moss", "banner", "statue_niche", "barrel", "crate"):
-        write_sprite(name, [place(halve(read_png(assets / f"rooms/obstacles/{name}.png")), 32, 64)], (32, 64))
-    write_sprite("sarcophagus", [place(halve(read_png(assets / "rooms/obstacles/sarcophagus.png")), 64, 64)], (64, 64))
-    write_room(source)
+    write_sprite("boss_shadow", [ellipse(56, 14, 64, 32)], (64, 32))
+
+    groups = (("arch", "block_moss", "block_overgrown", "block_stack", "pillar_cross", "pillar_vine", "sarcophagus",
+               "statue_niche", "tablet", "wall_broken", "wall_niche", "column_base", "column_stump"),
+              ("rock_spire", "rocks_pile", "rocks_small", "ruin_fern"),
+              ("banner", "barrel", "crate", "pots"))
+    for group in groups:
+        pictures = {name: half(f"rooms/obstacles/{name}.png") for name in group}
+        palette = shared_palette([list(pictures.values())])
+        for name, picture in pictures.items():
+            width = 32 if len(picture[0]) <= 32 else 64
+            write_sprite(name, [place(picture, width, 64)], (width, 64), palette)
+
+    doors = [half(f"rooms/door_{state}.png") for state in ("closed", "locked", "open", "stairs")]
+    palette = shared_palette([doors])
+    write_sprite("door", [place(d, 64, 32, bottom=False) for d in doors], (64, 32), palette)
+    write_sprite("door_side", [place(turn(d), 32, 64, bottom=False) for d in doors], (32, 64), palette)
+
+    def solid(picture):
+        return [[p or (0, 0, 0) for p in row] for row in picture]
+
+    write_background("room", solid(halve(read_png(assets / "rooms/depths/background.png"), smooth=True)), 512)
+    title = solid(resize(read_png(assets / "ui/title_background.png"), 284, 160))
+    title = [row[22:262] for row in title]
+    paste(title, resize(read_png(assets / "ui/title.png"), 216, 72), 12, 2)
+    write_background("title", title, 256)
+    court = solid(halve(read_png(assets / "rooms/surface/background.png"), smooth=True))
+    write_background("ending", [row[40:280] for row in court[10:170]], 256)
 
 
 if __name__ == "__main__":
