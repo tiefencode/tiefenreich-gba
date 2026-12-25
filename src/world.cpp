@@ -32,7 +32,6 @@ namespace
     constexpr int idle_max_frames = 240;
     constexpr int far_away = 1 << 30;
     constexpr unsigned char unreachable = 255;
-    constexpr int gap_distance = 128;              // from here on a distance leads out of a gap, never into it
 
     constexpr signed char floor_grid[3][4] = {
         { 4, 3, 6, -1 },
@@ -217,12 +216,10 @@ namespace
                  (playfield.y + cell / (playfield.w / 8) * 8 + 4) * unit };
     }
 
-    enum class CellKind : unsigned char { blocked, narrow, wide };
-
-    // Where in a cell an enemy stands best: with the room it needs, or only just
+    // Whether there is room to walk in a cell of 8 x 8 px, and where: x and y are the way from its centre
     struct Cell
     {
-        CellKind kind;
+        bool open;
         signed char x;
         signed char y;
         bool right;                                // whether the way to the next cell is free
@@ -258,9 +255,9 @@ namespace
         return true;
     }
 
-    constexpr bool fits(const RoomLayout& layout, int x, int y, int half_width, int half_height)
+    constexpr Rect walker_at(int x, int y)
     {
-        return fits(layout, { x - half_width, y - half_height, 2 * half_width, 2 * half_height });
+        return { x - walk_half_width, y - walk_half_height, 2 * walk_half_width, 2 * walk_half_height };
     }
 
     // Whether a body gets from one place to another, first along one axis and then along the other
@@ -279,47 +276,28 @@ namespace
         const int x = playfield.x + column * 8 + 4;
         const int y = playfield.y + row * 8 + 4;
 
-        for(CellKind kind : { CellKind::wide, CellKind::narrow })
+        for(int down : { 0, -1, 1, -2, 2, -3, 3, -4 })
         {
-            const int half_width = kind == CellKind::wide ? enemy_walk_half_width : enemy_half_width;
-            const int half_height = kind == CellKind::wide ? enemy_walk_half_height : enemy_half_height;
-
-            for(int offset = 0; offset <= 4; ++offset)
+            for(int right : { 0, -1, 1, -2, 2, -3, 3, -4 })
             {
-                for(int side : { -offset, offset })
+                if(fits(layout, walker_at(x + right, y + down)))
                 {
-                    if(side < 4 && fits(layout, x + side, y, half_width, half_height))
-                    {
-                        return { kind, static_cast<signed char>(side), 0, false, false };
-                    }
-
-                    if(side < 4 && fits(layout, x, y + side, half_width, half_height))
-                    {
-                        return { kind, 0, static_cast<signed char>(side), false, false };
-                    }
+                    return { true, static_cast<signed char>(right), static_cast<signed char>(down), false, false };
                 }
             }
         }
 
-        return { CellKind::blocked, 0, 0, false, false };
+        return {};
     }
 
     constexpr bool neighbours_connect(const RoomLayout& layout, const Cell* cells, int from, int to)
     {
-        if(cells[from].kind == CellKind::blocked || cells[to].kind == CellKind::blocked)
+        const auto walker = [&](int cell)
         {
-            return false;
-        }
-
-        const bool wide = cells[from].kind == CellKind::wide && cells[to].kind == CellKind::wide;
-        const int half_width = wide ? enemy_walk_half_width : enemy_half_width;
-        const int half_height = wide ? enemy_walk_half_height : enemy_half_height;
-        const auto body = [&](int cell) -> Rect
-        {
-            return { playfield.x + cell % map_columns * 8 + 4 + cells[cell].x - half_width,
-                     playfield.y + cell / map_columns * 8 + 4 + cells[cell].y - half_height, 2 * half_width, 2 * half_height };
+            return walker_at(playfield.x + cell % map_columns * 8 + 4 + cells[cell].x,
+                             playfield.y + cell / map_columns * 8 + 4 + cells[cell].y);
         };
-        return connects(layout, body(from), body(to));
+        return cells[from].open && cells[to].open && connects(layout, walker(from), walker(to));
     }
 
     constexpr WalkMaps make_walk_maps()
@@ -356,23 +334,19 @@ namespace
     constexpr int way_right = 2;
     constexpr int way_up = 4;
     constexpr int way_down = 8;
-    constexpr int way_anywhere = way_left | way_right | way_up | way_down;
-    constexpr int way_narrow = 16;
-    constexpr int way_wide = 32;
+    constexpr int way_open = 16;
 
-    // Where to go from a cell and what kind it is; 0 for a blocked one
     [[nodiscard]] unsigned char ways_of(const Cell* map, int cell)
     {
         const int column = cell % map_columns;
 
-        if(map[cell].kind == CellKind::blocked)
+        if(! map[cell].open)
         {
             return 0;
         }
 
         return static_cast<unsigned char>(
-                (map[cell].kind == CellKind::wide ? way_wide : way_narrow) |
-                (column > 0 && map[cell - 1].right ? way_left : 0) | (map[cell].right ? way_right : 0) |
+                way_open | (column > 0 && map[cell - 1].right ? way_left : 0) | (map[cell].right ? way_right : 0) |
                 (cell >= map_columns && map[cell - map_columns].down ? way_up : 0) | (map[cell].down ? way_down : 0));
     }
 
@@ -800,7 +774,7 @@ void World::_step_player(const Input& input)
     const int x = int(input.right) - int(input.left);
     const int y = int(input.down) - int(input.up);
     const int speed = x && y ? player_speed * diagonal / unit : player_speed;
-    _slide(player.position, { x * speed, y * speed }, player_half_width, player_half_height);
+    _slide(player.position, { x * speed, y * speed }, walk_half_width, walk_half_height);
     player.walking = x || y;
     player.shooting = shooting;
 
@@ -1206,7 +1180,7 @@ void World::_check_cleared()
             const int y = playfield.y + row * 8 + 4 - door_y;
             const int distance = x * x + y * y;
 
-            if(distance < nearest && (_ways[i] & way_wide) && _player_field.distance[i] != unreachable)
+            if(distance < nearest && _ways[i] && _player_field.distance[i] != unreachable)
             {
                 nearest = distance;
                 place = i;
@@ -1374,19 +1348,6 @@ void World::_hurt_staff()
     events |= event_staff_breaks;
 }
 
-// Enemies keep more room than their body needs, unless they stand in a gap already or squeeze in on purpose
-void World::_walk(Enemy& enemy, const Vec& movement, bool squeeze) const
-{
-    if(squeeze || ! is_free(body_at(enemy.position, enemy_walk_half_width, enemy_walk_half_height)))
-    {
-        _slide(enemy.position, movement, enemy_half_width, enemy_half_height);
-    }
-    else
-    {
-        _slide(enemy.position, movement, enemy_walk_half_width, enemy_walk_half_height);
-    }
-}
-
 void World::_chase(int index)
 {
     Enemy& enemy = enemies[index];
@@ -1394,7 +1355,7 @@ void World::_chase(int index)
     if(enemy.knockback)
     {
         --enemy.knockback;
-        _walk(enemy, enemy.knockback_direction, false);
+        _slide(enemy.position, enemy.knockback_direction, walk_half_width, walk_half_height);
         return;
     }
 
@@ -1408,7 +1369,7 @@ void World::_chase(int index)
         {
             const Vec push = { enemy.position.x < other.position.x ? -enemy_speed / 2 : enemy_speed / 2,
                                enemy.position.y < other.position.y ? -enemy_speed / 2 : enemy_speed / 2 };
-            _walk(enemy, push, false);
+            _slide(enemy.position, push, walk_half_width, walk_half_height);
             break;
         }
     }
@@ -1422,20 +1383,16 @@ void World::_chase(int index)
         return;
     }
 
-    // Straight ahead and the way round can lead back and forth, so the way round is kept for a while
     if(enemy.detour)
     {
         --enemy.detour;
     }
     else if((_frame + index) % 8 == 0)
     {
-        const bool direct = _reaches(enemy.position, goal);
-        enemy.detour = enemy.direct && ! direct ? detour_frames : 0;
-        enemy.direct = direct;
+        enemy.direct = _reaches(enemy.position, goal);
     }
 
     Vec target = goal;
-    bool squeeze = ! (_ways[cell_of(goal)] & way_wide);
 
     if(! enemy.direct)
     {
@@ -1443,7 +1400,6 @@ void World::_chase(int index)
         _update_field(field, goal);
 
         const int from = cell_of(enemy.position);
-        const int column = from % columns;
         int best = from;
         const auto look = [&](bool exists, int to)
         {
@@ -1453,31 +1409,36 @@ void World::_chase(int index)
             }
         };
 
-        const int ways = _ways[from] ? _ways[from] : way_anywhere;
-        look(column > 0 && (ways & way_left), from - 1);
-        look(column < columns - 1 && (ways & way_right), from + 1);
-        look(from >= columns && (ways & way_up), from - columns);
-        look(from < columns * (rows - 1) && (ways & way_down), from + columns);
+        const int ways = _ways[from];
+        look(ways & way_left, from - 1);
+        look(ways & way_right, from + 1);
+        look(ways & way_up, from - columns);
+        look(ways & way_down, from + columns);
 
-        if(best != from && best != field.goal)
+        if(best != from)
         {
             target = point_of(room, best);
-            squeeze = ! (_ways[best] & _ways[from] & way_wide);
         }
     }
 
-    const Vec left = { target.x - enemy.position.x, target.y - enemy.position.y };
-    const bool arrives = absolute(left.x) <= enemy_speed && absolute(left.y) <= enemy_speed;
-    const Vec movement = arrives ? left : towards(enemy.position, target, enemy_speed);
+    const Vec movement = towards(enemy.position, target, enemy_speed);
     const Vec before = enemy.position;
     enemy.facing = facing_of(movement, enemy.facing);
-    _walk(enemy, movement, squeeze);
+    _slide(enemy.position, movement, walk_half_width, walk_half_height);
 
-    // Caught on a corner: past it at full speed on both axes, with no more room than the body needs
+    // Caught on a corner by less than a pixel: the slow axis rounds to zero, so close it at full speed
     if(enemy.position.x == before.x && enemy.position.y == before.y)
     {
-        _walk(enemy, { limited(target.x - before.x, -enemy_speed, enemy_speed),
-                       limited(target.y - before.y, -enemy_speed, enemy_speed) }, true);
+        _slide(enemy.position, { limited(target.x - before.x, -enemy_speed, enemy_speed),
+                                 limited(target.y - before.y, -enemy_speed, enemy_speed) },
+               walk_half_width, walk_half_height);
+    }
+
+    // Caught on the straight way: take the way round for a while
+    if(enemy.direct && enemy.position.x == before.x && enemy.position.y == before.y)
+    {
+        enemy.direct = false;
+        enemy.detour = detour_frames;
     }
 }
 
@@ -1500,81 +1461,28 @@ void World::_update_field(Field& field, const Vec& goal)
     }
 
     static short queue[cells];
-    static short gap_queue[2 * cells];
     int head = 0;
     int tail = 0;
-    int gaps = 0;
     queue[tail++] = static_cast<short>(goal_cell);
     field.distance[goal_cell] = 0;
 
-    // First from the goal: out of a gap it may lie in, but into no other
     while(head < tail)
     {
         const int from = queue[head++];
-        const int ways = _ways[from] ? _ways[from] : way_anywhere;
-        const int distance = limited(field.distance[from] + 1, 0, gap_distance - 1);
-        const int column = from % columns;
-        const bool wide = ways & way_wide;
-        bool at_gap = false;
-        const auto visit = [&](int to)
+        const int ways = _ways[from];
+        const int distance = limited(field.distance[from] + 1, 0, unreachable - 1);
+        const auto visit = [&](bool way, int to)
         {
-            if(field.distance[to] == unreachable && _ways[to])
+            if(way && field.distance[to] == unreachable)
             {
-                if(wide && ! (_ways[to] & way_wide))
-                {
-                    at_gap = true;
-                    return;
-                }
-
                 field.distance[to] = static_cast<unsigned char>(distance);
                 queue[tail++] = static_cast<short>(to);
             }
         };
-
-        if((ways & way_left) && column > 0)
-        {
-            visit(from - 1);
-        }
-
-        if((ways & way_right) && column < columns - 1)
-        {
-            visit(from + 1);
-        }
-
-        if((ways & way_up) && from >= columns)
-        {
-            visit(from - columns);
-        }
-
-        if((ways & way_down) && from < columns * (rows - 1))
-        {
-            visit(from + columns);
-        }
-
-        if(at_gap)
-        {
-            gap_queue[gaps++] = static_cast<short>(from);
-        }
-    }
-
-    // Then into the gaps, for enemies to get out
-    for(head = 0; head < gaps; ++head)
-    {
-        const int from = gap_queue[head];
-        const int ways = _ways[from];
-        const int distance = limited(field.distance[from] + 1, gap_distance, unreachable - 1);
-        const auto visit = [&](int way, int to)
-        {
-            if((ways & way) && field.distance[to] == unreachable)
-            {
-                field.distance[to] = static_cast<unsigned char>(distance);
-                gap_queue[gaps++] = static_cast<short>(to);
-            }
-        };
-        visit(way_left, from - 1);
-        visit(way_right, from + 1);
-        visit(way_up, from - columns);
-        visit(way_down, from + columns);
+        visit(ways & way_left, from - 1);
+        visit(ways & way_right, from + 1);
+        visit(ways & way_up, from - columns);
+        visit(ways & way_down, from + columns);
     }
 }
 
@@ -1587,7 +1495,7 @@ bool World::_reaches(const Vec& from, const Vec& to) const
 
     for(int i = 0; i < 40; ++i)
     {
-        const Rect body = body_at(position, enemy_walk_half_width, enemy_walk_half_height);
+        const Rect body = body_at(position, walk_half_width, walk_half_height);
 
         if(overlaps(body, goal))
         {

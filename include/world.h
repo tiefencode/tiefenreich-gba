@@ -277,7 +277,7 @@ private:
     int _transition;
     int _next_room;
     Side _next_side;
-    unsigned char _ways[cells];                    // the room's walk map, one byte a cell so the search stays fast
+    unsigned char _ways[cells];                    // the room's walk map: where to go from each cell, 0 for a blocked one
     Field _player_field;
     Field _staff_field;
     bool _field_updated;
@@ -292,7 +292,6 @@ private:
     void _step_wave();
     void _step_enemy(int index);
     void _chase(int index);
-    void _walk(Enemy& enemy, const Vec& movement, bool squeeze) const;
     void _step_boss();
     void _boss_attack();
     void _step_pickup();
@@ -340,12 +339,12 @@ private:
 [[nodiscard]] Rect body_at(const Vec& position, int half_width, int half_height);
 [[nodiscard]] bool overlaps(const Rect& a, const Rect& b);
 
+constexpr int walk_half_width = 7;                 // the room player and enemies alike need between obstacles
+constexpr int walk_half_height = 5;
 constexpr int player_half_width = 6;
 constexpr int player_half_height = 3;
 constexpr int enemy_half_width = 6;
 constexpr int enemy_half_height = 4;
-constexpr int enemy_walk_half_width = 8;           // the room an enemy needs between obstacles
-constexpr int enemy_walk_half_height = 5;
 constexpr int boss_half_width = 16;
 constexpr int boss_half_height = 6;
 constexpr int staff_half_width = 3;
