@@ -6,10 +6,24 @@ sfx="$1/assets/audio/sfx"
 cd "$(dirname "$0")/.."
 while read -r name file; do
     afconvert -f WAVE -d LEI16@16000 -c 1 "$sfx/$file" "audio/$name.wav"
+    # Rewritten as a plain PCM WAV: the GBA's sound tool takes afconvert's own header for an empty sound
+    python3 - "audio/$name.wav" <<'PLAIN'
+import sys, wave
+with wave.open(sys.argv[1]) as sound:
+    samples = sound.readframes(sound.getnframes())
+with wave.open(sys.argv[1], "wb") as sound:
+    sound.setparams((1, 2, 16000, 0, "NONE", ""))
+    sound.writeframes(samples)
+PLAIN
 done <<LIST
 shot shoot_1.wav
-impact tear_pop_1.wav
-player_hurt player_hurt_1.ogg
+impact_1 tear_pop_1.wav
+impact_2 tear_pop_2.wav
+impact_3 tear_pop_3.wav
+player_hurt_1 player_hurt_1.ogg
+player_hurt_2 player_hurt_2.ogg
+enemy_idle_1 enemy_idle_1.ogg
+enemy_idle_2 enemy_idle_2.ogg
 enemy_hurt enemy_hurt.ogg
 enemy_dies enemy_dies.ogg
 slimelet_dies slimelet_dies.ogg
@@ -18,10 +32,16 @@ door_open door_open_1.ogg
 door_unlock door_unlock_1.ogg
 pickup pickup_1.ogg
 heal heal_1.ogg
+item_drop item_drop_1.ogg
+exit_appears exit_appear_1.ogg
 staff_set staff_1.ogg
 staff_hit staff_hit_1.ogg
 staff_break staff_break_1.ogg
-boss_idle boss_1_idle_1.ogg
+staff_gone staffs_broken_1.ogg
+staff_charged staff_charged_1.ogg
+boss_idle_1 boss_1_idle_1.ogg
+boss_idle_2 boss_1_idle_2.ogg
+boss_appears boss_1_text.ogg
 boss_shot boss_1_shoot.ogg
 boss_dies boss_1_dead.ogg
 glob_splat slime_splat_1.ogg

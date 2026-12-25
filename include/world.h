@@ -109,7 +109,13 @@ enum Event : unsigned
     event_boss_shot = 1 << 15,
     event_boss_dies = 1 << 16,
     event_glob_lands = 1 << 17,
-    event_menu = 1 << 18
+    event_menu = 1 << 18,
+    event_enemy_idle = 1 << 19,
+    event_slimelet_idle = 1 << 20,
+    event_boss_appears = 1 << 21,
+    event_item_drops = 1 << 22,
+    event_exit_appears = 1 << 23,
+    event_staff_charged = 1 << 24
 };
 
 struct Player
@@ -174,6 +180,7 @@ struct Enemy
     int knockback;
     Vec knockback_direction;
     int attack;
+    int voice;                                     // frames to its next sound
 };
 
 enum class BossState : unsigned char { none, fighting, dying };

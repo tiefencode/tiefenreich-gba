@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 out="$(cd "$1" && pwd)/"
 # Built apart, so the ROM the developer may be playing stays untouched
 probe=tiefenreich-gba-probe
-make -j8 BUILD=build-probe TARGET=$probe USERFLAGS="-DBN_CFG_SPRITES_MAX_SORT_LAYERS=128 -DPROBE" > "$out/build.txt" 2>&1
+make -j8 BUILD=build-probe TARGET=$probe USERFLAGS="-DBN_CFG_SPRITES_MAX_SORT_LAYERS=128 -DBN_CFG_AUDIO_MAX_SOUND_CHANNELS=8 -DPROBE" > "$out/build.txt" 2>&1
 cp $probe.gba "$out/play.gba"
 symbols="$(/opt/devkitpro/devkitARM/bin/arm-none-eabi-nm $probe.elf)"
 address() { echo "$symbols" | awk -v name="$1" '$3 == name { print "0x" $1 }'; }
@@ -17,6 +17,8 @@ clang++ -std=c++20 -Iinclude tools/offsets.cpp -o build/tests/offsets
 {
     echo "local dir, game, probe = \"$out\", $(address _ZZ4mainE4game), $(address probe)"
     echo "local at = { $(build/tests/offsets) }"
+    echo "local channels, bank = $(address mm_mix_channels), $(address bn_audio_soundbank_bin)"
+    echo "local hurt_sounds = { $(python3 -B tools/sound_ranges.py build-probe player_hurt) }"
     cat tools/play.lua
 } > "$out/run.lua"
 open -g -n -a mGBA --args -C videoSync=0 -C audioSync=0 --script "$out/run.lua" "$out/play.gba"

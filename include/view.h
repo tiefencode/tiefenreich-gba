@@ -2,6 +2,7 @@
 
 #include "bn_camera_ptr.h"
 #include "bn_optional.h"
+#include "bn_random.h"
 #include "bn_regular_bg_ptr.h"
 #include "bn_sprite_ptr.h"
 #include "bn_sprite_text_generator.h"
@@ -56,6 +57,7 @@ private:
     bool _drawn = false;
     int _choice = 0;
     int _clock = 0;
+    bn::random _random;
 
     void _change_screen(const game::Game& game);
     void _write(const game::Game& game);
@@ -66,5 +68,5 @@ private:
     void _draw_boss(const game::World& world);
     void _draw_shots(const game::World& world);
     void _draw_status(const game::World& world);
-    static void _play(unsigned events);
+    void _play(unsigned events);
 };

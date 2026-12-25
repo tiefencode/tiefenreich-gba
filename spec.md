@@ -128,10 +128,13 @@ rooms are connected by a door.
 ### Sound
 
 - **SOUND-1** These events shall play the original's sound, converted for the
-  GBA: shot, shot impact, player hurt, enemy hurt, enemy death, door closing
-  and opening, unlocking, pickup, healing, staff set, staff hit, staff break,
-  slimelet death, a landing glob, and the boss's idle (every 2 to 4 s), shot
-  and death.
+  GBA: shot, shot impact, player hurt, enemy hurt and death, slimelet death,
+  doors closing and opening, unlocking, a drop, pickup, healing, staff set,
+  hit, broken (with the original's alarm) and charged again, a landing glob,
+  the boss appearing, shooting and dying, the exit appearing. Zombies groan
+  every 4 to 8 s, the boss and slimelets every 2 to 4 s.
+- **SOUND-3** Every hit on the player shall be heard: when all channels are
+  taken, less important sounds give way first.
 - **SOUND-2** Title, pause and ending shall be silent apart from a menu sound.
 
 ### Values

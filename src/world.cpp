@@ -328,6 +328,7 @@ void World::enter(int new_room, Side side)
     if(staff.state == StaffState::standing)
     {
         staff.state = StaffState::held;
+        events |= event_pickup;
     }
 
     for(Enemy& enemy : enemies)
@@ -364,8 +365,8 @@ void World::enter(int new_room, Side side)
         boss.position = { 160 * unit, 86 * unit };
         boss.hit_points = boss_hit_points;
         boss.clock = boss_attack_interval;
-        boss.idle = idle_min_frames;
-        events |= event_boss_idle;
+        boss.idle = idle_max_frames;
+        events |= event_boss_appears;
     }
     else
     {
@@ -747,7 +748,7 @@ void World::_step_staff(const Input& input)
         {
             staff.state = StaffState::held;
             staff.half_hearts = staff_half_hearts;
-            events |= event_pickup;
+            events |= event_staff_charged;
         }
         break;
     }
@@ -921,6 +922,7 @@ void World::_check_cleared()
 
     if(room == boss_room)
     {
+        events |= event_exit_appears;
         return;
     }
 
@@ -955,6 +957,7 @@ void World::_check_cleared()
     }
 
     pickups[room] = { kind, centre_of(place) };
+    events |= event_item_drops;
 }
 
 void World::_step_wave()
@@ -989,6 +992,7 @@ void World::_spawn(EnemyKind kind, const Vec& position, EnemyState state, Side s
             enemy.position = position;
             enemy.entered = side;
             enemy.hit_points = kind == EnemyKind::zombie ? zombie_hit_points : slimelet_hit_points;
+            enemy.voice = idle_min_frames + _draw(idle_max_frames - idle_min_frames + 1);
             return;
         }
     }
@@ -1045,6 +1049,14 @@ void World::_step_enemy(int index)
 
     default:
         return;
+    }
+
+    if(--enemy.voice <= 0)
+    {
+        const bool zombie = enemy.kind == EnemyKind::zombie;
+        const int pause = idle_min_frames + _draw(idle_max_frames - idle_min_frames + 1);
+        enemy.voice = zombie ? 2 * pause : pause;
+        events |= zombie ? event_enemy_idle : event_slimelet_idle;
     }
 
     const Rect touch = body_at(enemy.position, enemy_half_width + 1, enemy_half_height + 1);

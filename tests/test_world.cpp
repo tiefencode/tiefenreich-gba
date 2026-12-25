@@ -757,6 +757,82 @@ static void test_confirming_the_pause_does_not_set_the_staff()
     CHECK(game.world.staff.state == StaffState::standing);
 }
 
+// --- sounds
+
+static int heard(World& world, int frames, unsigned event)
+{
+    int count = 0;
+    for(int i = 0; i < frames; ++i)
+    {
+        world.step(Input());
+        count += (world.events & event) != 0;
+    }
+    return count;
+}
+
+static void test_enemies_are_heard_now_and_then()
+{
+    World world = arena();
+    world.player.half_hearts = 100000;
+    put_zombie(world, at(250, 140)).hit_points = 100000;
+    const int groans = heard(world, 40 * 60, event_enemy_idle);
+    CHECK(groans >= 5 && groans <= 11);
+    world.enemies[0].kind = EnemyKind::slimelet;
+    const int blubs = heard(world, 40 * 60, event_slimelet_idle);
+    CHECK(blubs >= 9 && blubs <= 21);
+    world.enemies[0] = Enemy();
+    CHECK(heard(world, 20 * 60, event_enemy_idle | event_slimelet_idle) == 0);
+}
+
+static void test_every_hit_on_the_player_is_heard()
+{
+    World world = arena();
+    world.player.half_hearts = 100;
+    put_zombie(world, world.player.position).hit_points = 100000;
+    int before = world.player.half_hearts;
+    int hits = 0;
+    for(int i = 0; i < 10 * 60; ++i)
+    {
+        world.step(Input());
+        const bool hit = world.player.half_hearts < before;
+        before = world.player.half_hearts;
+        hits += hit;
+        CHECK(hit == ((world.events & event_player_hurt) != 0));
+    }
+    CHECK(hits > 5);
+}
+
+static void test_a_drop_the_exit_and_the_charged_staff_are_heard()
+{
+    World world;
+    world.enter(key_room, Side::down);
+    kill_all(world);
+    CHECK(world.events & event_item_drops);
+    World fight = boss_fight();
+    fight.step(Input());
+    fight.boss.hit_points = 1;
+    fight.shots[0] = Shot();
+    fight.shots[0].alive = true;
+    fight.shots[0].position = fight.boss.position;
+    fight.step(Input());
+    CHECK(fight.events & event_exit_appears);
+    World alone = arena();
+    alone.staff.state = StaffState::broken;
+    alone.staff.recharge = 5;
+    CHECK(heard(alone, 10, event_staff_charged) == 1);
+}
+
+static void test_the_boss_and_the_returning_staff_are_heard_on_the_way_in()
+{
+    World world;
+    world.step(Input());
+    world.staff.state = StaffState::standing;
+    world.events = 0;
+    world.enter(boss_room, Side::left);
+    CHECK(world.events & event_boss_appears);
+    CHECK(world.events & event_pickup);
+}
+
 int main()
 {
     test_player_walks_and_faces_the_last_pressed_direction();
@@ -798,6 +874,10 @@ int main()
     test_death_starts_a_new_run();
     test_confirming_the_pause_does_not_set_the_staff();
     test_the_screens_follow_the_start_button();
+    test_enemies_are_heard_now_and_then();
+    test_every_hit_on_the_player_is_heard();
+    test_a_drop_the_exit_and_the_charged_staff_are_heard();
+    test_the_boss_and_the_returning_staff_are_heard_on_the_way_in();
     std::printf(failures ? "%d checks failed\n" : "all tests passed\n", failures);
     return failures ? EXIT_FAILURE : EXIT_SUCCESS;
 }

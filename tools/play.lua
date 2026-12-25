@@ -81,6 +81,20 @@ local function finish(result)
     done:close()
 end
 
+local hits, hits_heard, listen = 0, 0, 0
+
+-- Whether the mixer is playing the player's hurt sound
+local function hurt_is_playing()
+    local first = emu:read32(channels)
+    for i = 0, 23 do
+        local from = emu:read32(first + 16 * i)
+        for _, range in ipairs(hurt_sounds) do
+            if from >= bank + range[1] and from < bank + range[2] and emu:read8(first + 16 * i + 8) > 0 then return true end
+        end
+    end
+    return false
+end
+
 local over, last_keys = false, 0
 -- The worst cases of the acceptance, forced or waited for: five zombies, four slimelets with a ring, the fullest pause
 local seen_wave, seen_ring, pause_frame = false, false, 0
@@ -115,12 +129,24 @@ callbacks:add("frame", function()
                 value(0), value(5), value(6), value(1) / value(2), value(3), value(2)))
             log:write(string.format("seen: five zombies %s, ring among four slimelets %s, pause %s\n", tostring(seen_wave),
                 tostring(seen_ring), tostring(taken["pause"])))
+            log:write(string.format("hurt sound: played on %d of %d hits\n", hits_heard, hits))
             log:write(string.format("changing rooms or screens: missed %d frames\n", value(4)))
             over = true
             finish("reached the ending after " .. frame .. " frames")
         end
     elseif int(at.transition) == 0 then
+        if int(at.hearts) < 6 then
+            hits = hits + 1
+            listen = 5
+        end
         emu:write32(game + at.hearts, 6)
+        if listen > 0 then
+            listen = listen - 1
+            if hurt_is_playing() then
+                hits_heard = hits_heard + 1
+                listen = 0
+            end
+        end
         local x, y = px(at.player)
         local room = int(at.room)
         local ex, ey, count = nearest_enemy(x, y)

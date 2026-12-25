@@ -618,39 +618,61 @@ void View::_draw_status(const game::World& world)
 
 void View::_play(unsigned events)
 {
+    // Most important first: that sound keeps its channel longest when all are taken.
+    // Several takes of one sound change by chance, and speed varies a little, as in the original.
     struct Entry
     {
         game::Event event;
-        bn::sound_item sound;
+        int takes;
+        bn::sound_item sounds[3];
+        bn::fixed volume;
+        bn::fixed speed;
     };
 
-    constexpr Entry entries[] = {
-        { game::event_boss_dies, bn::sound_items::boss_dies },
-        { game::event_boss_idle, bn::sound_items::boss_idle },
-        { game::event_boss_shot, bn::sound_items::boss_shot },
-        { game::event_player_hurt, bn::sound_items::player_hurt },
-        { game::event_staff_breaks, bn::sound_items::staff_break },
-        { game::event_staff_hit, bn::sound_items::staff_hit },
-        { game::event_staff_set, bn::sound_items::staff_set },
-        { game::event_unlock, bn::sound_items::door_unlock },
-        { game::event_door_opens, bn::sound_items::door_open },
-        { game::event_door_closes, bn::sound_items::door },
-        { game::event_pickup, bn::sound_items::pickup },
-        { game::event_heal, bn::sound_items::heal },
-        { game::event_enemy_dies, bn::sound_items::enemy_dies },
-        { game::event_slimelet_dies, bn::sound_items::slimelet_dies },
-        { game::event_enemy_hurt, bn::sound_items::enemy_hurt },
-        { game::event_glob_lands, bn::sound_items::glob_splat },
-        { game::event_shot, bn::sound_items::shot },
-        { game::event_impact, bn::sound_items::impact },
-        { game::event_menu, bn::sound_items::menu },
-    };
+    using namespace bn::sound_items;
 
-    for(const Entry& entry : entries)
+    static constexpr Entry entries[] = {
+        { game::event_player_hurt, 2, { player_hurt_1, player_hurt_2, player_hurt_1 }, 1, 1 },
+        { game::event_boss_dies, 1, { boss_dies, boss_dies, boss_dies }, 1, 1 },
+        { game::event_boss_appears, 1, { boss_appears, boss_appears, boss_appears }, 1, 1 },
+        { game::event_exit_appears, 1, { exit_appears, exit_appears, exit_appears }, 0.6, 1 },
+        { game::event_staff_breaks, 1, { staff_gone, staff_gone, staff_gone }, 0.8, 1 },
+        { game::event_staff_breaks, 1, { staff_break, staff_break, staff_break }, 1, 1 },
+        { game::event_staff_charged, 1, { staff_charged, staff_charged, staff_charged }, 0.6, 1 },
+        { game::event_staff_hit, 1, { staff_hit, staff_hit, staff_hit }, 1, 1 },
+        { game::event_staff_set, 1, { staff_set, staff_set, staff_set }, 1, 1 },
+        { game::event_unlock, 1, { door_unlock, door_unlock, door_unlock }, 0.8, 1 },
+        { game::event_door_opens, 1, { door_open, door_open, door_open }, 0.8, 1 },
+        { game::event_door_closes, 1, { door, door, door }, 0.8, 1 },
+        { game::event_pickup, 1, { pickup, pickup, pickup }, 0.6, 1 },
+        { game::event_heal, 1, { heal, heal, heal }, 0.8, 1 },
+        { game::event_item_drops, 1, { item_drop, item_drop, item_drop }, 1, 1 },
+        { game::event_boss_shot, 1, { boss_shot, boss_shot, boss_shot }, 0.8, 1 },
+        { game::event_enemy_dies, 1, { enemy_dies, enemy_dies, enemy_dies }, 0.8, 1 },
+        { game::event_slimelet_dies, 1, { slimelet_dies, slimelet_dies, slimelet_dies }, 0.7, 1 },
+        { game::event_glob_lands, 1, { glob_splat, glob_splat, glob_splat }, 0.6, 1 },
+        { game::event_boss_idle, 2, { boss_idle_1, boss_idle_2, boss_idle_1 }, 0.7, 1 },
+        { game::event_enemy_idle, 2, { enemy_idle_1, enemy_idle_2, enemy_idle_1 }, 0.6, 1 },
+        { game::event_slimelet_idle, 2, { boss_idle_1, boss_idle_2, boss_idle_1 }, 0.4, 2 },
+        { game::event_enemy_hurt, 1, { enemy_hurt, enemy_hurt, enemy_hurt }, 0.6, 1 },
+        { game::event_impact, 3, { impact_1, impact_2, impact_3 }, 0.8, 1 },
+        { game::event_shot, 1, { shot, shot, shot }, 0.6, 1 },
+        { game::event_menu, 1, { menu, menu, menu }, 0.8, 1 },
+    };
+    constexpr int entry_count = sizeof(entries) / sizeof(entries[0]);
+    constexpr int most_at_once = 6;
+    int played = 0;
+
+    for(int i = 0; i < entry_count && played < most_at_once; ++i)
     {
+        const Entry& entry = entries[i];
+
         if(events & entry.event)
         {
-            entry.sound.play_optional();
+            const bn::sound_item& sound = entry.sounds[_random.get_int(entry.takes)];
+            const bn::fixed speed = entry.speed * (bn::fixed(1) + bn::fixed(_random.get_int(13) - 6) / 100);
+            sound.play_with_priority(entry_count - i, entry.volume, speed, 0);
+            ++played;
         }
     }
 }
