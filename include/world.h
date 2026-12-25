@@ -232,6 +232,9 @@ public:
     [[nodiscard]] DoorState door(Side side) const;
     [[nodiscard]] GAME_FAST bool is_free(const Rect& body) const;
     [[nodiscard]] int slimelets() const;
+
+    // How much higher a shot is drawn while it passes over a low obstacle
+    [[nodiscard]] int hop(const Vec& ground, const Vec& velocity) const;
     [[nodiscard]] int fade() const;                // 0 clear to fade_frames black
 
     Player player;
@@ -276,7 +279,7 @@ private:
     int _transition;
     int _next_room;
     Side _next_side;
-    bool _blocked[cells];
+    unsigned char _ways[cells];                    // the room's walk map, one byte a cell so the search stays fast
     Field _player_field;
     Field _staff_field;
     bool _field_updated;
@@ -291,6 +294,7 @@ private:
     void _step_wave();
     void _step_enemy(int index);
     void _chase(int index);
+    void _walk(Enemy& enemy, const Vec& movement, bool squeeze) const;
     void _step_boss();
     void _boss_attack();
     void _step_pickup();
@@ -342,10 +346,13 @@ constexpr int player_half_width = 6;
 constexpr int player_half_height = 3;
 constexpr int enemy_half_width = 6;
 constexpr int enemy_half_height = 4;
+constexpr int enemy_walk_half_width = 8;           // the room an enemy needs between obstacles
+constexpr int enemy_walk_half_height = 5;
 constexpr int boss_half_width = 16;
 constexpr int boss_half_height = 6;
 constexpr int staff_half_width = 3;
 constexpr int staff_half_height = 2;
 constexpr int shot_height = 6;
+constexpr int orb_height = shot_height + 3;        // where a shot is drawn above the ground
 
 }

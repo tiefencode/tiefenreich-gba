@@ -62,6 +62,12 @@ rooms are connected by a door.
   shall be closed for the player.
 - **ROOM-5** A cleared room shall stay cleared for the run, and an uncollected
   heart or key shall stay where it lies.
+- **ROOM-6** Enemies shall walk through gaps at least 16 px wide and 10 px
+  high, and enter a narrower one only to reach a target standing in it. No
+  place the player can walk to shall be safe from them; two barrels in room 02
+  stand 8 px nearer to the wall than in the original for that.
+- **ROOM-7** WHILE a shot passes over a low obstacle, it shall rise visibly
+  above the obstacle's picture and be drawn in front of it.
 
 ### Waves
 

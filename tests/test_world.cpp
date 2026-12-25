@@ -226,12 +226,103 @@ static void test_every_door_and_middle_can_be_reached()
                 world.boss = Boss();
                 world.wave_left = 0;
                 put_zombie(world, start);
-                const bool reached = run_until(world, 3000, "", [&]{ return world.player.half_hearts < player_half_hearts; });
+                const bool reached = run_until(world, 3000, "", [&]
+                {
+                    CHECK(world.is_free(body_at(world.enemies[0].position, enemy_walk_half_width, enemy_walk_half_height)));
+                    return world.player.half_hearts < player_half_hearts;
+                });
                 if(! reached) std::printf("room %d from %d to %d\n", room, int(from), int(to));
                 CHECK(reached);
             }
         }
     }
+}
+
+static void test_no_place_is_safe_from_enemies()
+{
+    constexpr int step = 4;
+    constexpr int wide = 320 / step;
+    constexpr int high = 180 / step;
+    for(int room = 1; room < boss_room; ++room)
+    {
+        World world;
+        world.enter(room, Side::up);
+        world.wave_left = 0;
+        const auto stands = [&](int x, int y) { return world.is_free(body_at(at(x * step, y * step), player_half_width, player_half_height)); };
+        static bool walked[high][wide];
+        static int queue[high * wide];
+        std::memset(walked, 0, sizeof(walked));
+        int head = 0;
+        int tail = 0;
+        const Side door = neighbour(room, Side::up) >= 0 ? Side::up : Side::down;
+        const int first_y = door == Side::up ? 7 : 38;
+        walked[first_y][40] = true;
+        queue[tail++] = first_y * wide + 40;
+        while(head < tail)
+        {
+            const int cell = queue[head++];
+            for(int next : { cell - 1, cell + 1, cell - wide, cell + wide })
+            {
+                const int x = next % wide;
+                const int y = next / wide;
+                if(x < 6 || x > 74 || y < 6 || y > 38 || walked[y][x] || ! stands(x, y)) continue;
+                walked[y][x] = true;
+                queue[tail++] = next;
+            }
+        }
+        CHECK(tail > 400);
+        for(int i = 0; i < tail; i += 7)
+        {
+            world.enter(room, door);
+            world.wave_left = 0;
+            const Vec start = world.player.position;
+            world.player = Player();
+            world.player.half_hearts = 6;
+            world.player.position = at(queue[i] % wide * step, queue[i] / wide * step);
+            put_zombie(world, start);
+            const bool caught = run_until(world, 1500, "", [&]{ return world.player.half_hearts < 6; });
+            if(! caught) std::printf("room %d safe at %d %d, zombie at %d %d\n", room, world.player.position.x / unit, world.player.position.y / unit, world.enemies[0].position.x / unit, world.enemies[0].position.y / unit);
+            CHECK(caught);
+        }
+    }
+}
+
+static void test_shots_fly_above_low_obstacles_only()
+{
+    int low = 0;
+    for(int room = 0; room < boss_room; ++room)
+    {
+        World world;
+        world.enter(room, Side::down);
+        for(int i = 0; i < room_layouts[room].obstacle_count; ++i)
+        {
+            const Obstacle& obstacle = room_layouts[room].obstacles[i];
+            const Rect& box = obstacle.footprint;
+            if(! obstacle.shoot_over) continue;
+            ++low;
+            // Seen above the picture's upper edge all the way across, whichever way it flies
+            for(int y = box.y; y < box.y + box.h; ++y)
+            {
+                for(int x = box.x; x < box.x + box.w; ++x)
+                {
+                    for(const Vec& velocity : { Vec{ shot_speed, 0 }, Vec{ 0, shot_speed } })
+                    {
+                        CHECK(y - orb_height - world.hop(at(x, y), velocity) < box.y + box.h - obstacle.height);
+                    }
+                }
+            }
+            // and rises and sinks without a jump
+            int before = world.hop(at(box.x - 40, box.y + 6), { shot_speed, 0 });
+            for(int x = box.x - 39; x < box.x + box.w + 40; ++x)
+            {
+                const int now = world.hop(at(x, box.y + 6), { shot_speed, 0 });
+                CHECK(now - before <= 5 && before - now <= 5);
+                before = now;
+            }
+        }
+    }
+    CHECK(low > 0);
+    CHECK(arena().hop(at(100, 90), { shot_speed, 0 }) == 0);
 }
 
 // --- waves
@@ -953,6 +1044,8 @@ int main()
     test_doors_exist_on_both_sides_or_not_at_all();
     test_walking_through_a_door_leads_to_the_next_room();
     test_every_door_and_middle_can_be_reached();
+    test_no_place_is_safe_from_enemies();
+    test_shots_fly_above_low_obstacles_only();
     test_a_wave_closes_the_doors_until_its_last_enemy_dies();
     test_a_room_with_one_door_sends_its_wave_through_it();
     test_no_wave_comes_through_the_locked_door();

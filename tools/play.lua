@@ -29,6 +29,26 @@ local function cell(x, y)
     return row * COLUMNS + column
 end
 
+-- A cell of the game's walk maps: kind, x, y, right, down. The player fits wherever an enemy just fits.
+local CELL = 5
+
+local function cell_address(c)
+    return walk_maps + (int(at.room) * COLUMNS * ROWS + c) * CELL
+end
+
+local function connected(a, b, goal)
+    if b < 0 or b >= COLUMNS * ROWS then return false end
+    if emu:read8(cell_address(goal)) == 0 and (a == goal or b == goal) then return true end
+    local first = math.min(a, b)
+    return emu:read8(cell_address(first) + (math.abs(a - b) == 1 and 3 or 4)) == 1
+end
+
+local function place(c)
+    local function signed(v) return v > 127 and v - 256 or v end
+    return 20 + c % COLUMNS * 8 + 4 + signed(emu:read8(cell_address(c) + 1)),
+           22 + c // COLUMNS * 8 + 4 + signed(emu:read8(cell_address(c) + 2))
+end
+
 -- Next cell on the shortest way
 local function next_cell(from, to)
     local came, queue, head = { [to] = to }, { to }, 1
@@ -38,7 +58,7 @@ local function next_cell(from, to)
         if c == from then return came[c] end
         local column = c % COLUMNS
         for _, n in ipairs({ column > 0 and c - 1 or -1, column < COLUMNS - 1 and c + 1 or -1, c - COLUMNS, c + COLUMNS }) do
-            if n >= 0 and n < COLUMNS * ROWS and not came[n] and (n == from or emu:read8(game + at.blocked + n) == 0) then
+            if not came[n] and connected(c, n, to) then
                 came[n] = c
                 queue[#queue + 1] = n
             end
@@ -51,7 +71,7 @@ local function walk(x, y, tx, ty)
     local from, to = cell(x, y), cell(tx, ty)
     if from ~= to then
         local n = next_cell(from, to)
-        if n then tx, ty = 20 + n % COLUMNS * 8 + 4, 22 + n // COLUMNS * 8 + 4 end
+        if n then tx, ty = place(n) end
     end
     if tx > x then mask = mask | 1 << RIGHT elseif tx < x then mask = mask | 1 << LEFT end
     if ty > y then mask = mask | 1 << DOWN elseif ty < y then mask = mask | 1 << UP end
