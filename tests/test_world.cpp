@@ -272,10 +272,10 @@ static void check_catches(int room, const Vec& from, const Vec& goal)
     World world;
     world.enter(room, Side::down);
     world.wave_left = 0;
-    world.player.half_hearts = 6;
+    world.player.half_hearts = player_half_hearts;
     world.player.position = goal;
     put_zombie(world, from);
-    const bool caught = run_until(world, 1500, "", [&]{ return world.player.half_hearts < 6; });
+    const bool caught = run_until(world, 1500, "", [&]{ return world.player.half_hearts < player_half_hearts; });
     if(! caught) std::printf("room %d from %d %d to %d %d: at %d %d\n", room, from.x / unit, from.y / unit, goal.x / unit, goal.y / unit,
                              world.enemies[0].position.x / unit, world.enemies[0].position.y / unit);
     CHECK(caught);
@@ -310,6 +310,9 @@ static void test_only_the_player_fits_through_narrow_gaps()
         World world;
         world.enter(room, Side::up);
         const Vec door = world.player.position;
+        static int enemy_walkable[grid_high * grid_wide];
+        const int enemy_count = find_walkable(world, door, enemy_walk_half_width, enemy_walk_half_height);
+        std::memcpy(enemy_walkable, walkable, sizeof(walkable));
         const int count = find_walkable(world, door, player_half_width, player_half_height);
         for(int i = 0; i < count; i += 23)
         {
@@ -327,6 +330,15 @@ static void test_only_the_player_fits_through_narrow_gaps()
                 walks |= walk.player.position.x != goal.x || walk.player.position.y != goal.y;
             }
             CHECK(walks);
+            // Beside an obstacle, but in reach of a place where an enemy fits, the player is not safe
+            bool in_reach = false;
+            for(int j = 0; j < enemy_count; ++j)
+            {
+                const int x = enemy_walkable[j] % grid_wide * 2 - goal.x / unit;
+                const int y = enemy_walkable[j] / grid_wide * 2 - goal.y / unit;
+                in_reach |= std::abs(x) <= 12 && std::abs(y) <= 7;
+            }
+            if(in_reach) check_catches(room, door, goal);
             World chase;
             chase.enter(room, Side::up);
             chase.wave_left = 0;
@@ -334,18 +346,82 @@ static void test_only_the_player_fits_through_narrow_gaps()
             chase.player.position = goal;
             for(int step = 0; step < 900; ++step)
             {
-                chase.player.half_hearts = 6;
+                chase.player.half_hearts = player_half_hearts;
                 chase.step(Input());
                 CHECK(chase.is_free(body_at(zombie.position, enemy_walk_half_width, enemy_walk_half_height)));
             }
             // Once the player is out again, it comes
             chase.player = Player();
-            chase.player.half_hearts = 6;
+            chase.player.half_hearts = player_half_hearts;
             chase.player.position = door;
-            CHECK(run_until(chase, 1500, "", [&]{ return chase.player.half_hearts < 6; }));
+            CHECK(run_until(chase, 1500, "", [&]{ return chase.player.half_hearts < player_half_hearts; }));
         }
     }
     CHECK(gaps > 100);
+}
+
+static void test_a_shot_pushes_and_a_strike_throws_an_enemy_away()
+{
+    World world = arena();
+    Enemy& shot_at = put_zombie(world, at(150, 90));
+    world.player.position = at(110, 90);
+    world.player.facing = Facing::right;
+    int farthest = 0;
+    for(int i = 0; i < 60; ++i)
+    {
+        const int before = shot_at.position.x;
+        world.step(pad("b"));
+        farthest = shot_at.position.x - before > farthest ? shot_at.position.x - before : farthest;
+    }
+    CHECK(farthest > 0);
+    // The strike throws away from the player, not along the facing
+    World other = arena();
+    other.player.position = at(110, 90);
+    other.player.facing = Facing::right;
+    other.staff.state = StaffState::broken;
+    other.staff.recharge = 600;
+    Enemy& struck = put_zombie(other, at(124, 98));
+    const Vec before = struck.position;
+    other.step(pad("b"));
+    other.step(Input());
+    CHECK(struck.position.x > before.x);
+    CHECK(struck.position.y > before.y);
+}
+
+static void test_a_zombie_groans_after_four_seconds_at_the_earliest()
+{
+    for(unsigned seed = 1; seed < 20; ++seed)
+    {
+        World world(seed);
+        world.enter(neighbour(start_room, Side::up), Side::down);
+        bool early = false;
+        for(int i = 0; i < 240; ++i)
+        {
+            world.player.half_hearts = player_half_hearts;
+            world.step(Input());
+            early |= (world.events & event_enemy_idle) != 0;
+        }
+        CHECK(! early);
+    }
+}
+
+static void test_the_ending_starts_without_a_sound()
+{
+    Game game;
+    game.screen = Screen::playing;
+    game.world.enter(boss_room, Side::left);
+    game.world.boss = Boss();
+    game.world.cleared[boss_room] = true;
+    game.world.player.position = at(160, 30);
+    unsigned last = 0;
+    for(int i = 0; i < 200 && game.screen == Screen::playing; ++i)
+    {
+        game.world.player.since_shot = fire_interval;
+        game.step(pad("ub"));
+        last = game.events;
+    }
+    CHECK(game.screen == Screen::ending);
+    CHECK(last == 0);
 }
 
 // --- waves
@@ -629,7 +705,7 @@ static void test_the_sword_hits_everyone_and_throws_them_back()
     CHECK(world.enemies[1].hit_points < zombie_hit_points);
     run(world, knockback_frames);
     CHECK(world.enemies[0].position.x >= foot.x + 33 * unit);
-    CHECK(run_until(world, 20 * swing_interval, "b", [&]{ world.player.half_hearts = 6; return living(world) == 0; }));
+    CHECK(run_until(world, 20 * swing_interval, "b", [&]{ world.player.half_hearts = player_half_hearts; return living(world) == 0; }));
 }
 
 static void test_the_sword_hurts_the_boss_and_can_beat_it()
@@ -665,7 +741,7 @@ static void test_an_obstacle_stops_the_sword()
             const Vec right = at(box.x + box.w + 6, box.y + box.h / 2);
             if(box.w > 17 || ! world.is_free(body_at(left, 6, 4)) || ! world.is_free(body_at(right, 6, 4))) continue;
             world.player.position = left;
-            world.player.half_hearts = 6;
+            world.player.half_hearts = player_half_hearts;
             world.player.since_swing = swing_interval;
             run(world, 1);
             world.player.facing = Facing::right;
@@ -1069,6 +1145,9 @@ int main()
     test_every_door_and_middle_can_be_reached();
     test_enemies_get_from_anywhere_to_anywhere();
     test_only_the_player_fits_through_narrow_gaps();
+    test_a_shot_pushes_and_a_strike_throws_an_enemy_away();
+    test_a_zombie_groans_after_four_seconds_at_the_earliest();
+    test_the_ending_starts_without_a_sound();
     test_a_wave_closes_the_doors_until_its_last_enemy_dies();
     test_a_room_with_one_door_sends_its_wave_through_it();
     test_no_wave_comes_through_the_locked_door();

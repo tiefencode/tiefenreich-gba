@@ -39,7 +39,7 @@ constexpr int shot_speed = 458;                    // 214.5 px/s at Fire Rate 2
 constexpr int shot_range = 100 * unit;
 constexpr int shot_damage = 7;
 constexpr int swing_interval = 90;
-constexpr int swing_frames = 6;                    // the arc is seen a little longer than the original's 4
+constexpr int swing_frames = 6;
 constexpr int sword_reach = 22;                    // 45 px in the original
 constexpr int sword_throw = 3;                     // times a shot's knockback
 constexpr int invulnerable_frames = 60;
@@ -283,6 +283,7 @@ private:
     bool _field_updated;
 
     [[nodiscard]] int _draw(int count);
+    [[nodiscard]] int _pause(EnemyKind kind);
     void _track_direction(Facing direction, bool held);
     void _step_transition();
     void _step_player(const Input& input);

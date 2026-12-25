@@ -641,6 +641,13 @@ int World::_draw(int count)
     return int((_random >> 8) % unsigned(count));
 }
 
+// Frames to an enemy's next sound
+int World::_pause(EnemyKind kind)
+{
+    const int pause = idle_min_frames + _draw(idle_max_frames - idle_min_frames + 1);
+    return kind == EnemyKind::zombie ? 2 * pause : pause;
+}
+
 void World::step(const Input& input)
 {
     ++_frame;
@@ -1083,14 +1090,12 @@ void World::_swing()
 {
     player.since_swing = 0;
     events |= event_swing;
-    const Vec direction = facing_vector(player.facing);
 
     for(Enemy& enemy : enemies)
     {
         if(fights(enemy) && _strikes(hurtbox_of(enemy)))
         {
-            const Vec push = { direction.x * knockback_speed * sword_throw, direction.y * knockback_speed * sword_throw };
-            _hurt_enemy(enemy, push);
+            _hurt_enemy(enemy, towards(player.position, enemy.position, knockback_speed * sword_throw));
         }
     }
 
@@ -1224,7 +1229,7 @@ void World::_spawn(EnemyKind kind, const Vec& position, EnemyState state, Side s
             enemy.position = position;
             enemy.entered = side;
             enemy.hit_points = kind == EnemyKind::zombie ? zombie_hit_points : slimelet_hit_points;
-            enemy.voice = idle_min_frames + _draw(idle_max_frames - idle_min_frames + 1);
+            enemy.voice = _pause(kind);
             return;
         }
     }
@@ -1285,10 +1290,8 @@ void World::_step_enemy(int index)
 
     if(--enemy.voice <= 0)
     {
-        const bool zombie = enemy.kind == EnemyKind::zombie;
-        const int pause = idle_min_frames + _draw(idle_max_frames - idle_min_frames + 1);
-        enemy.voice = zombie ? 2 * pause : pause;
-        events |= zombie ? event_enemy_idle : event_slimelet_idle;
+        enemy.voice = _pause(enemy.kind);
+        events |= enemy.kind == EnemyKind::zombie ? event_enemy_idle : event_slimelet_idle;
     }
 
     const Rect touch = body_at(enemy.position, enemy_half_width + 1, enemy_half_height + 1);
@@ -1445,7 +1448,23 @@ void World::_chase(int index)
 // Breadth-first distances from the goal's cell, redone when the goal changes cells, one field per frame
 void World::_update_field(Field& field, const Vec& goal)
 {
-    const int goal_cell = cell_of(goal);
+    int goal_cell = cell_of(goal);
+
+    // Close to an obstacle the player stands in a cell without room for an enemy, which then goes to the one beside
+    if(! _ways[goal_cell])
+    {
+        const int around[] = { goal_cell - 1, goal_cell + 1, goal_cell - columns, goal_cell + columns };
+        int nearest = far_away;
+
+        for(int cell : around)
+        {
+            if(cell >= 0 && cell < cells && _ways[cell] && distance_squared(point_of(room, cell), goal) < nearest)
+            {
+                nearest = distance_squared(point_of(room, cell), goal);
+                goal_cell = cell;
+            }
+        }
+    }
 
     if(goal_cell == field.goal || (_field_updated && field.goal >= 0))
     {
@@ -1541,7 +1560,7 @@ void World::_step_boss()
 
     if(--boss.idle <= 0)
     {
-        boss.idle = idle_min_frames + _draw(idle_max_frames - idle_min_frames + 1);
+        boss.idle = _pause(EnemyKind::slimelet);
         events |= event_boss_idle;
     }
 
@@ -1846,6 +1865,7 @@ void Game::step(const Input& input)
         if(world.finished)
         {
             screen = Screen::ending;
+            events = 0;
         }
         break;
 

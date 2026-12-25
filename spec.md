@@ -65,9 +65,10 @@ rooms are connected by a door.
 - **ROOM-6** Enemies shall walk only through gaps at least 14 px wide and 10 px
   high; the player, as in the original, fits through narrower ones, 12 px wide
   or 6 px high. Enemies do not follow there. Two barrels in room 02 stand 8 px
-  nearer to the wall than in the original, so enemies reach all of the room.
+  nearer to the wall than in the original, so no large part of the room is out
+  of the enemies' reach.
 - **ROOM-7** WHILE a shot passes over a low obstacle, it shall be drawn in front
-  of it. It keeps its height; the original's rise is left out on purpose.
+  of it. The original's rise over the obstacle is left out on purpose.
 
 ### Waves
 
@@ -106,7 +107,8 @@ rooms are connected by a door.
 - **SWORD-1** WHILE the player holds B with the sword in hand, the player
   shall strike in the facing direction, at once and then at the sword's pace.
 - **SWORD-2** A strike shall hurt every enemy in a quarter circle in front of
-  the player and throw it back, the boss without the throw.
+  the player and throw it away from the player, the boss without the throw. The
+  arc is seen for 6 frames, 4 in the original.
 - **SWORD-3** Obstacles that stop shots shall also stop a strike.
 
 ### Hearts and key
