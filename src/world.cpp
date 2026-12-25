@@ -25,6 +25,8 @@ namespace
     constexpr int glob_drops = 6;
     constexpr int glob_drop_range = 40 * unit;
     constexpr int full_turn = 1024;
+    constexpr int idle_min_frames = 120;
+    constexpr int idle_max_frames = 240;
     constexpr int far_away = 1 << 30;
     constexpr unsigned char unreachable = 255;
 
@@ -361,8 +363,9 @@ void World::enter(int new_room, Side side)
         boss.state = BossState::fighting;
         boss.position = { 160 * unit, 86 * unit };
         boss.hit_points = boss_hit_points;
-        boss.clock = boss_attack_interval / 2;
-        events |= event_boss_appears;
+        boss.clock = boss_attack_interval;
+        boss.idle = idle_min_frames;
+        events |= event_boss_idle;
     }
     else
     {
@@ -527,6 +530,11 @@ void World::step(const Input& input)
     _step_enemy_shots();
     _step_pickup();
     _step_doors();
+}
+
+void World::release_staff_button()
+{
+    _staff_used = true;
 }
 
 void World::_step_transition()
@@ -839,6 +847,7 @@ void World::_step_shots()
             }
 
             shot.alive = false;
+            events |= event_impact;
             enemy.hit_points -= shot_damage;
             enemy.flash = flash_frames;
             enemy.knockback = knockback_frames;
@@ -867,6 +876,7 @@ void World::_step_shots()
         }
 
         shot.alive = false;
+        events |= event_impact;
         boss.hit_points -= shot_damage;
         boss.flash = flash_frames;
 
@@ -1290,6 +1300,14 @@ void World::_step_boss()
     const Vec goal = at_staff ? staff.position : player.position;
     boss.faces_left = goal.x < boss.position.x;
 
+    if(--boss.idle <= 0)
+    {
+        boss.idle = idle_min_frames + _draw(idle_max_frames - idle_min_frames + 1);
+        events |= event_boss_idle;
+    }
+
+    --boss.clock;
+
     if(boss.attacking)
     {
         --boss.attacking;
@@ -1307,7 +1325,7 @@ void World::_step_boss()
             _slide(boss.position, towards(boss.position, goal, boss_speed), boss_half_width, boss_half_height);
         }
 
-        if(--boss.clock <= 0)
+        if(boss.clock <= 0)
         {
             boss.clock = boss_attack_interval;
             boss.attacking = boss_attack_frames;
@@ -1348,7 +1366,7 @@ void World::_boss_attack()
 
         for(int i = 0; i < count; ++i)
         {
-            const int angle = i * cone / (count - 1) - cone / 2 + _draw(35) - 17;
+            const int angle = (2 * i + 1) * cone / (2 * count) - cone / 2 + _draw(35) - 17;
             const int percent = 80 + _draw(41);
             const Vec velocity = turned(aim, angle);
             _shoot_enemy(boss.position, { velocity.x * percent / 100, velocity.y * percent / 100 }, boss_shot_range);
@@ -1386,7 +1404,7 @@ void World::_boss_attack()
                                limited(boss.position.y + spots[i].y * unit, near_y * unit, far_y * unit) };
             _spawn(EnemyKind::slimelet, spot, EnemyState::chasing, Side::up);
         }
-        break;
+        return;
     }
     }
 
@@ -1601,6 +1619,7 @@ void Game::step(const Input& input)
 
         if(start || (confirm && ! choice))
         {
+            world.release_staff_button();
             screen = Screen::playing;
             events = event_menu;
         }

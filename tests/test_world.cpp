@@ -1,5 +1,6 @@
 #include "world.h"
 
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -330,8 +331,7 @@ static void test_the_player_is_unarmed_while_the_staff_stands()
     run(world, 1, "a");
     CHECK(world.staff.state == StaffState::standing);
     run(world, 1);
-    run(world, 2 * fire_interval, "b");
-    CHECK(alive(world.shots) == 0);
+    CHECK(! run_until(world, 2 * fire_interval, "b", [&]{ return alive(world.shots) > 0; }));
 }
 
 static void test_the_staff_shoots_at_enemies_in_any_direction()
@@ -366,6 +366,53 @@ static void test_holding_the_button_takes_the_staff_back()
     world.player.position.x += (take_distance + 6) * unit;
     run(world, take_frames * 2, "a");
     CHECK(world.staff.state == StaffState::standing);
+}
+
+static void test_walking_away_cancels_taking_the_staff_back()
+{
+    World world = arena();
+    run(world, 1, "a");
+    run(world, 1);
+    run(world, take_frames / 2, "a");
+    CHECK(world.staff.take > 0);
+    run(world, take_frames, "ar");
+    CHECK(world.staff.take == 0);
+    CHECK(world.staff.state == StaffState::standing);
+}
+
+static void test_the_staff_shoots_at_the_players_rate()
+{
+    World world = arena();
+    run(world, 1, "a");
+    world.player.position = at(30, 30);
+    world.player.half_hearts = 1000;
+    Enemy& zombie = put_zombie(world, at(270, 140));
+    zombie.hit_points = 100000;
+    int count = 0;
+    for(int i = 0; i < 4 * fire_interval; ++i)
+    {
+        world.step(Input());
+        count += (world.events & event_shot) != 0;
+    }
+    CHECK(count == 4 || count == 3);
+}
+
+static void test_the_staff_blocks_nobody()
+{
+    World world = arena();
+    run(world, 1, "a");
+    run(world, 1);
+    world.player.position = { world.staff.position.x - 20 * unit, world.staff.position.y };
+    CHECK(run_until(world, 60, "r", [&]{ return world.player.position.x > world.staff.position.x + 10 * unit; }));
+    CHECK(world.is_free(body_at(world.staff.position, enemy_half_width, enemy_half_height)));
+}
+
+static void test_the_player_is_unarmed_while_the_staff_is_broken()
+{
+    World world = arena();
+    world.staff.state = StaffState::broken;
+    world.staff.recharge = recharge_frames;
+    CHECK(! run_until(world, 2 * fire_interval, "b", [&]{ return alive(world.shots) > 0; }));
 }
 
 static void test_leaving_the_room_brings_the_staff_back()
@@ -509,6 +556,96 @@ static void test_the_boss_closes_the_door_and_fights()
     CHECK(most_slimelets > 0 && most_slimelets <= max_slimelets);
 }
 
+static void test_the_boss_attacks_at_a_fixed_interval()
+{
+    World world = boss_fight();
+    int last = 0;
+    int attacks = 0;
+    for(int frame = 1; frame <= 6 * boss_attack_interval + 10; ++frame)
+    {
+        const bool before = world.boss.attacking;
+        world.step(Input());
+        if(before || ! world.boss.attacking) continue;
+        CHECK(frame - last == boss_attack_interval);
+        last = frame;
+        ++attacks;
+    }
+    CHECK(attacks == 6);
+}
+
+static void test_every_boss_attack_has_its_size()
+{
+    World world = boss_fight(5);
+    int seen[4] = {};
+    for(int i = 0; i < 60 * boss_attack_interval; ++i)
+    {
+        const bool hits = world.boss.attacking == boss_attack_frames - boss_attack_hit + 1;
+        if(hits)
+        {
+            for(EnemyShot& shot : world.enemy_shots) shot.alive = false;
+            for(Enemy& enemy : world.enemies) enemy = Enemy();
+        }
+        world.step(Input());
+        if(! hits) continue;
+        const int shots = alive(world.enemy_shots);
+        const bool shouts = world.events & event_boss_shot;
+        ++seen[int(world.boss.attack)];
+        switch(world.boss.attack)
+        {
+        case BossAttack::burst:
+        {
+            CHECK(shots >= 6 && shots <= 8);
+            const double dx = world.player.position.x - world.boss.position.x;
+            const double dy = world.player.position.y - world.boss.position.y;
+            for(const EnemyShot& shot : world.enemy_shots)
+            {
+                if(! shot.alive) continue;
+                const double turn = std::atan2(shot.velocity.y, shot.velocity.x) - std::atan2(dy, dx);
+                CHECK(std::cos(turn) > std::cos(30 * 3.14159 / 180));
+            }
+            break;
+        }
+        case BossAttack::ring:
+            CHECK(shots == 16);
+            break;
+        case BossAttack::globs:
+            CHECK(shots == boss_glob_count);
+            break;
+        default:
+            CHECK(shots == 0);
+            CHECK(world.slimelets() >= 1 && world.slimelets() <= 3);
+        }
+        CHECK(shouts == (world.boss.attack != BossAttack::summon));
+    }
+    for(int count : seen) CHECK(count);
+}
+
+static void test_the_boss_is_heard_again_and_again()
+{
+    World world = boss_fight();
+    int heard = 0;
+    for(int i = 0; i < 20 * 60; ++i)
+    {
+        world.step(Input());
+        heard += (world.events & event_boss_idle) != 0;
+    }
+    CHECK(heard >= 5 && heard <= 10);
+}
+
+static void test_a_hit_sounds_like_an_impact()
+{
+    World world = arena();
+    put_zombie(world, { world.player.position.x + 30 * unit, world.player.position.y });
+    run(world, 1, "r");
+    CHECK(run_until(world, 60, "b", [&]{ return world.events & event_enemy_hurt; }));
+    CHECK(world.events & event_impact);
+    World fight = boss_fight();
+    fight.boss.position = at(120, 90);
+    run(fight, 1, "r");
+    CHECK(run_until(fight, 60, "b", [&]{ return fight.events & event_enemy_hurt; }));
+    CHECK(fight.events & event_impact);
+}
+
 static void test_boss_shots_hurt_the_player()
 {
     World world = arena();
@@ -604,6 +741,22 @@ static void test_the_screens_follow_the_start_button()
     CHECK(game.screen == Screen::title);
 }
 
+static void test_confirming_the_pause_does_not_set_the_staff()
+{
+    static Game game;
+    run(game, 1, "s");
+    run(game, 1);
+    run(game, 1, "s");
+    run(game, 1);
+    CHECK(game.screen == Screen::paused);
+    run(game, 5, "a");
+    CHECK(game.screen == Screen::playing);
+    CHECK(game.world.staff.state == StaffState::held);
+    run(game, 1);
+    run(game, 1, "a");
+    CHECK(game.world.staff.state == StaffState::standing);
+}
+
 int main()
 {
     test_player_walks_and_faces_the_last_pressed_direction();
@@ -623,6 +776,10 @@ int main()
     test_the_player_is_unarmed_while_the_staff_stands();
     test_the_staff_shoots_at_enemies_in_any_direction();
     test_holding_the_button_takes_the_staff_back();
+    test_walking_away_cancels_taking_the_staff_back();
+    test_the_staff_shoots_at_the_players_rate();
+    test_the_staff_blocks_nobody();
+    test_the_player_is_unarmed_while_the_staff_is_broken();
     test_leaving_the_room_brings_the_staff_back();
     test_enemies_attack_the_nearer_staff_until_it_breaks();
     test_enemy_shots_hit_the_staff();
@@ -631,10 +788,15 @@ int main()
     test_the_key_opens_the_boss_door_for_good();
     test_the_boss_door_stays_shut_without_the_key();
     test_the_boss_closes_the_door_and_fights();
+    test_the_boss_attacks_at_a_fixed_interval();
+    test_every_boss_attack_has_its_size();
+    test_the_boss_is_heard_again_and_again();
+    test_a_hit_sounds_like_an_impact();
     test_boss_shots_hurt_the_player();
     test_shots_do_not_push_the_boss();
     test_the_boss_takes_its_slimelets_and_shots_along();
     test_death_starts_a_new_run();
+    test_confirming_the_pause_does_not_set_the_staff();
     test_the_screens_follow_the_start_button();
     std::printf(failures ? "%d checks failed\n" : "all tests passed\n", failures);
     return failures ? EXIT_FAILURE : EXIT_SUCCESS;

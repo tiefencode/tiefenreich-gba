@@ -128,8 +128,9 @@ rooms are connected by a door.
 
 - **SOUND-1** These events shall play the original's sound, converted for the
   GBA: shot, shot impact, player hurt, enemy hurt, enemy death, door closing
-  and opening, unlocking, pickup, staff set, staff hit, staff break, and the
-  boss's idle, shot and death.
+  and opening, unlocking, pickup, healing, staff set, staff hit, staff break,
+  slimelet death, a landing glob, and the boss's idle (every 2 to 4 s), shot
+  and death.
 - **SOUND-2** Title, pause and ending shall be silent apart from a menu sound.
 
 ### Values
@@ -146,10 +147,10 @@ Lengths and speeds are GBA pixels. "New" has no counterpart in the original.
 | Staff recharge after breaking | 10 s | original |
 | Room reward: nothing, half heart, heart | 40 %, 35 %, 25 % | new |
 | Boss hit points, walking speed | 250, 15 px per s | original |
-| Boss attack interval | 4 s | original |
+| Boss attack interval | 4 s, the first after a full interval | slower than the original's 3.2 s |
 | Boss burst | 6 to 8 shots in a 50° cone | original |
 | Boss ring | 16 shots | original |
-| Boss globs | 5 | original |
+| Boss globs | 5, each bursting into 6 shots | original; 8 to 12 shots there |
 | Slimelets per summoning, most alive | 1 to 3, 4 | original |
 | Slimelet hit points | 7 | original |
 | Boss shot speed | about 80 px per s | original |

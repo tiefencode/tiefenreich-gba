@@ -105,7 +105,7 @@ enum Event : unsigned
     event_staff_set = 1 << 11,
     event_staff_hit = 1 << 12,
     event_staff_breaks = 1 << 13,
-    event_boss_appears = 1 << 14,
+    event_boss_idle = 1 << 14,
     event_boss_shot = 1 << 15,
     event_boss_dies = 1 << 16,
     event_glob_lands = 1 << 17,
@@ -185,6 +185,7 @@ struct Boss
     Vec position;                                  // centre of the body
     int hit_points;
     int clock;
+    int idle;                                      // frames to its next sound
     int attacking;                                 // frames left of the running attack
     BossAttack attack;
     int timer;
@@ -210,6 +211,9 @@ public:
 
     // Puts the player into a room as if arriving through the door on that side
     void enter(int room, Side side);
+
+    // The staff button counts again only after it was let go
+    void release_staff_button();
 
     [[nodiscard]] bool combat() const;
     [[nodiscard]] DoorState door(Side side) const;

@@ -3,6 +3,7 @@
 #include "bn_bg_palettes.h"
 #include "bn_blending.h"
 #include "bn_color.h"
+#include "bn_sound.h"
 #include "bn_sound_items.h"
 #include "bn_sprite_palette_item.h"
 #include "bn_sprite_palettes.h"
@@ -325,6 +326,7 @@ void View::_change_screen(const game::Game& game)
     const bool was_in_game = _stage.has_value();
     _screen = game.screen;
     _drawn = true;
+    bn::sound::stop_all();
 
     if(in_game != was_in_game || ! in_game)
     {
@@ -346,8 +348,10 @@ void View::_change_screen(const game::Game& game)
     }
 
     bn::sprite_palettes::set_fade_intensity(0);
-    bn::bg_palettes::set_fade(bn::color(0, 0, 0), game.screen == game::Screen::paused ||
-                              game.screen == game::Screen::ending ? 0.6 : 0);
+    constexpr bn::fixed clear = 0;
+    constexpr bn::fixed dimmed = 0.6;
+    const bool dim = game.screen == game::Screen::paused || game.screen == game::Screen::ending;
+    bn::bg_palettes::set_fade(bn::color(0, 0, 0), dim ? dimmed : clear);
     _write(game);
 }
 
@@ -620,7 +624,7 @@ void View::_play(unsigned events)
 
     constexpr Entry entries[] = {
         { game::event_boss_dies, bn::sound_items::boss_dies },
-        { game::event_boss_appears, bn::sound_items::boss_idle },
+        { game::event_boss_idle, bn::sound_items::boss_idle },
         { game::event_boss_shot, bn::sound_items::boss_shot },
         { game::event_player_hurt, bn::sound_items::player_hurt },
         { game::event_staff_breaks, bn::sound_items::staff_break },
