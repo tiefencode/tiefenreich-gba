@@ -4,10 +4,8 @@ A small Game Boy Advance port of Tiefenreich: one floor of the original with
 its boss, played in one go. Built in stages, each playable on its own.
 
 - **Stage 1** (approved 2026-12-25): the floor from title to ending, below.
-- **Stage 2** (not specified): items, chests, random floor layout, floor map in
-  the pause, skeleton warrior, ranged enemies, coloured enemies, pushing
-  crates, music. Four items change the shots: a fan of three, shots that
-  bounce, shots that pierce enemies, and some shots that hit harder.
+- **Stage 2** (approved 2026-12-26): a new run every time and more variety in
+  the rooms, built in two parts, below.
 - **Stage 3** (not specified): consumables and crystal items, story pictures,
   the well as the start of a run, English texts.
 - **Later, in no stage yet:** light and lantern, status effects, coins and
@@ -193,3 +191,181 @@ Lengths and speeds are GBA pixels. "New" has no counterpart in the original.
 - The ROM stays below 16 MB and uses neither save memory nor a clock.
 - The developer plays one run in mGBA and accepts it. A check on the cartridge
   in original hardware follows when it arrives.
+
+## Stage 2
+
+Every run is different: a floor shuffled anew, items that change the player,
+chests, new enemies and music. Stage 1 stays valid unless a line here changes
+it. Built in two parts, each playable and accepted on its own:
+
+- **2a, a new run every time:** random floor, floor map in the pause, items
+  with the four shot items, chests, keys, up to three staffs.
+- **2b, more variety in the rooms:** skeleton warrior, skeleton mage, coloured
+  enemies, music and, as the very last step, pushing crates and barrels.
+
+Left out on purpose: Luck, Madness, coins, consumables and rusty or white
+chests of the original; green, purple and black enemies, which need status
+effects; enemy sizes.
+
+### 2a: Random floor
+
+- **FLOOR-1** WHEN a run starts, the floor shall be laid out anew with ten
+  rooms, as the original's first floor: the start room, eight regular rooms and
+  the boss room.
+- **FLOOR-2** Every room shall be reachable from the start room, and
+  neighbouring rooms shall be connected.
+- **FLOOR-3** The boss room shall have one neighbour and be the dead end
+  farthest from the start. Its exit shall lie on a side without a neighbour.
+- **FLOOR-4** Rooms 05 and 06 are the item rooms. Each shall have one
+  neighbour, which is not the boss room, and a locked door.
+- **FLOOR-5** The eight regular rooms shall be 02 to 07 once each, one of 03
+  and 07 a second time, and one of 02 and 04 a second time, both by chance.
+  That gives two items and three chests, as in the original.
+- **FLOOR-6** A repeated room shall have its own wave, chest and reward.
+- **FLOOR-7** The floor shall fit in a box of 6 x 4 rooms.
+
+### 2a: Floor map
+
+- **MAP-1** The pause shall offer the map as a third choice. It fills the
+  screen, and any button leads back.
+- **MAP-2** The map shall show visited rooms, rooms next to them as unknown,
+  and where the player is.
+- **MAP-3** A visited room with a heart, key, item or closed chest left in it
+  shall be marked.
+- **MAP-4** The boss room shall be marked as soon as it shows on the map.
+
+### 2a: Items
+
+- **ITEM-1** Each item room shall hold one item. Locked chests can hold one,
+  too.
+- **ITEM-2** An item shall be drawn evenly from the items not yet found in this
+  run.
+- **ITEM-3** WHEN the player touches an item, it shall take effect until the
+  end of the run, and its name and effect shall show at the lower edge for 3 s.
+- **ITEM-4** Damage, fire rate, range and shot items shall also apply to the
+  standing staff.
+- **ITEM-5** Shot items shall work together: a fan of bouncing, piercing shots
+  is possible.
+- **ITEM-6** A death shall take all items.
+
+### 2a: Chests and keys
+
+- **CHEST-1** Every room 03 and 07 shall hold a chest, half of them locked by
+  chance. Chests do not move.
+- **CHEST-2** An open chest shall open on touch, a locked one on touch with a
+  key, which is spent.
+- **CHEST-3** The contents shall land in front of the chest, and an opened
+  chest shall stay open.
+- **KEY-1** Keys shall be counted, and the count shall show next to the hearts.
+  One key opens one item room or one locked chest.
+- **KEY-2** The first cleared room of a run shall always leave a key. Later
+  rooms and chests can leave more.
+- **KEY-3** The door to the boss shall be open from the start, as in the
+  original. This replaces PICK-3 and PICK-4.
+
+### 2a: Several staffs
+
+The rules are the original's. They extend STAFF-1 to STAFF-9.
+
+- **STAFF-10** A run shall start with one staff. WHEN the player touches a
+  crystal, the player shall own one more, up to three. With three, the crystal
+  stays where it lies.
+- **STAFF-11** WHEN a staff breaks, it shall be lost for the run. Only the last
+  one comes back after the recharge time. A crystal ends the recharge and adds
+  its own staff on top. This replaces STAFF-7.
+- **STAFF-12** WHEN the player presses A while holding a staff, the next one
+  shall stand at the player's feet, but not within 16 px of a standing one.
+- **STAFF-13** Holding A shall take back the nearest standing staff within
+  reach.
+- **STAFF-14** WHILE any staff stands or none is held, the player shall carry
+  the sword.
+- **STAFF-15** Each standing staff shall shoot on its own clock. Two staffs
+  together shall shoot 1.25 times as often as one, three 1.5 times.
+- **STAFF-16** Enemies shall chase whichever is nearest, the player or any
+  standing staff.
+- **STAFF-17** The number of held staffs shall show at the staff icon.
+
+### 2b: Enemies
+
+- **ENEMY-1** Each enemy of a wave shall be a zombie or a skeleton warrior with
+  equal chance, as in the original's Depths.
+- **ENEMY-2** The skeleton warrior shall walk faster than a zombie and hold out
+  less.
+- **ENEMY-3** At most one enemy of a wave shall be a skeleton mage. It walks
+  like a zombie and fires single shots at the player or the nearer staff. The
+  original has mages only from its second floor on.
+- **ENEMY-4** Obstacles that stop the player's shots shall stop the mage's
+  shots, too.
+- **ENEMY-5** Half of all waves shall have one colour, worn by at least one
+  enemy:
+  - Yellow: more than twice as fast.
+  - Red: a hit costs a full heart.
+  - Blue: splits into two smaller-lived copies when it dies.
+
+### 2b: Pushing
+
+- **PUSH-1** WHILE the player walks against a crate or barrel, it shall move
+  along at half the player's speed, straight in the walking direction.
+- **PUSH-2** Walls, obstacles, chests, enemies and the staff shall stop it. It
+  does not slide on or bounce, unlike in the original.
+- **PUSH-3** It shall not be pushed into the space in front of a door.
+- **PUSH-4** Enemies shall not push it and shall walk around its new place.
+- **PUSH-5** WHEN the player enters a room again, its crates and barrels shall
+  stand where they stood at first.
+
+### 2b: Music
+
+- **MUSIC-1** One piece shall play in the rooms and another in the boss fight,
+  both as loops.
+- **MUSIC-2** Title, pause and ending shall stay without music, as SOUND-2
+  says.
+- **MUSIC-3** Music shall never take the channel of a sound effect.
+- **MUSIC-4** The pieces shall be loops of up to 65 s cut from the original's
+  recordings, 8 bit at 16 kHz, about 1 MB each. They get a listening test on
+  the GBA sound before the rest is built.
+
+### Stage 2 values
+
+Base values: damage 3.5, 2 shots per s, range 100 px, three hearts. A new heart
+comes filled.
+
+| Item | Effect | Source |
+|---|---|---|
+| Feder | speed +10 % | original |
+| Siebenmeilen-Sneaker | speed +30 % | original |
+| Dörrfleisch | one more heart | original |
+| Eintopf mit Allem | damage +0.5, one more heart | original |
+| Power Brot | damage +0.5, one more heart | original |
+| Zauberbohne | damage +1, one more heart | original, without growing |
+| Blutnadel | damage x 1.5 | original, without Madness |
+| Zauberkasten | speed +10 %, damage +1, range +20 px, 0.5 shots per s more, one more heart | original, without Luck |
+| Zauberbuch: Schneller Zaubern | 0.5 shots per s more | original, there a consumable |
+| Zauberbuch: Auf Distanz schießen | range +20 px | original, there a consumable |
+| Dreizüngige Schlange | three shots in a fan of 45°, half the fire rate | original |
+| Hüpfball | shots bounce off walls and high obstacles until their range ends | original, without the random angle |
+| Geisterpfeil | shots pass through enemies and hit each once | original |
+| Kastanie | every sixth shot by chance does double damage | original, without Luck |
+
+| Value | Stage 2 | Source |
+|---|---|---|
+| Open chest | empty 20 %, item 5 %, otherwise one pickup | original, without consumables |
+| Locked chest | item 33 %, otherwise one or two pickups | original, without consumables |
+| Pickup in a chest: key, half heart, heart | 46 %, 26 %, 28 % | original, without coins |
+| Room reward: nothing, key, half heart, heart, crystal | 25 %, 20 %, 20 %, 15 %, 20 % | new; about 1.5 crystals a run, as many as in a run over the original's four floors |
+| Skeleton warrior: hit points, speed | 17.5, 42 px per s | original |
+| Skeleton mage: hit points, speed | 17.5, 30 px per s | original |
+| Mage shot: pace, speed, damage | every 2 s give or take 0.3 s, 90 px per s, half a heart | original |
+| Yellow | speed x 2.2 | original |
+| Red | damage x 2 | original |
+| Blue | two copies with a third of the hit points | original |
+
+### Stage 2 acceptance
+
+- Every rule has a host test that was red first. Layouts from 1000 seeds all
+  meet FLOOR-1 to FLOOR-7.
+- A scripted run in mGBA goes from the title through a shuffled floor to the
+  ending.
+- No frame is dropped in the fullest room with the snake, range and fire rate
+  items, three standing staffs and a mage.
+- The code stays small: a rule that needs a special case is simplified first.
+- The developer plays a run after 2a and another after 2b.
