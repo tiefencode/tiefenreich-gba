@@ -6,10 +6,15 @@ its boss, played in one go. Built in stages, each playable on its own.
 - **Stage 1** (approved 2026-12-25): the floor from title to ending, below.
 - **Stage 2** (not specified): items, chests, random floor layout, floor map in
   the pause, skeleton warrior, ranged enemies, coloured enemies, pushing
-  crates, music.
+  crates, music. Four items change the shots: a fan of three, shots that
+  bounce, shots that pierce enemies, and some shots that hit harder.
 - **Stage 3** (not specified): consumables and crystal items, story pictures,
   the well as the start of a run, English texts.
-- **Out for good:** further floors, saving, water and puddles.
+- **Later, in no stage yet:** light and lantern, status effects, coins and
+  shop, hell and water temple.
+- **Out for good:** further floors, saving, water and puddles, all other shot
+  items, powder barrel, endless mode, madness, daily challenge, two players,
+  3D view.
 
 ## Target
 
@@ -136,8 +141,8 @@ rooms are connected by a door.
 
 - **SOUND-1** These events shall play the original's sound, converted for the
   GBA: shot, shot impact, player hurt, enemy hurt and death, slimelet death,
-  doors closing and opening, unlocking, a sword strike, a drop, pickup, healing, staff set,
-  hit, broken (with the original's alarm) and charged again, a landing glob,
+  doors closing and opening, unlocking, a sword strike, a drop, pickup,
+  healing, staff set, hit, broken (with the original's alarm) and charged again, a landing glob,
   the boss appearing, shooting and dying, the exit appearing. Zombies groan
   every 4 to 8 s, the boss and slimelets every 2 to 4 s.
 - **SOUND-3** Every hit on the player shall be heard: when all channels are
