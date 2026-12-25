@@ -19,7 +19,7 @@ A native GBA demake for a physical small run of 10 to 25 cartridges.
 |---|---|
 | Hardware | ARM7TDMI at 16.78 MHz, 288 KB RAM, 96 KB VRAM, 240 x 160 px at 60 Hz, at most 128 hardware sprites |
 | Cartridge | insideGadgets ROM-Only: 16 MB rewritable NOR flash, no save memory, no battery, no real-time clock |
-| Unlocks | through a password system, since nothing is stored; what it unlocks is not specified and belongs to no stage yet |
+| Unlocks | none for now: one mode and one floor need no password system |
 | Programming | GBxCart RW |
 | Runs on | original GBA hardware and Analogue Pocket |
 
