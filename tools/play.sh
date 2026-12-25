@@ -5,24 +5,23 @@
 set -e
 cd "$(dirname "$0")/.."
 out="$(cd "$1" && pwd)/"
-rm -f build/main.o
-make -j8 USERFLAGS="-DBN_CFG_SPRITES_MAX_SORT_LAYERS=128 -DPROBE" > "$out/build.txt" 2>&1
-cp tiefenreich-gba.gba "$out/play.gba"
-symbols="$(/opt/devkitpro/devkitARM/bin/arm-none-eabi-nm tiefenreich-gba.elf)"
+# Built apart, so the ROM the developer may be playing stays untouched
+probe=tiefenreich-gba-probe
+make -j8 BUILD=build-probe TARGET=$probe USERFLAGS="-DBN_CFG_SPRITES_MAX_SORT_LAYERS=128 -DPROBE" > "$out/build.txt" 2>&1
+cp $probe.gba "$out/play.gba"
+symbols="$(/opt/devkitpro/devkitARM/bin/arm-none-eabi-nm $probe.elf)"
 address() { echo "$symbols" | awk -v name="$1" '$3 == name { print "0x" $1 }'; }
+[ -n "$(address probe)" ] || { echo "the build has no probe"; exit 1; }
+mkdir -p build/tests
 clang++ -std=c++20 -Iinclude tools/offsets.cpp -o build/tests/offsets
 {
     echo "local dir, game, probe = \"$out\", $(address _ZZ4mainE4game), $(address probe)"
     echo "local at = { $(build/tests/offsets) }"
     cat tools/play.lua
 } > "$out/run.lua"
-rm -f build/main.o
-make -j8 > /dev/null 2>&1
-before=" $(pgrep -x mGBA | tr '\n' ' ') "
 open -g -n -a mGBA --args -C videoSync=0 -C audioSync=0 --script "$out/run.lua" "$out/play.gba"
 i=0
 while [ ! -f "$out/done" ] && [ $i -lt 55 ]; do sleep 1; i=$((i + 1)); done
-for process in $(pgrep -x mGBA); do
-    case "$before" in *" $process "*) ;; *) kill "$process" ;; esac
-done
+# Only the emulator of this run, never one the developer has open
+pkill -f "$out/play.gba" || true
 cat "$out/log.txt"

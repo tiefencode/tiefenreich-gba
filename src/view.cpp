@@ -62,8 +62,9 @@ namespace
     constexpr int camera_limit_y = 10;
     constexpr int door_order = 2000;
     constexpr int shadow_order = 1000;
-    constexpr int status_order = -1000;
-    constexpr int text_order = -2000;
+    constexpr int room_order = 500;                // figures and obstacles, less for what stands lower
+    constexpr int status_order = 0;
+    constexpr int text_order = -100;               // the text generator keeps only 8 bits
 
     // Rows of the player sheet, four frames each
     enum PlayerRow { idle_front, walk_front, shoot_front, idle_right, walk_right, shoot_right,
@@ -86,7 +87,7 @@ namespace
     // What stands lower in the room is drawn in front
     [[nodiscard]] int depth_order(const game::Vec& position, int offset)
     {
-        return -(position.y / game::unit + offset);
+        return room_order - (position.y / game::unit + offset);
     }
 
     [[nodiscard]] const bn::sprite_item& item_of(game::Look look)
@@ -415,7 +416,7 @@ void View::_draw_room(const game::World& world)
         {
             const game::Obstacle& obstacle = layout.obstacles[i];
             const int bottom = obstacle.footprint.y + obstacle.footprint.h;
-            bn::sprite_ptr sprite = placed(item_of(obstacle.look), _camera, -bottom);
+            bn::sprite_ptr sprite = placed(item_of(obstacle.look), _camera, room_order - bottom);
             sprite.set_position(obstacle.footprint.x + obstacle.footprint.w / 2 - room_centre_x,
                                 bottom - 32 - room_centre_y);
             sprite.set_visible(true);
