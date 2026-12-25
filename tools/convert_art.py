@@ -313,6 +313,22 @@ def orb(core, ring, rim):
     return result
 
 
+def slash(direction, width):
+    """The arc of a sword strike, a shader-like drawing in the original: a white band with a coloured rim."""
+    result = [[None] * 32 for _ in range(32)]
+    for y in range(32):
+        for x in range(32):
+            # The cell's middle lies 11 px before the player
+            dx, dy = x - 15.5 + 11 * direction[0], y - 15.5 + 11 * direction[1]
+            ahead, aside = dx * direction[0] + dy * direction[1], abs(dx * direction[1] + dy * direction[0])
+            if ahead < aside:
+                continue
+            depth, band = 22 - math.hypot(dx, dy), width * (1 - (math.atan2(aside, ahead) / (math.pi / 4)) ** 2)
+            if 0 <= depth <= band:
+                result[y][x] = (222, 110, 255) if depth < 1 else (255, 255, 255)
+    return result
+
+
 def bar(width, share, colour, left=1, right=1):
     """One cell of a bar: dark frame, filled up to share pixels."""
     result = [[None] * width for _ in range(8)]
@@ -368,7 +384,9 @@ def main():
     health = [bar(8, n, (190, 200, 50), 0, 0) for n in range(9)]
     palette = shared_palette([staff])
     write_sprite("staff", staff, (16, 32), palette)
-    palette = shared_palette([purple, slime, health])
+    slashes = [slash(direction, width) for direction in ((1, 0), (0, 1)) for width in (5, 3)]
+    palette = shared_palette([purple, slime, health, slashes])
+    write_sprite("slash", slashes, (32, 32), palette)
     write_sprite("shot", purple, (8, 8), palette)
     write_sprite("enemy_shot", slime, (8, 8), palette)
     write_sprite("health_bar", health, (8, 8), palette)

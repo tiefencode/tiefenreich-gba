@@ -9,7 +9,7 @@ its boss, played in one go. Built in stages, each playable on its own.
   crates, music.
 - **Stage 3** (not specified): consumables and crystal items, story pictures,
   the well as the start of a run, English texts.
-- **Out for good:** sword, further floors, saving, water and puddles.
+- **Out for good:** further floors, saving, water and puddles.
 
 ## Target
 
@@ -72,8 +72,7 @@ rooms are connected by a door.
 - **STAFF-1** WHEN the player presses A while holding the staff, the staff
   shall stand at the player's feet.
 - **STAFF-2** WHILE the staff is not in the player's hands, the player shall
-  have no weapon: B does nothing. The figure shows the original's sword then,
-  for looks only.
+  carry the sword.
 - **STAFF-3** WHILE the staff stands and an enemy is in the room, it shall
   shoot at the nearest enemy in any direction, with the player's damage and
   fire rate.
@@ -85,11 +84,19 @@ rooms are connected by a door.
 - **STAFF-6** Enemies shall chase whichever is nearer, the player or the
   staff, and damage the staff by touch.
 - **STAFF-7** WHEN the staff has lost its hit points, it shall break. The
-  player gets it back after the recharge time and is unarmed until then.
+  player gets it back after the recharge time.
 - **STAFF-8** The staff shall block neither the player nor enemies. Enemy
   shots hit it.
 - **STAFF-9** The staff icon below the hearts shall show whether the staff is
   held, standing or recharging.
+
+### Sword
+
+- **SWORD-1** WHILE the player holds B with the sword in hand, the player
+  shall strike in the facing direction, at once and then at the sword's pace.
+- **SWORD-2** A strike shall hurt every enemy in a quarter circle in front of
+  the player and throw it back, the boss without the throw.
+- **SWORD-3** Obstacles that stop shots shall also stop a strike.
 
 ### Hearts and key
 
@@ -129,7 +136,7 @@ rooms are connected by a door.
 
 - **SOUND-1** These events shall play the original's sound, converted for the
   GBA: shot, shot impact, player hurt, enemy hurt and death, slimelet death,
-  doors closing and opening, unlocking, a drop, pickup, healing, staff set,
+  doors closing and opening, unlocking, a sword strike, a drop, pickup, healing, staff set,
   hit, broken (with the original's alarm) and charged again, a landing glob,
   the boss appearing, shooting and dying, the exit appearing. Zombies groan
   every 4 to 8 s, the boss and slimelets every 2 to 4 s.
@@ -146,6 +153,8 @@ Lengths and speeds are GBA pixels. "New" has no counterpart in the original.
 | Zombies in rooms 02, 03, 04, 05, 06, 07 | 2, 2, 5, 3, 3, 5 | original |
 | Time between two entering enemies | 0.6 s | original |
 | Player and staff damage, fire rate | 3.5, 2 shots per s | original |
+| Sword damage, pace, reach | 3.5, one strike in 1.5 s, 22 px | original |
+| Sword throw | 3 times that of a shot | original |
 | Take-back time, distance | 2 s, 10 px | original |
 | Staff hit points | 3 half hearts | original |
 | Staff recharge after breaking | 10 s | original |

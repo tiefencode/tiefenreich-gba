@@ -325,7 +325,7 @@ static void test_an_enemy_right_at_the_player_can_be_shot()
 
 // --- staff
 
-static void test_the_player_is_unarmed_while_the_staff_stands()
+static void test_the_player_does_not_shoot_while_the_staff_stands()
 {
     World world = arena();
     run(world, 1, "a");
@@ -407,7 +407,7 @@ static void test_the_staff_blocks_nobody()
     CHECK(world.is_free(body_at(world.staff.position, enemy_half_width, enemy_half_height)));
 }
 
-static void test_the_player_is_unarmed_while_the_staff_is_broken()
+static void test_the_player_does_not_shoot_while_the_staff_is_broken()
 {
     World world = arena();
     world.staff.state = StaffState::broken;
@@ -455,6 +455,116 @@ static void test_enemy_shots_hit_the_staff()
     run(world, 20);
     CHECK(world.staff.half_hearts == staff_half_hearts - 1);
     CHECK(! shot.alive);
+}
+
+// --- sword
+
+static World with_sword()
+{
+    World world = arena();
+    world.staff.state = StaffState::broken;
+    world.staff.recharge = 100000;
+    return world;
+}
+
+static void test_the_sword_strikes_in_front_only()
+{
+    struct Case { const char* key; int x; int y; bool hit; };
+    const Case cases[] = { { "r", 24, 0, true }, { "l", -24, 0, true }, { "u", 0, -20, true }, { "d", 0, 20, true },
+                           { "r", -20, 0, false }, { "u", 0, 30, false }, { "r", 50, 0, false }, { "d", 26, -4, false } };
+    for(const Case& test : cases)
+    {
+        World world = with_sword();
+        run(world, 1, test.key);
+        run(world, 1);
+        const Vec foot = world.player.position;
+        put_zombie(world, { foot.x + test.x * unit, foot.y + test.y * unit });
+        run(world, 1, "b");
+        CHECK(world.events & event_swing);
+        CHECK((world.enemies[0].hit_points == zombie_hit_points - shot_damage) == test.hit);
+        CHECK(world.enemies[0].hit_points == zombie_hit_points || test.hit);
+    }
+}
+
+static void test_the_sword_keeps_its_pace()
+{
+    World world = with_sword();
+    int swings = 0;
+    for(int i = 0; i < 3 * swing_interval; ++i)
+    {
+        world.step(pad("b"));
+        swings += (world.events & event_swing) != 0;
+    }
+    CHECK(swings == 3);
+    World armed = arena();
+    run(armed, 1, "b");
+    CHECK(! (armed.events & event_swing));
+}
+
+static void test_the_sword_hits_everyone_and_throws_them_back()
+{
+    World world = with_sword();
+    run(world, 1, "r");
+    run(world, 1);
+    const Vec foot = world.player.position;
+    put_zombie(world, { foot.x + 24 * unit, foot.y - 6 * unit });
+    world.enemies[1] = world.enemies[0];
+    world.enemies[1].position.y = foot.y + 8 * unit;
+    run(world, 1, "b");
+    CHECK(world.enemies[0].hit_points < zombie_hit_points);
+    CHECK(world.enemies[1].hit_points < zombie_hit_points);
+    run(world, knockback_frames);
+    CHECK(world.enemies[0].position.x >= foot.x + 33 * unit);
+    CHECK(run_until(world, 20 * swing_interval, "b", [&]{ world.player.half_hearts = 6; return living(world) == 0; }));
+}
+
+static void test_the_sword_hurts_the_boss_and_can_beat_it()
+{
+    World world = with_sword();
+    world.cleared[boss_room] = false;
+    world.boss.state = BossState::fighting;
+    world.boss.hit_points = shot_damage;
+    world.boss.clock = 100000;
+    world.boss.position = { world.player.position.x + 36 * unit, world.player.position.y };
+    run(world, 1, "r");
+    run(world, 1, "b");
+    CHECK(world.boss.state == BossState::dying);
+    CHECK(world.door(Side::up) == DoorState::exit);
+}
+
+static void test_an_obstacle_stops_the_sword()
+{
+    World world;
+    world.staff.state = StaffState::broken;
+    world.staff.recharge = 100000;
+    int tried = 0;
+    for(int room = 0; room < boss_room; ++room)
+    {
+        world.enter(room, Side::down);
+        world.wave_left = 0;
+        world.cleared[room] = true;
+        for(int i = 0; i < room_layouts[room].obstacle_count; ++i)
+        {
+            const Obstacle& obstacle = room_layouts[room].obstacles[i];
+            const Rect& box = obstacle.footprint;
+            const Vec left = at(box.x - 6, box.y + box.h / 2);
+            const Vec right = at(box.x + box.w + 6, box.y + box.h / 2);
+            if(box.w > 17 || ! world.is_free(body_at(left, 6, 4)) || ! world.is_free(body_at(right, 6, 4))) continue;
+            world.player.position = left;
+            world.player.half_hearts = 6;
+            world.player.since_swing = swing_interval;
+            run(world, 1);
+            world.player.facing = Facing::right;
+            put_zombie(world, right);
+            run(world, 1, "b");
+            CHECK((world.events & event_swing) != 0);
+            CHECK((world.enemies[0].hit_points < zombie_hit_points) == obstacle.shoot_over);
+            ++tried;
+            world.enemies[0] = Enemy();
+            run(world, 1);
+        }
+    }
+    CHECK(tried > 0);
 }
 
 // --- hearts and key
@@ -849,16 +959,21 @@ int main()
     test_a_hit_costs_half_a_heart_and_protects_for_a_while();
     test_shots_wear_a_zombie_down();
     test_an_enemy_right_at_the_player_can_be_shot();
-    test_the_player_is_unarmed_while_the_staff_stands();
+    test_the_player_does_not_shoot_while_the_staff_stands();
     test_the_staff_shoots_at_enemies_in_any_direction();
     test_holding_the_button_takes_the_staff_back();
     test_walking_away_cancels_taking_the_staff_back();
     test_the_staff_shoots_at_the_players_rate();
     test_the_staff_blocks_nobody();
-    test_the_player_is_unarmed_while_the_staff_is_broken();
+    test_the_player_does_not_shoot_while_the_staff_is_broken();
     test_leaving_the_room_brings_the_staff_back();
     test_enemies_attack_the_nearer_staff_until_it_breaks();
     test_enemy_shots_hit_the_staff();
+    test_the_sword_strikes_in_front_only();
+    test_the_sword_keeps_its_pace();
+    test_the_sword_hits_everyone_and_throws_them_back();
+    test_the_sword_hurts_the_boss_and_can_beat_it();
+    test_an_obstacle_stops_the_sword();
     test_hearts_heal_only_the_wounded();
     test_rewards_vary_and_stay_where_they_lie();
     test_the_key_opens_the_boss_door_for_good();

@@ -218,11 +218,20 @@ namespace
         return enemy.state == EnemyState::entering || enemy.state == EnemyState::chasing;
     }
 
-    [[nodiscard]] bool hits(const Rect& orb, const Enemy& enemy)
+    [[nodiscard]] Rect hurtbox_of(const Enemy& enemy)
     {
         const int height = enemy.kind == EnemyKind::zombie ? 20 : 10;
-        return fights(enemy) &&
-                overlaps(orb, { enemy.position.x / unit - 8, enemy.position.y / unit - height, 16, height + 3 });
+        return { enemy.position.x / unit - 8, enemy.position.y / unit - height, 16, height + 3 };
+    }
+
+    [[nodiscard]] Rect hurtbox_of(const Boss& boss)
+    {
+        return { boss.position.x / unit - 24, boss.position.y / unit - 36, 48, 42 };
+    }
+
+    [[nodiscard]] bool hits(const Rect& orb, const Enemy& enemy)
+    {
+        return fights(enemy) && overlaps(orb, hurtbox_of(enemy));
     }
 }
 
@@ -309,6 +318,7 @@ void World::start(unsigned seed)
     player = Player();
     player.half_hearts = player_half_hearts;
     player.since_shot = fire_interval;
+    player.since_swing = swing_interval;
     staff = Staff();
     staff.half_hearts = staff_half_hearts;
     enter(start_room, Side::down);
@@ -598,7 +608,7 @@ void World::_slide(Vec& position, const Vec& movement, int half_width, int half_
 void World::_step_player(const Input& input)
 {
     const bool armed = staff.state == StaffState::held;
-    const bool shooting = input.shoot && armed;
+    const bool shooting = input.shoot;
 
     if(_order_size)
     {
@@ -639,7 +649,17 @@ void World::_step_player(const Input& input)
         ++player.since_shot;
     }
 
-    if(shooting && player.since_shot >= fire_interval)
+    if(player.since_swing < swing_interval)
+    {
+        ++player.since_swing;
+    }
+
+    if(shooting && ! armed && player.since_swing >= swing_interval)
+    {
+        _swing();
+    }
+
+    if(shooting && armed && player.since_shot >= fire_interval)
     {
         const Vec direction = facing_vector(player.facing);
         Vec position = player.position;
@@ -793,13 +813,13 @@ void World::_shoot(const Vec& from, const Vec& velocity, int lift)
 
 bool World::_stops_shot(const Vec& position) const
 {
+    return ! inside(body_at(position, shot_half, shot_half), playfield) || _in_the_way(position);
+}
+
+// Whether an obstacle too high to shoot over stands there
+bool World::_in_the_way(const Vec& position) const
+{
     const Rect body = body_at(position, shot_half, shot_half);
-
-    if(! inside(body, playfield))
-    {
-        return true;
-    }
-
     const RoomLayout& layout = room_layouts[room];
 
     for(int i = 0; i < layout.obstacle_count; ++i)
@@ -849,65 +869,129 @@ void World::_step_shots()
 
             shot.alive = false;
             events |= event_impact;
-            enemy.hit_points -= shot_damage;
-            enemy.flash = flash_frames;
-            enemy.knockback = knockback_frames;
-            enemy.knockback_direction = { shot.velocity.x * knockback_speed / shot_speed,
-                                          shot.velocity.y * knockback_speed / shot_speed };
-
-            if(enemy.hit_points <= 0)
-            {
-                enemy.state = EnemyState::dying;
-                enemy.timer = dying_frames;
-                events |= enemy.kind == EnemyKind::zombie ? event_enemy_dies : event_slimelet_dies;
-                _check_cleared();
-            }
-            else
-            {
-                events |= event_enemy_hurt;
-            }
+            _hurt_enemy(enemy, { shot.velocity.x * knockback_speed / shot_speed,
+                                 shot.velocity.y * knockback_speed / shot_speed });
             break;
         }
 
-        const Rect hurtbox = { boss.position.x / unit - 24, boss.position.y / unit - 36, 48, 42 };
-
-        if(! shot.alive || boss.state != BossState::fighting || ! overlaps(orb, hurtbox))
+        if(shot.alive && boss.state == BossState::fighting && overlaps(orb, hurtbox_of(boss)))
         {
-            continue;
+            shot.alive = false;
+            events |= event_impact;
+            _hurt_boss();
         }
+    }
+}
 
+void World::_hurt_enemy(Enemy& enemy, const Vec& push)
+{
+    enemy.hit_points -= shot_damage;
+    enemy.flash = flash_frames;
+    enemy.knockback = knockback_frames;
+    enemy.knockback_direction = push;
+
+    if(enemy.hit_points > 0)
+    {
+        events |= event_enemy_hurt;
+        return;
+    }
+
+    enemy.state = EnemyState::dying;
+    enemy.timer = dying_frames;
+    events |= enemy.kind == EnemyKind::zombie ? event_enemy_dies : event_slimelet_dies;
+    _check_cleared();
+}
+
+void World::_hurt_boss()
+{
+    boss.hit_points -= shot_damage;
+    boss.flash = flash_frames;
+
+    if(boss.hit_points > 0)
+    {
+        events |= event_enemy_hurt;
+        return;
+    }
+
+    boss.hit_points = 0;
+    boss.state = BossState::dying;
+    boss.timer = boss_dying_frames;
+    events |= event_boss_dies;
+
+    for(Enemy& enemy : enemies)
+    {
+        if(fights(enemy))
+        {
+            enemy.state = EnemyState::dying;
+            enemy.timer = dying_frames;
+        }
+    }
+
+    for(EnemyShot& shot : enemy_shots)
+    {
         shot.alive = false;
-        events |= event_impact;
-        boss.hit_points -= shot_damage;
-        boss.flash = flash_frames;
+    }
 
-        if(boss.hit_points > 0)
+    _check_cleared();
+}
+
+void World::_swing()
+{
+    player.since_swing = 0;
+    events |= event_swing;
+    const Vec direction = facing_vector(player.facing);
+
+    for(Enemy& enemy : enemies)
+    {
+        if(fights(enemy) && _strikes(hurtbox_of(enemy)))
         {
-            events |= event_enemy_hurt;
-            continue;
+            const Vec push = { direction.x * knockback_speed * sword_throw, direction.y * knockback_speed * sword_throw };
+            _hurt_enemy(enemy, push);
         }
+    }
 
-        boss.hit_points = 0;
-        boss.state = BossState::dying;
-        boss.timer = boss_dying_frames;
-        events |= event_boss_dies;
+    if(boss.state == BossState::fighting && _strikes(hurtbox_of(boss)))
+    {
+        _hurt_boss();
+    }
+}
 
-        for(Enemy& enemy : enemies)
+// Whether a point of the box lies in the quarter circle before the player, with nothing in between
+bool World::_strikes(const Rect& hurtbox) const
+{
+    const Vec direction = facing_vector(player.facing);
+    const int x = player.position.x / unit;
+    const int y = player.position.y / unit;
+
+    for(int row = hurtbox.y; row <= hurtbox.y + hurtbox.h; row += 2)
+    {
+        for(int column = hurtbox.x; column <= hurtbox.x + hurtbox.w; column += 2)
         {
-            if(fights(enemy))
+            const int dx = column - x;
+            const int dy = row - (y - shot_height);
+            const int ahead = dx * direction.x + dy * direction.y;
+            const int aside = absolute(dx * direction.y) + absolute(dy * direction.x);
+
+            if(ahead < aside || dx * dx + dy * dy > sword_reach * sword_reach)
             {
-                enemy.state = EnemyState::dying;
-                enemy.timer = dying_frames;
+                continue;
+            }
+
+            bool free = true;
+
+            for(int step = 1; step <= 4 && free; ++step)
+            {
+                free = ! _in_the_way({ (x + dx * step / 4) * unit, (y + dy * step / 4) * unit });
+            }
+
+            if(free)
+            {
+                return true;
             }
         }
-
-        for(EnemyShot& enemy_shot : enemy_shots)
-        {
-            enemy_shot.alive = false;
-        }
-
-        _check_cleared();
     }
+
+    return false;
 }
 
 void World::_check_cleared()

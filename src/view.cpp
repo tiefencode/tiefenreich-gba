@@ -45,6 +45,7 @@
 #include "bn_sprite_items_sarcophagus.h"
 #include "bn_sprite_items_shadow.h"
 #include "bn_sprite_items_shot.h"
+#include "bn_sprite_items_slash.h"
 #include "bn_sprite_items_slimelet.h"
 #include "bn_sprite_items_staff.h"
 #include "bn_sprite_items_statue_niche.h"
@@ -162,7 +163,7 @@ namespace
         return sprite;
     }
 
-    [[nodiscard]] int player_frame(const game::Player& player, int clock)
+    [[nodiscard]] int player_frame(const game::Player& player, bool armed, int clock)
     {
         if(player.dead)
         {
@@ -177,9 +178,11 @@ namespace
         const int view = player.facing == game::Facing::down ? idle_front :
                          player.facing == game::Facing::up ? idle_back : idle_right;
 
-        if(player.shooting && player.since_shot < 15)
+        const int since_attack = armed ? player.since_shot : player.since_swing;
+
+        if(since_attack < 15 && (player.shooting || ! armed))
         {
-            return (view + 2) * 4 + (player.since_shot < 8 ? 0 : 1);
+            return (view + 2) * 4 + (since_attack < 8 ? 0 : 1);
         }
 
         if(player.walking)
@@ -228,6 +231,7 @@ namespace
 View::Stage::Stage(const bn::camera_ptr& camera) :
     player(placed(bn::sprite_items::player, camera)),
     player_shadow(shadow(bn::sprite_items::shadow, camera)),
+    slash(placed(bn::sprite_items::slash, camera)),
     staff(placed(bn::sprite_items::staff, camera)),
     take_bar(placed(bn::sprite_items::take_bar, camera, status_order)),
     boss(placed(bn::sprite_items::boss, camera)),
@@ -275,11 +279,6 @@ View::Stage::Stage(const bn::camera_ptr& camera) :
     for(int i = 0; i < game::max_enemy_shots; ++i)
     {
         enemy_shots.push_back(placed(bn::sprite_items::enemy_shot, camera));
-    }
-
-    for(int i = 0; i < game::boss_glob_count; ++i)
-    {
-        globs.push_back(placed(bn::sprite_items::glob, camera));
     }
 }
 
@@ -468,13 +467,29 @@ void View::_draw_player(const game::World& world)
     const bool armed = staff.state == game::StaffState::held;
     stage.player.set_position(screen(player.position, 12));
     const bn::sprite_item& item = armed ? bn::sprite_items::player : bn::sprite_items::player_sword;
-    stage.player.set_tiles(item.tiles_item(), player_frame(player, _clock));
+    stage.player.set_tiles(item.tiles_item(), player_frame(player, armed, _clock));
     stage.player.set_palette(item.palette_item());
     stage.player.set_horizontal_flip(! player.dead && ! player.hurt && player.facing == game::Facing::left);
     stage.player.set_z_order(depth_order(player.position, game::player_half_height));
     stage.player.set_visible(player.dead || player.hurt || (player.invulnerable / 6) % 2 == 0);
     stage.player_shadow.set_position(screen(player.position));
     stage.player_shadow.set_visible(true);
+
+    const bool swinging = ! armed && ! player.dead && player.since_swing < game::swing_frames;
+    stage.slash.set_visible(swinging);
+
+    if(swinging)
+    {
+        const game::Vec direction = game::facing_vector(player.facing);
+        const int frame = (direction.x ? 0 : 2) + (player.since_swing < game::swing_frames / 2 ? 0 : 1);
+        const game::Vec middle = { player.position.x + 11 * game::unit * direction.x,
+                                   player.position.y + 11 * game::unit * direction.y };
+        stage.slash.set_position(screen(middle, game::shot_height));
+        stage.slash.set_tiles(bn::sprite_items::slash.tiles_item(), frame);
+        stage.slash.set_horizontal_flip(direction.x < 0);
+        stage.slash.set_vertical_flip(direction.y < 0);
+        stage.slash.set_z_order(depth_order(player.position, direction.y < 0 ? 0 : game::player_half_height + 1));
+    }
 
     const bool standing = staff.state == game::StaffState::standing;
     stage.staff.set_visible(standing && (staff.invulnerable / 6) % 2 == 0);
@@ -564,36 +579,33 @@ void View::_draw_shots(const game::World& world)
         }
     }
 
-    int globs = 0;
-
     for(int i = 0; i < game::max_enemy_shots; ++i)
     {
         const game::EnemyShot& shot = world.enemy_shots[i];
-        stage.enemy_shots[i].set_visible(shot.alive && ! shot.glob);
+        bn::sprite_ptr& sprite = stage.enemy_shots[i];
+        sprite.set_visible(shot.alive);
 
         if(! shot.alive)
         {
             continue;
         }
 
-        if(! shot.glob)
+        if(shot.glob != stage.globs[i])
         {
-            stage.enemy_shots[i].set_position(screen(shot.position, game::shot_height + 1));
-            stage.enemy_shots[i].set_z_order(depth_order(shot.position, 0));
+            stage.globs[i] = shot.glob;
+            sprite.set_item(shot.glob ? bn::sprite_items::glob : bn::sprite_items::enemy_shot);
         }
-        else if(globs < game::boss_glob_count)
+
+        int height = game::shot_height + 1;
+
+        if(shot.glob)
         {
             const int flown = shot.duration - shot.left;
-            const int height = 24 * shot.left / shot.duration + 112 * flown * shot.left / (shot.duration * shot.duration);
-            stage.globs[globs].set_position(screen(shot.position, height));
-            stage.globs[globs].set_z_order(depth_order(shot.position, 0));
-            ++globs;
+            height = 24 * shot.left / shot.duration + 112 * flown * shot.left / (shot.duration * shot.duration);
         }
-    }
 
-    for(int i = 0; i < game::boss_glob_count; ++i)
-    {
-        stage.globs[i].set_visible(i < globs);
+        sprite.set_position(screen(shot.position, height));
+        sprite.set_z_order(depth_order(shot.position, 0));
     }
 }
 
@@ -647,6 +659,7 @@ void View::_play(unsigned events)
         { game::event_pickup, 1, { pickup, pickup, pickup }, 0.6, 1 },
         { game::event_heal, 1, { heal, heal, heal }, 0.8, 1 },
         { game::event_item_drops, 1, { item_drop, item_drop, item_drop }, 1, 1 },
+        { game::event_swing, 1, { swing, swing, swing }, 0.7, 1 },
         { game::event_boss_shot, 1, { boss_shot, boss_shot, boss_shot }, 0.8, 1 },
         { game::event_enemy_dies, 1, { enemy_dies, enemy_dies, enemy_dies }, 0.8, 1 },
         { game::event_slimelet_dies, 1, { slimelet_dies, slimelet_dies, slimelet_dies }, 0.7, 1 },

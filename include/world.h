@@ -38,6 +38,10 @@ constexpr int fire_interval = 30;
 constexpr int shot_speed = 458;                    // 214.5 px/s at Fire Rate 2
 constexpr int shot_range = 100 * unit;
 constexpr int shot_damage = 7;
+constexpr int swing_interval = 90;
+constexpr int swing_frames = 6;                    // the arc is seen a little longer than the original's 4
+constexpr int sword_reach = 22;                    // 45 px in the original
+constexpr int sword_throw = 3;                     // times a shot's knockback
 constexpr int invulnerable_frames = 60;
 constexpr int hurt_frames = 15;
 constexpr int death_frames = 100;
@@ -115,7 +119,8 @@ enum Event : unsigned
     event_boss_appears = 1 << 21,
     event_item_drops = 1 << 22,
     event_exit_appears = 1 << 23,
-    event_staff_charged = 1 << 24
+    event_staff_charged = 1 << 24,
+    event_swing = 1 << 25
 };
 
 struct Player
@@ -126,6 +131,7 @@ struct Player
     int invulnerable;
     int hurt;
     int since_shot;
+    int since_swing;
     int dead;                                      // frames since death, 0 while alive
     bool walking;
     bool shooting;
@@ -290,6 +296,10 @@ private:
     void _step_pickup();
     void _step_doors();
     void _shoot(const Vec& from, const Vec& velocity, int lift);
+    void _swing();
+    [[nodiscard]] bool _strikes(const Rect& hurtbox) const;
+    void _hurt_enemy(Enemy& enemy, const Vec& push);
+    void _hurt_boss();
     void _shoot_enemy(const Vec& from, const Vec& velocity, int range);
     void _throw_glob(const Vec& from, const Vec& to);
     void _spawn(EnemyKind kind, const Vec& position, EnemyState state, Side side);
@@ -298,6 +308,7 @@ private:
     void _check_cleared();
     GAME_FAST void _update_field(Field& field, const Vec& goal);
     [[nodiscard]] bool _stops_shot(const Vec& position) const;
+    [[nodiscard]] bool _in_the_way(const Vec& position) const;
     [[nodiscard]] bool _reaches(const Vec& from, const Vec& to) const;
     void _slide(Vec& position, const Vec& movement, int half_width, int half_height) const;
     [[nodiscard]] bool _staff_is_nearer(const Vec& position) const;

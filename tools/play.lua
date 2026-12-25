@@ -177,6 +177,13 @@ callbacks:add("frame", function()
                 mask = frame % 4 == 0 and 1 << A or 0
             elseif staff == 1 then
                 shot("staff" .. room)
+                -- The sword helps: look at the nearest enemy and strike
+                if ex and frame % 91 < 2 then
+                    mask = math.abs(ex - x) >= math.abs(ey - y) and 1 << (ex < x and LEFT or RIGHT) or 1 << (ey < y and UP or DOWN)
+                elseif ex and frame % 91 < 12 then
+                    mask = 1 << B
+                    if frame % 91 == 5 then shot("sword" .. room) end
+                end
             end
         else
             local target = route[leg][2]

@@ -29,6 +29,7 @@ private:
 
         bn::sprite_ptr player;
         bn::sprite_ptr player_shadow;
+        bn::sprite_ptr slash;
         bn::sprite_ptr staff;
         bn::sprite_ptr take_bar;
         bn::sprite_ptr boss;
@@ -43,8 +44,8 @@ private:
         bn::vector<bn::sprite_ptr, game::max_enemies> enemy_shadows;
         bn::vector<bn::sprite_ptr, game::max_shots> shots;
         bn::vector<bn::sprite_ptr, game::max_enemy_shots> enemy_shots;
-        bn::vector<bn::sprite_ptr, game::boss_glob_count> globs;
         bn::vector<bn::sprite_ptr, game::max_obstacles> obstacles;
+        bool globs[game::max_enemy_shots] = {};
         int room = -1;
     };
 

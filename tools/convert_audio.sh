@@ -35,6 +35,7 @@ heal heal_1.ogg
 item_drop item_drop_1.ogg
 exit_appears exit_appear_1.ogg
 staff_set staff_1.ogg
+swing swing_1.ogg
 staff_hit staff_hit_1.ogg
 staff_break staff_break_1.ogg
 staff_gone staffs_broken_1.ogg
