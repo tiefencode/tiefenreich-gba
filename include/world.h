@@ -5,7 +5,7 @@
 // Game rules. Plain C++ without Butano, so the tests run on the host.
 // Lengths are GBA pixels (half the original's), positions are in 1/256 px, times in frames at 60 fps.
 
-// The two functions that decide the load run as ARM code from the fast internal RAM
+// The functions that decide the load run as ARM code from the fast internal RAM
 #ifdef __arm__
     #define GAME_FAST __attribute__((section(".iwram.game"), long_call, target("arm"), noinline))
 #else
