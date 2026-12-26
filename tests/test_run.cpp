@@ -75,6 +75,8 @@ static void test_every_floor_hangs_together()
                 }
             }
         }
+        // The well the player came from lies there
+        CHECK(floor.rooms[start_room].next[int(Side::down)] < 0);
         int left = 0, right = 0, top = 0, bottom = 0;
         for(int i = 0; i < room_count; ++i)
         {

@@ -222,7 +222,8 @@ effects; enemy sizes.
   rooms, as the original's first floor: the start room, eight regular rooms and
   the boss room.
 - **FLOOR-2** Every room shall be reachable from the start room, and
-  neighbouring rooms shall be connected.
+  neighbouring rooms shall be connected. No room lies below the start room, as
+  the well is there.
 - **FLOOR-3** The boss room shall have one neighbour and be the dead end
   farthest from the start. Its exit shall lie on a side without a neighbour.
 - **FLOOR-4** Rooms 05 and 06 are the item rooms. Each shall have one
