@@ -83,6 +83,8 @@ the floor is said in stage 2, Random floor.
   large part of the room is out of the enemies' reach.
 - **ROOM-7** WHILE a shot passes over a low obstacle, it shall be drawn in front
   of it. The original's rise over the obstacle is left out on purpose.
+- **ROOM-8** A shot shall fly down until its picture, which hovers above the
+  ground, meets the lower wall.
 
 ### Waves
 
@@ -399,13 +401,13 @@ comes filled.
 | Dörrfleisch | one more heart | original |
 | Eintopf mit Allem | damage +0.5, one more heart | original |
 | Power Brot | damage +0.5, one more heart | original |
-| Zauberbohne | damage +1, one more heart | original; the player looks 1.25 times as large, less than the original's 1.5, needs as much room between obstacles as an enemy (ROOM-6) and is hit as before; whoever grows in a narrower place can still walk out of it |
+| Zauberbohne | damage +1, one more heart | original; the player grows within 0.7 s, wobbling, and looks 1.25 times as large, less than the original's 1.5, needs as much room between obstacles as an enemy (ROOM-6) and is hit as before; whoever grows in a narrower place can still walk out of it |
 | Blutnadel | damage x 1.5 | original, without Madness |
 | Zauberkasten | speed +10 %, damage +1, range +20 px, 0.5 shots per s more, one more heart | original, without Luck |
 | Zauberbuch: Schneller Zaubern | 0.5 shots per s more | original, there a consumable |
 | Zauberbuch: Auf Distanz schießen | range +20 px | original, there a consumable |
 | Dreizüngige Schlange | a fan of three shots 45° apart, half the fire rate | original |
-| Hüpfball | shots bounce off walls and high obstacles at an angle up to 45° off by chance until their range ends; the orb is pressed flat for a moment at each bounce | original; the flattening is new |
+| Hüpfball | shots bounce off walls and high obstacles at an angle up to 45° off by chance until their range ends; the orb is pressed flat for a moment at each bounce | original, without its limit of 80°; the flattening is new |
 | Geisterpfeil | shots pass through enemies and hit each once | original |
 | Kastanie | every sixth shot by chance does double damage | original, without Luck |
 

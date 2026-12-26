@@ -592,8 +592,10 @@ static void test_shots_bounce_off_at_a_random_angle()
 {
     World world = with(bit(Item::ball));
     int up = 0, down = 0;
-    for(const Vec velocity : { Vec{ shot_speed, 0 }, Vec{ shot_speed * 7 / 10, shot_speed * 7 / 10 } })
+    for(const Vec velocity : { Vec{ shot_speed, 0 }, Vec{ shot_speed * 7 / 10, shot_speed * 7 / 10 },
+                                Vec{ shot_speed * 98 / 100, shot_speed * 17 / 100 } })
     {
+        int mirrored = 0;
         for(int i = 0; i < 200; ++i)
         {
             Shot& shot = world.shots[0];
@@ -607,9 +609,23 @@ static void test_shots_bounce_off_at_a_random_angle()
             CHECK(speed > 0.95 * shot_speed && speed < 1.05 * shot_speed);
             up += shot.velocity.y < -unit / 4;
             down += shot.velocity.y > unit / 4;
+            mirrored += shot.velocity.x == -velocity.x && shot.velocity.y == velocity.y;
         }
+        CHECK(mirrored < 40);
     }
     CHECK(up > 50 && down > 50);
+}
+
+static void test_a_shot_flies_down_until_its_picture_meets_the_wall()
+{
+    World world = with(bit(Item::ball));
+    Shot& shot = world.shots[0];
+    shot.alive = true;
+    shot.position = at(160, playfield.y + playfield.h - 30);
+    shot.velocity = { 0, shot_speed };
+    CHECK(run_until(world, 60, "", [&]{ return shot.pressed > 0; }));
+    const int gap = playfield.y + playfield.h - (shot.position.y / unit - orb_height + orb_radius);
+    CHECK(gap >= 0 && gap <= shot_speed / unit + 1);
 }
 
 static void test_a_bounce_presses_a_shot_flat_for_a_moment()
@@ -741,7 +757,7 @@ static void test_bouncing_shots_stay_out_of_walls_and_high_obstacles()
                 if(! shot.alive) continue;
                 const Rect orb = body_at(shot.position, 2, 2);
                 CHECK(orb.x >= playfield.x && orb.y >= playfield.y && orb.x + orb.w <= playfield.x + playfield.w &&
-                      orb.y + orb.h <= playfield.y + playfield.h);
+                      shot.position.y / unit - orb_height + orb_radius <= playfield.y + playfield.h);
             }
         }
     }
@@ -970,6 +986,7 @@ int main()
     test_half_of_the_chests_are_locked();
     test_shots_bounce_off_walls_until_their_range_ends();
     test_shots_bounce_off_at_a_random_angle();
+    test_a_shot_flies_down_until_its_picture_meets_the_wall();
     test_a_bounce_presses_a_shot_flat_for_a_moment();
     test_a_grown_player_fits_only_where_enemies_do();
     test_a_grown_player_reaches_every_door();

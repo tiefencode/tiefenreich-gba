@@ -466,5 +466,7 @@ constexpr int boss_half_height = 6;
 constexpr int staff_half_width = 3;
 constexpr int staff_half_height = 2;
 constexpr int shot_height = 6;
+constexpr int orb_height = shot_height + 3;        // of the middle of its picture
+constexpr int orb_radius = 4;
 
 }

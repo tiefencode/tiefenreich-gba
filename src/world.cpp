@@ -1309,7 +1309,9 @@ void World::_shoot(const Vec& from, const Vec& velocity, int lift)
 
 bool World::_stops_shot(const Vec& position) const
 {
-    return ! inside(body_at(position, shot_half, shot_half), playfield) ||
+    // Drawn above the ground, the orb would turn back long before the lower wall
+    constexpr Rect field = { playfield.x, playfield.y, playfield.w, playfield.h + orb_height - orb_radius + shot_half };
+    return ! inside(body_at(position, shot_half, shot_half), field) ||
             hits_obstacle(obstacles, layout().obstacle_count, body_at(position, shot_half, shot_half), true);
 }
 
@@ -1328,12 +1330,14 @@ void World::_step_shots()
         {
             const bool across = _stops_shot({ moved.x, shot.position.y });
             const bool along = _stops_shot({ shot.position.x, moved.y });
-            shot.velocity.x = across || ! along ? -shot.velocity.x : shot.velocity.x;
-            shot.velocity.y = along || ! across ? -shot.velocity.y : shot.velocity.y;
+            const bool turns_x = across || ! along;
+            const bool turns_y = along || ! across;
+            shot.velocity.x = turns_x ? -shot.velocity.x : shot.velocity.x;
+            shot.velocity.y = turns_y ? -shot.velocity.y : shot.velocity.y;
             const Vec aside = turned(shot.velocity, _random.draw(full_turn / 4 + 1) - full_turn / 8);
 
             // Never back into the wall
-            if(aside.x * shot.velocity.x >= 0 && aside.y * shot.velocity.y >= 0)
+            if((! turns_x || aside.x * shot.velocity.x > 0) && (! turns_y || aside.y * shot.velocity.y > 0))
             {
                 shot.velocity = aside;
             }

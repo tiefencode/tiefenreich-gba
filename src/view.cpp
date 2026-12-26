@@ -116,7 +116,7 @@ namespace
     constexpr int music_parts = 20;                // of one piece in the module
     constexpr int still_frames = 12;
     constexpr bn::fixed pause_fade = 0.4;
-    constexpr int growing_frames = 40;
+    constexpr int growing_frames = 42;                 // three wobbles
     constexpr int text_order = -100;               // the text generator keeps only 8 bits
     constexpr int menu_top = -10;
     constexpr int menu_step = 18;
@@ -312,7 +312,7 @@ namespace
         return view * 4 + (clock / 30) % 2;
     }
 
-    // The bean lets the player grow, wobbling at first. Only the look: walking and being hit stay as they are
+    // The bean lets the player grow, wobbling at first. What can be hit stays as it is
     [[nodiscard]] bn::fixed player_size(const game::World& world)
     {
         if(! (world.items & game::bit(game::Item::bean)))
@@ -1219,7 +1219,7 @@ void View::_draw_shots(const game::World& world)
 
         if(shot.alive)
         {
-            stage.shots[i].set_position(screen(shot.position, game::shot_height + 3 + shot.lift));
+            stage.shots[i].set_position(screen(shot.position, game::orb_height + shot.lift));
             stage.shots[i].set_z_order(depth_order(shot.position, 6));
 
             if(shot.pressed)
