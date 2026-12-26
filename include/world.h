@@ -415,9 +415,9 @@ constexpr bool debug_menu = false;
 constexpr bool debug_menu = true;
 #endif
 
-// What the pause offers, in its order, then the debug menu behind its last entry with one choice for each floor
+// What the pause offers, in its order, then the debug menu behind its last entry
 enum PauseChoice { choice_continue, choice_map, choice_reset, choice_title, choice_debug,
-                   choice_boss, choice_kill, choice_floor, choice_back = choice_floor + level_count };
+                   choice_boss, choice_kill, choice_floor, choice_back };
 
 enum class Screen : unsigned char { title, playing, paused, map, ending, story };
 
@@ -431,6 +431,7 @@ public:
 
     Screen screen = Screen::title;
     int choice = 0;                                // in the pause, a PauseChoice
+    int chosen_level = 0;                          // in the debug menu
     unsigned events = 0;
     World world;
 

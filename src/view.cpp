@@ -452,15 +452,11 @@ void View::update(const game::Game& game)
     {
         _change_screen(game);
     }
-    else if(game.choice != _choice)
+    else if(game.choice != _choice || game.chosen_level != _chosen_level)
     {
-        const auto page = [](int choice)
-        {
-            // Each floor changes a line, so it counts as a page of its own
-            return choice < game::choice_boss ? -2 : choice < game::choice_floor || choice == game::choice_back ? -1 : choice;
-        };
+        const bool same_page = (game.choice >= game::choice_boss) == (_choice >= game::choice_boss);
 
-        if(page(game.choice) == page(_choice))
+        if(same_page && game.chosen_level == _chosen_level)
         {
             _choice = game.choice;
             _mark(_choice);
@@ -644,14 +640,8 @@ void View::_write_menu(const game::Game& game)
     bn::core::update();
 
     const bool debug = game::debug_menu && game.choice >= game::choice_boss;
-    const int level = game.choice - game::choice_floor;
-    bn::string<16> floor("Etage wählen");
-
-    if(level >= 0 && level < game::level_count)
-    {
-        floor = "Etage ";
-        floor += bn::to_string<2>(level + 1);
-    }
+    bn::string<16> floor("Etage ");
+    floor += bn::to_string<2>(game.chosen_level + 1);
 
     const bn::string_view pause_lines[] = { "Weiter", "Karte", "Raum zurücksetzen", "Zum Titel", "Debug" };
     const bn::string_view debug_lines[] = { "Bossraum", "Alle töten", floor, "Zurück" };
@@ -670,22 +660,23 @@ void View::_write_menu(const game::Game& game)
     _mark(game.choice);
 }
 
-// Puts the two marks around the chosen line
+// Puts the two marks around the chosen line, pointing outwards where left and right choose
 void View::_mark(int choice)
 {
-    const int line = choice < game::choice_boss ? choice : choice < game::choice_floor ? choice - game::choice_boss :
-                     choice < game::choice_back ? 2 : 3;
+    const int line = choice < game::choice_boss ? choice : choice - game::choice_boss;
+    const bool outwards = choice == game::choice_floor;
     const int side = _menu_widths[line] / 2;
     constexpr int gap = 6;
     constexpr int mark_width = 6;
     constexpr int middle = 16;                     // of the sprite, whose left edge the letter stands at
-    _marks[0].set_position(middle - side - gap - mark_width, menu_top + line * menu_step);
-    _marks[1].set_position(middle + side + gap, menu_top + line * menu_step);
+    _marks[outwards].set_position(middle - side - gap - mark_width, menu_top + line * menu_step);
+    _marks[! outwards].set_position(middle + side + gap, menu_top + line * menu_step);
 }
 
 void View::_write(const game::Game& game)
 {
     _choice = game.choice;
+    _chosen_level = game.chosen_level;
     _text_sprites.clear();
     _marks.clear();
     _map_sprites.clear();

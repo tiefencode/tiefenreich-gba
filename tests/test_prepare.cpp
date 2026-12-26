@@ -765,7 +765,20 @@ static void test_the_debug_menu_leads_to_every_floor()
         world.floor.rooms[start_room].cleared = true;
         const unsigned items = world.items;
         const int level = i % level_count;
-        choose(game, 4, 2 + level);
+        const int before = world.level;
+        run(game, 1);
+        run(game, 1, "s");
+        confirm(game, 4);
+        CHECK(game.chosen_level == before);
+        for(int j = 0; j < 2; ++j) { run(game, 1); run(game, 1, "d"); }
+        // Both ways lead around the ends
+        const bool right = i % 3;
+        const int steps = (right ? level - before + level_count : before - level + level_count) % level_count;
+        for(int j = 0; j < steps; ++j) { run(game, 1); run(game, 3, right ? "r" : "l"); }
+        CHECK(game.choice == choice_floor && game.chosen_level == level);
+        confirm(game, 0);
+        CHECK(game.screen == Screen::playing);
+        run(game, 2 * fade_frames + 1);
         CHECK(! world.in_well && world.level == level && world.room == start_room);
         CHECK(world.waiting && ! world.floor.rooms[start_room].cleared);
         CHECK(world.player.position.x == at(160, 98).x && world.player.position.y == at(160, 98).y);
@@ -789,7 +802,11 @@ static void test_the_debug_menu_leads_back_to_the_pause()
     // Its last entry leads back, reached downwards, upwards past the first, and by B from anywhere
     confirm(game, 0);
     CHECK(game.choice == choice_boss);
-    confirm(game, 2 + level_count);
+    // Left and right count only at the floor
+    run(game, 1);
+    run(game, 1, "r");
+    CHECK(game.choice == choice_boss && game.chosen_level == game.world.level);
+    confirm(game, 3);
     CHECK(game.screen == Screen::paused && game.choice == choice_debug);
     confirm(game, 0);
     run(game, 1);

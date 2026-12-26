@@ -48,8 +48,8 @@ A native GBA demake for a physical small run of 10 to 25 cartridges.
   well.
 - **DEBUG-3** Killing all enemies shall end the room's fight as if won: those
   still to come, the boss, and no other after a blue one.
-- **DEBUG-4** Each floor of the game shall be offered by its number and laid out
-  anew. The player keeps hearts, items, keys and staffs.
+- **DEBUG-4** Each floor of the game shall be offered by its number, chosen with left
+  and right, and laid out anew. The player keeps hearts, items, keys and staffs.
 - **DEBUG-5** `make cartridge` shall build `tiefenreich-gba-cartridge.gba`
   without the debug menu.
 

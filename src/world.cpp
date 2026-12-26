@@ -2694,6 +2694,12 @@ void Game::step(const Input& input)
             events = event_menu;
         }
 
+        if(choice == choice_floor && ((input.left && ! _last.left) || (input.right && ! _last.right)))
+        {
+            chosen_level = (chosen_level + (input.left ? level_count - 1 : 1)) % level_count;
+            events = event_menu;
+        }
+
         if(choice >= choice_boss && ((input.shoot && ! _last.shoot) || (choice == choice_back && confirm && ! start)))
         {
             choice = choice_debug;
@@ -2717,6 +2723,7 @@ void Game::step(const Input& input)
         if(! start && choice == choice_debug)
         {
             choice = choice_boss;
+            chosen_level = world.level;
             break;
         }
 
@@ -2736,7 +2743,7 @@ void Game::step(const Input& input)
             }
             else
             {
-                world.go_to_floor(choice - choice_floor);
+                world.go_to_floor(chosen_level);
             }
 
             events |= world.events;
