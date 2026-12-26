@@ -303,13 +303,13 @@ The rules are the original's. They extend the rules for the staff in stage 1.
 
 ### 2c: Time to prepare
 
-Agreed so far, except where a point says proposed. Not approved for building;
-the requirements follow before 2c.
+Agreed so far, but not approved for building; the requirements follow before
+2c.
 
 - A room not cleared yet has its doors closed, but no enemy comes until the
   player starts the wave. Closed says enough, so no door glows red as in the
   original.
-- Proposed: the wave starts when the player walks up to any closed door, and
+- The wave starts when the player walks up to any closed door, and
   enters through that one. The door the player came through counts only once
   the player has walked away from it and back. A locked item room's door does
   not count.
