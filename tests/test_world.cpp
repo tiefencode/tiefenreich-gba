@@ -458,9 +458,9 @@ struct Wave
     int colours[4] = {};
 };
 
-static Wave wave_of(unsigned seed)
+static Wave wave_of(unsigned seed, int layout = 3)
 {
-    World world = around(3, seed);
+    World world = around(layout, seed);
     world.enter(0, Side::down);
     Wave wave;
     int before = 0;
@@ -507,6 +507,11 @@ static void test_half_of_the_waves_wear_one_colour()
     }
     CHECK(coloured > 75 && coloured < 125);
     for(int i = 1; i < 4; ++i) CHECK(waves[i] > 15);
+    // Also in a wave of two, where a colour without anyone to wear it would show
+    CHECK(room_layouts[1].enemies == 2);
+    int plain = 0;
+    for(unsigned seed = 1; seed <= 1000; ++seed) plain += wave_of(seed, 1).colours[0] == 2;
+    CHECK(plain > 460 && plain < 540);
 }
 
 // How far an enemy walks in half a second
@@ -543,6 +548,12 @@ static void test_a_red_enemy_costs_a_full_heart()
     put_enemy(shot_at, EnemyKind::mage, at(160, 90), EnemyColour::red);
     CHECK(run_until(shot_at, 200, "", [&]{ return shot_at.player.half_hearts < player_half_hearts; }));
     CHECK(shot_at.player.half_hearts == player_half_hearts - 2);
+    World staff = arena();
+    staff.player.position = at(280, 150);
+    staff.staffs[0] = { true, at(100, 60), staff_half_hearts, 0, -100000, 0 };
+    put_enemy(staff, EnemyKind::zombie, at(100, 60), EnemyColour::red);
+    staff.step(Input());
+    CHECK(staff.staffs[0].half_hearts == staff_half_hearts - 2);
 }
 
 static void test_another_one_stands_up_where_a_blue_enemy_died()
@@ -606,15 +617,51 @@ static void test_a_mage_shoots_at_the_player_or_the_nearer_staff()
         {
             ++shots;
             CHECK(world.enemy_shots[0].velocity.x > 0);
-            if(last) CHECK(i - last >= 100 && i - last <= 140);
+            if(last) CHECK(std::abs(i - last - mage_interval) <= mage_jitter);
             last = i;
         }
         before = alive(world.enemy_shots);
     }
-    CHECK(shots >= 8 && shots <= 11);
+    CHECK(shots >= 20 * 60 / (mage_interval + mage_jitter) - 1);
     // A staff behind it draws its fire
     world.staffs[0] = { true, at(30, 90), staff_half_hearts, 0, -100000, 0 };
     CHECK(run_until(world, 300, "", [&]{ return world.staffs[0].half_hearts < staff_half_hearts; }));
+}
+
+static void test_only_high_obstacles_stop_enemy_shots()
+{
+    for(int layout = 0; layout < layout_count; ++layout)
+    {
+        World base = around(layout);
+        base.enter(0, Side::left);
+        base.floor.rooms[0].cleared = true;
+        base.wave_left = 0;
+        base.boss = Boss();
+        for(int i = 0; i < base.layout().obstacle_count; ++i)
+        {
+            const Obstacle& obstacle = base.layout().obstacles[i];
+            const Rect& box = obstacle.footprint;
+            World world = base;
+            EnemyShot& shot = world.enemy_shots[0];
+            shot.alive = true;
+            shot.position = at(box.x + box.w / 2, box.y + box.h / 2);
+            shot.left = 10;
+            world.step(Input());
+            CHECK(shot.alive == obstacle.shoot_over);
+        }
+    }
+}
+
+static void test_the_one_after_a_blue_mage_does_not_shoot_at_once()
+{
+    World world = arena();
+    world.player.position = at(280, 150);
+    Enemy& mage = put_enemy(world, EnemyKind::mage, at(100, 60), EnemyColour::blue);
+    mage.reload = 2;
+    put_deadly_shot(world, at(100, 60));
+    world.step(Input());
+    CHECK(mage.state == EnemyState::dying);
+    CHECK(! run_until(world, dying_frames + mage_interval - 10, "", [&]{ return alive(world.enemy_shots) > 0; }));
 }
 
 static void test_the_shots_of_a_beaten_wave_vanish()
@@ -1273,6 +1320,8 @@ int main()
     test_another_one_stands_up_where_a_blue_enemy_died();
     test_one_that_stands_up_in_the_door_still_comes_in();
     test_a_mage_shoots_at_the_player_or_the_nearer_staff();
+    test_only_high_obstacles_stop_enemy_shots();
+    test_the_one_after_a_blue_mage_does_not_shoot_at_once();
     test_the_shots_of_a_beaten_wave_vanish();
     test_skeletons_have_their_own_voice();
     test_the_player_does_not_shoot_while_the_staff_stands();

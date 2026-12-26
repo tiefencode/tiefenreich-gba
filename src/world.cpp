@@ -1405,6 +1405,7 @@ void World::_stand_up(Enemy& enemy)
     enemy.colour = _random.draw(100) < blue_again ? EnemyColour::blue : EnemyColour::none;
     enemy.hit_points = zombie_hit_points;
     enemy.knockback = 0;
+    enemy.reload = mage_interval;
     enemy.way = {};
 }
 

@@ -281,7 +281,7 @@ The rules are the original's. They extend the rules for the staff in stage 1.
 - **ENEMY-2** Zombies, skeleton warriors and skeleton mages shall have the same
   speed and hit points. The original's skeletons hold out less, and its
   warrior is faster.
-- **ENEMY-3** At most one enemy of a wave shall be a skeleton mage. It walks
+- **ENEMY-3** At most one enemy at a time shall be a skeleton mage. It walks
   like a zombie and fires single shots at the player or the nearer staff. The
   original has mages only from its second floor on.
 - **ENEMY-4** Obstacles that stop the player's shots shall stop the mage's
