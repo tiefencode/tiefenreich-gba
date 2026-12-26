@@ -143,6 +143,7 @@ static void test_the_first_room_has_a_wave_like_any_other()
     {
         World world(seed);
         CHECK(world.room == start_room);
+        CHECK(world.player.position.x == 160 * unit && world.player.position.y == 98 * unit);
         run(world, 200);
         CHECK(world.waiting && ! living(world));
         for(Side side : sides)

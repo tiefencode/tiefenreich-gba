@@ -292,6 +292,76 @@ static void test_nobody_is_safe_behind_crates()
     CHECK(broken >= 1);
 }
 
+static void test_a_gap_beside_a_moved_crate_is_not_safe()
+{
+    // Between the crate and the wall fits the player, but no enemy
+    World world = in_room(mixed_layout);
+    put_obstacle(world, crate, 52, 30);
+    start_wave(world, Side::right);
+    run(world, 40);
+    remove_enemies(world);
+    world.player.position = at(61, 25);
+    world.player.half_hearts = 1000;
+    CHECK(world.is_free(body_at(world.player.position, player_half_width, player_half_height)));
+    put_zombie(world, at(160, 90));
+    CHECK(run_until(world, 1500, "", [&]{ return world.player.half_hearts < 1000; }));
+    CHECK(world.obstacles[crate].broken);
+}
+
+static void test_a_staff_under_a_crate_is_not_safe()
+{
+    World world = in_room(mixed_layout);
+    put_obstacle(world, crate, 90, 80);
+    world.staffs[0] = { true, at(99, 86), staff_half_hearts, 0, 0, 0 };
+    start_wave(world, Side::right);
+    run(world, 40);
+    remove_enemies(world);
+    world.player.position = at(290, 150);
+    put_zombie(world, at(130, 86)).hit_points = 100000;
+    CHECK(run_until(world, 1500, "", [&]{ return world.staffs[0].half_hearts < staff_half_hearts; }));
+    CHECK(world.obstacles[crate].broken);
+}
+
+static void test_enemies_reach_whoever_stands_where_a_crate_stood()
+{
+    int tried = 0;
+    for(int layout = 0; layout < boss_layout; ++layout)
+    {
+        for(int i = 0; i < room_layouts[layout].obstacle_count; ++i)
+        {
+            World world = in_room(layout);
+            if(! world.obstacles[i].movable) continue;
+            const Rect box = world.obstacles[i].footprint;
+            start_wave(world);
+            run(world, 40);
+            remove_enemies(world);
+            // Taken away during the wave, so it still stands in the plan
+            put_obstacle(world, i, -1000, -1000);
+            world.obstacles[i].broken = true;
+            world.player.position = at(box.x + box.w / 2, box.y + box.h / 2);
+            world.player.half_hearts = 1000;
+            put_zombie(world, at(160, 30));
+            const bool caught = run_until(world, 2000, "", [&]{ return world.player.half_hearts < 1000; });
+            if(! caught) std::printf("layout %d, crate %d\n", layout, i);
+            CHECK(caught);
+            ++tried;
+        }
+    }
+    CHECK(tried > 25);
+}
+
+static void test_a_burst_ends_when_the_player_dies()
+{
+    World world = in_room(pushing_layout);
+    world.obstacles[barrel].broken = true;
+    world.obstacles[barrel].breaking = breaking_frames;
+    world.player.half_hearts = 0;
+    world.player.dead = 1;
+    run(world, breaking_frames);
+    CHECK(world.player.dead);
+    CHECK(! world.obstacles[barrel].breaking);
+}
+
 static void test_the_first_enemy_waits_for_the_plan()
 {
     World world = in_room(pushing_layout);
@@ -326,6 +396,7 @@ static void test_enemies_reach_the_player_whatever_was_pushed()
     Random random(7);
     int detours = 0;
     int walled = 0;
+    int narrow = 0;
     for(int round = 0; round < 700; ++round)
     {
         World world = in_room(round % boss_layout, unsigned(round + 1));
@@ -366,12 +437,28 @@ static void test_enemies_reach_the_player_whatever_was_pushed()
         // Whoever a real enemy could reach without breaking anything
         const Vec door = at(160, 28);
         if(! world.is_free(body_at(door, enemy_walk_half_width, enemy_walk_half_height))) continue;
-        const int count = find_walkable(world, door, enemy_walk_half_width, enemy_walk_half_height);
-        Vec goal = boxed ? at(160, 90) : at(30 + random.draw(260), 30 + random.draw(120));
-        while(! world.is_free(body_at(goal, enemy_walk_half_width, enemy_walk_half_height)))
+        Vec goal = boxed ? at(160, 90) : at(26 + random.draw(268), 25 + random.draw(130));
+        while(! world.is_free(body_at(goal, player_half_width, player_half_height)))
         {
-            goal = at(30 + random.draw(260), 30 + random.draw(120));
+            goal = at(26 + random.draw(268), 25 + random.draw(130));
         }
+        // In a gap between things that never moved the player is safe, as in ROOM-6
+        World bare = world;
+        for(int i = 0; i < bare.layout().obstacle_count; ++i)
+        {
+            const Rect& first = bare.layout().obstacles[i].footprint;
+            const Rect& now = bare.obstacles[i].footprint;
+            if(first.x != now.x || first.y != now.y) put_obstacle(bare, i, -1000, -1000);
+        }
+        bool safe = true;
+        const int bare_count = find_walkable(bare, door, enemy_walk_half_width, enemy_walk_half_height);
+        for(int i = 0; i < bare_count; ++i)
+        {
+            safe = safe && (std::abs(walkable[i] % grid_wide * 2 - goal.x / unit) > 11 || std::abs(walkable[i] / grid_wide * 2 - goal.y / unit) > 6);
+        }
+        if(safe) continue;
+        narrow += ! world.is_free(body_at(goal, enemy_walk_half_width, enemy_walk_half_height));
+        const int count = find_walkable(world, door, enemy_walk_half_width, enemy_walk_half_height);
         bool reachable = false;
         for(int i = 0; i < count; ++i)
         {
@@ -398,6 +485,7 @@ static void test_enemies_reach_the_player_whatever_was_pushed()
     }
     CHECK(detours > 100);
     CHECK(walled > 0);
+    CHECK(narrow > 50);
 }
 
 static void test_nothing_breaks_in_a_room_left_as_it_is()
@@ -470,6 +558,23 @@ static void test_the_pause_resets_the_room_and_the_player()
     CHECK(world.player.position.y == entry.y);
 }
 
+static void test_a_reset_boss_fight_starts_anew()
+{
+    static Game game;
+    run(game, 1, "s");
+    game.world = around(boss_layout);
+    World& world = game.world;
+    world.enter(0, Side::left);
+    const Vec entry = world.player.position;
+    world.boss.hit_points = 10;
+    world.items = bit(Item::feather);
+    world.player.position = at(60, 140);
+    reset(game);
+    CHECK(world.boss.state == BossState::fighting && world.boss.hit_points == boss_hit_points);
+    CHECK(world.player.position.x == entry.x && world.player.position.y == entry.y);
+    CHECK(world.items == bit(Item::feather));
+}
+
 static void test_a_reset_first_room_puts_the_player_into_its_middle()
 {
     static Game game;
@@ -502,6 +607,11 @@ int main()
     test_a_crate_moved_during_the_wave_breaks_at_an_enemys_touch();
     test_an_enemy_breaks_the_crate_in_front_of_its_door();
     test_nobody_is_safe_behind_crates();
+    test_a_gap_beside_a_moved_crate_is_not_safe();
+    test_a_staff_under_a_crate_is_not_safe();
+    test_enemies_reach_whoever_stands_where_a_crate_stood();
+    test_a_burst_ends_when_the_player_dies();
+    test_a_reset_boss_fight_starts_anew();
     test_the_first_enemy_waits_for_the_plan();
     test_entering_a_room_puts_everything_back();
     test_enemies_reach_the_player_whatever_was_pushed();

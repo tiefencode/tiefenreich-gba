@@ -211,7 +211,7 @@ struct Standing
     bool movable;                                  // a crate or barrel
     bool loose;                                    // moved since the enemies' plan was built
     bool broken;
-    int breaking;                                  // frames for which a broken one still blinks
+    int breaking;                                  // frames for which its splinters still fly
 };
 
 // Where an enemy walks in a cell, from its centre, and the ways to the cells around; no ways without room for it
@@ -296,7 +296,9 @@ private:
     struct Field
     {
         int goal;
+        Vec seen;                                  // where the goal stood when its cell was looked up
         bool first = false;                           // with every crate in its first place, as the plan holds no way
+        bool touches = false;                              // whether an enemy in the goal's cell touches it
         unsigned char distance[cells];
     };
 
@@ -364,8 +366,8 @@ private:
     void _hurt_staff(Staff& staff, int damage);
     bool _touch(const Rect& body, int damage);
     void _check_cleared();
-    void _update_field(Field& field, const Vec& goal);
-    GAME_FAST void _search(Field& field, const Vec& goal, bool first);
+    void _update_field(Field& field, const Vec& goal, bool staff = false);
+    GAME_FAST void _search(Field& field, int goal_cell, bool first);
     [[nodiscard]] const Cell* _map(bool first) const;
     [[nodiscard]] bool _stops_shot(const Vec& position) const;
     [[nodiscard]] bool _reaches(const Vec& from, const Vec& to) const;

@@ -58,7 +58,8 @@ the floor is said in stage 2, Random floor.
   taken up shall stay where it lies.
 - **ROOM-6** Enemies shall walk only through gaps at least 14 px wide and 10 px
   high; the player, as in the original, fits through narrower ones, 12 px wide
-  or 6 px high. Enemies do not follow there. Two barrels in room 02 stand 8 px
+  or 6 px high. Enemies do not follow there,
+  unless a moved crate or barrel makes the gap (PUSH-5). Two barrels in room 02 stand 8 px
   nearer to the wall than in the original, so no large part of the room is out
   of the enemies' reach.
 - **ROOM-7** WHILE a shot passes over a low obstacle, it shall be drawn in front
@@ -66,10 +67,6 @@ the floor is said in stage 2, Random floor.
 
 ### Waves
 
-- **WAVE-1** WHEN the player first enters a room with enemies, its doors shall
-  close and its wave shall start.
-- **WAVE-2** The enemies shall enter one after another through one door, not
-  the one the player came through if the room has another unlocked one.
 - **WAVE-3** WHEN the last enemy dies, the doors shall open and the room's
   reward shall appear once.
 
@@ -137,7 +134,7 @@ the floor is said in stage 2, Random floor.
   GBA: shot, shot impact, player hurt, enemy hurt and death, slimelet death,
   doors closing and opening, unlocking, opening a chest, a sword strike, a drop, pickup,
   healing, staff set, hit, broken (with the original's alarm) and charged again, a landing glob,
-  the boss appearing, shooting and dying, the exit appearing. Zombies groan
+  the boss appearing, shooting and dying, the exit appearing, a crate or barrel breaking. Zombies groan
   every 4 to 8 s, the boss and slimelets every 2 to 4 s.
 - **SOUND-3** Every hit on the player shall be heard: when all channels are
   taken, less important sounds give way first.
@@ -248,7 +245,8 @@ effects; enemy sizes.
 - **CHEST-3** The contents shall land in front of the chest, and an opened
   chest shall stay open.
 - **CHEST-4** Shots shall fly over a chest. Two barrels in room 07 stand 8 px
-  farther from the chest than in the original, whose player pushes them away.
+  farther from the chest than in the original, so it can be reached without
+  pushing.
 - **KEY-1** Keys shall be counted, and the count shall show next to the hearts.
   One key opens one item room or one locked chest.
 - **KEY-2** A run shall start with one key, as in the original. Rooms and
@@ -314,9 +312,6 @@ The rules are the original's. They extend the rules for the staff in stage 1.
 
 ### 2c: Starting the wave
 
-PREP-1 to PREP-3 replace WAVE-1 and WAVE-2. WAVE-3 stays: after the wave the
-doors open.
-
 - **PREP-1** WHEN the player enters a room with enemies that is not cleared
   yet, its doors shall close, and no enemy shall come until the player starts
   the wave. No door glows red as in the original: closed says enough.
@@ -340,7 +335,7 @@ doors open.
   The first enemy comes when the plan is ready; the game goes on meanwhile.
 - **PUSH-4** WHEN an enemy touches a crate or barrel moved after that, it shall
   break at once.
-- **PUSH-5** WHILE the plan holds no way to the target, enemies shall walk as
+- **PUSH-5** WHILE the plan holds no place from which an enemy can touch its target, enemies shall walk as
   if every crate and barrel stood in its first place, and each moved one shall
   break at their touch. So nobody is safe behind crates.
 - **PUSH-6** WHEN an enemy comes in through a door with a crate or barrel in
@@ -358,7 +353,7 @@ doors open.
 - **PUSH-11** Pushing shall make no sound.
 - **PUSH-12** WHEN the player resets the room in the pause, also during a wave
   or the boss fight, the room shall start anew as on entering it, with the
-  player where they came in, in the first room its middle. A cleared room
+  player where they last came in; at the start of a run that is the middle. A cleared room
   stays cleared; hearts, keys, items, opened chests and what lies on the floor
   stay as they are.
 

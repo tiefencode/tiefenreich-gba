@@ -388,6 +388,39 @@ namespace
         return best;
     }
 
+    // The nearest cell from which an enemy touches a goal that reaches so far from its middle, -1 for none
+    [[nodiscard]] int touching_cell(const Cell* map, const Vec& goal, int half_width, int half_height)
+    {
+        const int cell = cell_of(goal);
+        int best = -1;
+        int nearest = far_away;
+
+        for(int row = cell / columns - 2; row <= cell / columns + 2; ++row)
+        {
+            for(int column = cell % columns - 2; column <= cell % columns + 2; ++column)
+            {
+                const int i = row * columns + column;
+
+                if(row < 0 || row >= rows || column < 0 || column >= columns || ! map[i].ways)
+                {
+                    continue;
+                }
+
+                const Vec place = point_of(map, i);
+                const int distance = distance_squared(place, goal);
+
+                if(distance < nearest && absolute(place.x - goal.x) < (half_width + enemy_walk_half_width) * unit &&
+                        absolute(place.y - goal.y) < (half_height + enemy_walk_half_height) * unit)
+                {
+                    nearest = distance;
+                    best = i;
+                }
+            }
+        }
+
+        return best;
+    }
+
     [[nodiscard]] bool was_moved(const Standing& obstacle, const Obstacle& first)
     {
         return obstacle.footprint.x != first.footprint.x || obstacle.footprint.y != first.footprint.y;
@@ -730,6 +763,11 @@ void World::step(const Input& input)
         return;
     }
 
+    for(Standing& obstacle : obstacles)
+    {
+        obstacle.breaking -= obstacle.breaking > 0;
+    }
+
     if(player.dead)
     {
         ++player.dead;
@@ -759,11 +797,6 @@ void World::step(const Input& input)
     _step_chest();
     _step_pickups();
     _step_doors();
-
-    for(Standing& obstacle : obstacles)
-    {
-        obstacle.breaking -= obstacle.breaking > 0;
-    }
 }
 
 void World::release_staff_button()
@@ -1863,13 +1896,15 @@ void World::_chase(int index)
 
     if(! enemy.direct)
     {
-        _update_field(field, goal);
+        _update_field(field, goal, staff >= 0);
     }
 
-    enemy.breaks = ! enemy.direct && field.first;
     const int here = cell_of(enemy.position);
     const int from = open_cell(_map(field.first), enemy.position);
     const int next = from == here ? next_of(from) : from;
+    // In a spot no cell leads to, such as where a crate stood at first, the last step goes straight at the goal
+    const bool last = ! enemy.direct && from == field.goal && ! field.touches;
+    enemy.breaks = last || (! enemy.direct && field.first);
 
     // Cut off since the distances were worked out: they are due again
     if(! enemy.direct && ! field.first && field.distance[from] == unreachable)
@@ -1900,7 +1935,7 @@ void World::_chase(int index)
         enemy.way = place_of(next);
     }
 
-    const Vec target = enemy.direct ? goal : enemy.way;
+    const Vec target = enemy.direct || last ? goal : enemy.way;
     Vec movement = towards(enemy.position, target, speed_of(enemy));
 
     // Close behind another one it falls back, or the two would hold each other up
@@ -1937,14 +1972,18 @@ void World::_chase(int index)
 
     _slide(enemy.position, movement, enemy_walk_half_width, enemy_walk_half_height);
 
-    if(enemy.position.x != before.x || enemy.position.y != before.y)
+    const bool leads = absolute(movement.x) >= absolute(movement.y);
+
+    if(leads ? enemy.position.x != before.x : enemy.position.y != before.y)
     {
         return;
     }
 
-    // Caught on a corner by less than a pixel: the slow axis rounds to zero, so close it at full speed
-    _slide(enemy.position, { limited(target.x - before.x, -enemy_speed, enemy_speed),
-                             limited(target.y - before.y, -enemy_speed, enemy_speed) },
+    // Caught on a corner: the slow axis creeps or rounds to zero, so close it at full speed
+    const int speed = speed_of(enemy);
+    enemy.position = before;
+    _slide(enemy.position, { leads ? 0 : limited(target.x - before.x, -speed, speed),
+                             leads ? limited(target.y - before.y, -speed, speed) : 0 },
            enemy_walk_half_width, enemy_walk_half_height);
 
     // Still caught: take the way round cell by cell for a while
@@ -1955,36 +1994,55 @@ void World::_chase(int index)
     }
 }
 
-// Distances to a goal, redone when it changes cells, one field per frame. Where the plan leaves an enemy no way,
+// Distances to a goal, redone when it changes cells, one field per frame. Where the plan leaves no way to touch it,
 // they count as if every crate stood in its first place.
-void World::_update_field(Field& field, const Vec& goal)
+void World::_update_field(Field& field, const Vec& goal, bool staff)
 {
-    const int goal_cell = open_cell(_plan, goal);
+    if((goal.x == field.seen.x && goal.y == field.seen.y && field.goal >= 0) || (_field_updated && field.goal >= 0))
+    {
+        return;
+    }
 
-    if(goal_cell == field.goal || (_field_updated && field.goal >= 0))
+    const int half_width = staff ? staff_half_width : player_half_width;
+    const int half_height = staff ? staff_half_height : player_half_height;
+    int goal_cell = touching_cell(_plan, goal, half_width, half_height);
+    int first_cell = goal_cell;
+    bool first = false;
+
+    if(goal_cell < 0)
+    {
+        first_cell = touching_cell(_map(true), goal, half_width, half_height);
+        first = first_cell >= 0;
+        goal_cell = first ? first_cell : open_cell(_plan, goal);
+    }
+
+    field.seen = goal;
+    field.touches = first_cell >= 0;
+
+    if(goal_cell == field.goal && (field.first || ! first))
     {
         return;
     }
 
     _field_updated = true;
     field.goal = goal_cell;
-    _search(field, goal, false);
+    _search(field, goal_cell, first);
 
     for(const Enemy& enemy : enemies)
     {
-        if(enemy.state == EnemyState::chasing && field.distance[open_cell(_plan, enemy.position)] == unreachable)
+        if(! first && enemy.state == EnemyState::chasing && field.distance[open_cell(_plan, enemy.position)] == unreachable)
         {
-            _search(field, goal, true);
+            first_cell = touching_cell(_map(true), goal, half_width, half_height);
+            _search(field, first_cell < 0 ? open_cell(_map(true), goal) : first_cell, true);
             return;
         }
     }
 }
 
 // Breadth-first from the goal's cell
-void World::_search(Field& field, const Vec& goal, bool first)
+void World::_search(Field& field, int goal_cell, bool first)
 {
     const Cell* map = _map(first);
-    const int goal_cell = open_cell(map, goal);
     field.first = first;
 
     for(unsigned char& distance : field.distance)

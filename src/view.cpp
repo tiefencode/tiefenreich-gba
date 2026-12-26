@@ -787,7 +787,7 @@ void View::_draw_bursts(const game::World& world)
         ++bursts;
     }
 
-    for(int i = bursts; i < stage.dust.size() && stage.dust[i].visible(); ++i)
+    for(int i = bursts; i < stage.dust.size(); ++i)
     {
         stage.dust[i].set_visible(false);
     }
