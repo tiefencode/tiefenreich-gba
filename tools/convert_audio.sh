@@ -51,6 +51,12 @@ boss_appears boss_1_text.ogg
 boss_shot boss_1_shoot.ogg
 boss_dies boss_1_dead.ogg
 glob_splat slime_splat_1.ogg
+rat_idle_1 boss_rat_idle_1.ogg
+rat_idle_2 boss_rat_idle_2.ogg
+rat_shot boss_rat_attack.ogg
+rat_dies boss_rat_die.ogg
+ratling_dies ratling_dies.ogg
+bag_split bag_split_1.ogg
 obstacle_break obstacle_break_1.ogg
 menu menu_bonk_1.ogg
 LIST

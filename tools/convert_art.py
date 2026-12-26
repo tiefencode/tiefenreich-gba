@@ -294,6 +294,21 @@ def orb(core, ring, rim):
     return result
 
 
+def water_drop():
+    """A drop falling from the ceiling and its splash in three steps."""
+    pale, blue = (222, 247, 255), (115, 165, 255)
+    dots = (((3, 3, blue), (4, 3, blue), (3, 4, pale), (4, 4, pale), (3, 5, pale), (4, 5, blue)),
+            ((2, 6, blue), (3, 5, pale), (4, 5, pale), (5, 6, blue)),
+            ((1, 4, pale), (3, 3, blue), (4, 2, pale), (6, 4, blue), (3, 7, blue)),
+            ((0, 6, blue), (2, 4, pale), (5, 3, blue), (7, 6, pale)))
+    frames = []
+    for frame in dots:
+        frames.append([[None] * 8 for _ in range(8)])
+        for x, y, colour in frame:
+            frames[-1][y][x] = colour
+    return frames
+
+
 def slash(direction, width):
     """The arc of a sword strike, a shader-like drawing in the original: a white band with a coloured rim."""
     result = [[None] * 32 for _ in range(32)]
@@ -429,6 +444,14 @@ def main():
     write_sprite("slimelet", slimelet, (32, 32), palette)
     write_sprite("glob", glob, (16, 16), palette)
 
+    rat = cells(half("bosses/rat_boss.png"), 64, 64)
+    ratling = [place(c, 32, 32) for c in cells(half("enemies/ratling.png"), 24, 16)]
+    bag = [place(half("enemies/projectiles/plague_bag.png"), 32, 32, bottom=False)]
+    palette = shared_palette([rat, ratling, bag])
+    write_sprite("rat", rat, (64, 64), palette)
+    write_sprite("ratling", ratling, (32, 32), palette)
+    write_sprite("bag", bag, (32, 32), palette)
+
     hearts = [place(half(f"ui/heart_{state}.png"), 16, 16, bottom=False) for state in ("empty", "half", "full")]
     drops = [place(half(f"pickups/{name}.png"), 16, 16, bottom=False) for name in ("heart_half", "heart", "key", "crystal")]
     key = [place(half("ui/key.png"), 16, 16, bottom=False)]
@@ -451,7 +474,9 @@ def main():
     palette = shared_palette([staff])
     write_sprite("staff", staff, (16, 32), palette)
     slashes = [slash(direction, width) for direction in ((1, 0), (0, 1)) for width in (5, 3)]
-    palette = shared_palette([purple, slime, red, health, slashes])
+    drops_of_water = water_drop()
+    palette = shared_palette([purple, slime, red, health, slashes, drops_of_water])
+    write_sprite("drop", drops_of_water, (8, 8), palette)
     write_sprite("slash", slashes, (32, 32), palette)
     write_sprite("shot", purple, (8, 8), palette)
     write_sprite("enemy_shot", slime + red, (8, 8), palette)
@@ -505,7 +530,8 @@ def main():
     def solid(picture):
         return [[p or (0, 0, 0) for p in row] for row in picture]
 
-    write_background("room", solid(halve(read_png(assets / "rooms/depths/background.png"))), 512)
+    for theme in ("depths", "cistern"):
+        write_background(f"room_{theme}", solid(halve(read_png(assets / f"rooms/{theme}/background.png"))), 512)
     title = solid(resize(read_png(assets / "ui/title_background.png"), 284, 160))
     title = [row[22:262] for row in title]
     paste(title, resize(read_png(assets / "ui/title.png"), 216, 72), 12, 2)

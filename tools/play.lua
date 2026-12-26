@@ -4,7 +4,7 @@ local COLUMNS, ROWS = 35, 17
 local SIDES = { [0] = "up", "right", "down", "left" }
 local frame, pressed = 0, 0
 local log = io.open(dir .. "log.txt", "w")
-local taken = {}
+local taken, last_level = {}, -1
 
 local function int(offset)
     local value = emu:read32(game + offset)
@@ -16,11 +16,12 @@ local function px(offset) return int(offset) // 256, int(offset + 4) // 256 end
 local function shot(name)
     if not taken[name] then
         taken[name] = true
-        emu:screenshot(dir .. name .. ".png")
+        emu:screenshot(dir .. "floor" .. last_level + 1 .. "_" .. name .. ".png")
     end
 end
 
 local function room_field(room, field) return at.rooms + room * at.room_size + field end
+local function boss_room() return int(at.boss_room) end
 local function layout_of(room) return int(room_field(room, 0)) end
 
 local function cell(x, y)
@@ -130,7 +131,7 @@ end
 
 -- The side of the first door on the way to the nearest room still to clear, the boss last
 local function next_side(from)
-    if from == at.boss_room then return SIDES[emu:read8(game + at.exit)] end
+    if from == boss_room() then return SIDES[emu:read8(game + at.exit)] end
     local first, queue, head, boss = { [from] = -1 }, { from }, 1, nil
     while queue[head] do
         local room = queue[head]
@@ -140,7 +141,7 @@ local function next_side(from)
             local n = int(room_field(room, at.next) + 4 * side)
             if n >= 0 and first[n] == nil then
                 local start = room == from and side or first[room]
-                if n == at.boss_room then
+                if n == boss_room() then
                     boss = start
                 elseif emu:read8(game + room_field(n, at.locked)) == 0 or int(at.keys) > 0 then
                     first[n] = start
@@ -249,9 +250,10 @@ local places, at_room, burst, resumed = {}, -1, -100, -100
 local helped = 0
 local stood, last_x, last_y = 0, 0, 0
 local last_missed, last_events = 0, 0
--- The worst cases of the acceptance, forced or waited for: a blue wave of three with a mage, four slimelets with a ring, the fullest pause
-local FORCED = 1 << 8 | 1 << 9 | 1 << 10
-local most_enemies, seen_ring, pause_frame = 0, false, 0
+-- The worst cases of the acceptance, forced or waited for: a blue wave of three with a mage, four slimelets with a ring, four
+-- ratlings with bags, the fullest pause
+local FORCED = 1 << 8 | 1 << 9 | 1 << 10 | 1 << 11 | 1 << 12
+local most_enemies, seen_ring, seen_bags, burst_bags, pause_frame = 0, false, false, nil, 0
 local function on_frame()
     if over then return end
     frame = frame + 1
@@ -272,6 +274,21 @@ local function on_frame()
     if frame == resumed + 40 then shot("reset") end
     if int(at.found_left) == 100 then shot("named" .. frame) end
     local screen, mask = emu:read8(game + at.screen), 0
+    local level = int(at.level)
+    if burst_bags and frame == burst_bags + 12 then shot("bags") end
+    if screen == 1 and level ~= last_level and int(at.transition) == 0 then
+        if first_level > level then
+            -- A shorter run on a later floor
+            emu:write32(game + at.level, first_level - 1)
+            emu:write8(game + at.climbs, 1)
+            emu:write32(game + at.transition, 20)
+            return
+        end
+        log:write(string.format("frame %d: floor %d\n", frame, level + 1))
+        last_level, prepared, at_room = level, -1, -1
+        taken = {}
+        shot("start")
+    end
     if frame % 1200 == 0 then
         local x, y = px(at.player)
         log:write(string.format("frame %d screen %d room %d layout %d player %d,%d staffs %d wave %d enemies %d pad %d keys %d\n",
@@ -304,8 +321,8 @@ local function on_frame()
             local function value(i) return emu:read32(probe + 4 * i) end
             log:write(string.format("playing: highest load %d %% in room %d with %d enemy shots and events %x, mean %.1f %%, missed %d of %d frames\n",
                 value(0), value(5), value(6), value(7), value(1) / value(2), value(3), value(2)))
-            log:write(string.format("seen: %d enemies at once, ring among four slimelets %s, pause %s\n", most_enemies,
-                tostring(seen_ring), tostring(taken["pause"])))
+            log:write(string.format("seen: %d enemies at once, ring among four slimelets %s, bags among four ratlings " .. tostring(seen_bags) .. ", pause %s\n", most_enemies,
+                tostring(seen_ring), tostring(pause_frame > 65)))
             log:write(string.format("crates: pushed in %d frames, %d broken, boxed in %s, at most %d frames from the door to the first enemy, jammed ones removed %d times\n",
                 pushed, broken, tostring(boxed), longest_delay, helped))
             log:write(string.format("hurt sound: played on %d of %d hits\n", hits_heard, hits))
@@ -332,13 +349,15 @@ local function on_frame()
         local room = int(at.room)
         local ex, ey, count = nearest_enemy(x, y)
         local standing, near = staffs(x, y)
-        local fights_boss = room == at.boss_room
-        -- The worst case of the acceptance: three staffs with a fan of far shots
+        local fights_boss = room == boss_room()
+        -- The worst case of the acceptance: three staffs with a fan of far shots that bounce and pierce
         emu:write32(game + at.staffs_owned, 3)
         emu:write32(game + at.items, int(at.items) | FORCED)
         emu:write32(game + at.stats + at.fire_interval, 48)
         emu:write32(game + at.stats + at.range, 140 * 256)
         emu:write8(game + at.stats + at.fans, 1)
+        emu:write8(game + at.stats + at.bounces, 1)
+        emu:write8(game + at.stats + at.pierces, 1)
         if count >= 3 then shot("wave" .. room) end
         if count > most_enemies then most_enemies = count end
         if int(at.wave_left) == 3 then
@@ -370,7 +389,15 @@ local function on_frame()
             local left = int(at.countdown)
             if left == 176 or left == 150 or left == 90 or left == 30 then shot("count" .. left) end
         elseif ex or int(at.wave_left) > 0 then
-            if fights_boss and not seen_ring then
+            if fights_boss and level == 1 and not seen_bags then
+                -- Summon until four ratlings live, then bags among them
+                emu:write32(game + at.boss_hit_points, 1400)
+                if int(at.boss_attacking) > 17 then emu:write8(game + at.boss_attack, count >= 4 and 2 or 3) end
+                if int(at.boss_attacking) == 10 and emu:read8(game + at.boss_attack) == 2 and count >= 4 then
+                    seen_bags = true
+                    burst_bags = frame
+                end
+            elseif fights_boss and level == 0 and not seen_ring then
                 -- Summon until four slimelets live, then a ring among them
                 emu:write32(game + at.boss_hit_points, 1000)
                 if int(at.boss_attacking) > 17 then emu:write8(game + at.boss_attack, count >= 4 and 1 or 3) end
@@ -443,7 +470,7 @@ local function on_frame()
     end
     emu:setKeys(mask)
     last_keys = mask
-    if frame == 30000 then
+    if frame == 60000 then
         over = true
         shot("stuck")
         finish("gave up in room " .. int(at.room))

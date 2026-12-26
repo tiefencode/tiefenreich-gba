@@ -21,9 +21,12 @@ int main()
     FIELD("keys", world.keys);
     FIELD("found_left", world.found_left);
     FIELD("events", events);
+    FIELD("level", world.level);
+    FIELD("climbs", world._climbs);
     FIELD("rooms", world.floor.rooms);
+    FIELD("boss_room", world.floor.boss);
     FIELD("exit", world.floor.exit);
-    FIELD("boss", world.boss);
+    FIELD("boss", world.boss.state);
     FIELD("boss_position", world.boss.position);
     FIELD("boss_hit_points", world.boss.hit_points);
     FIELD("boss_attacking", world.boss.attacking);
@@ -46,13 +49,13 @@ int main()
     std::printf("max_obstacles = %d, obstacle_size = %zu, footprint = %zu, movable = %zu, broken = %zu,\n", max_obstacles,
                 sizeof(Standing), offsetof(Standing, footprint), offsetof(Standing, movable), offsetof(Standing, broken));
     std::printf("staff_size = %zu, staff_position = %zu,\n", sizeof(Staff), offsetof(Staff, position));
-    std::printf("fire_interval = %zu, range = %zu, fans = %zu,\n", offsetof(Stats, fire_interval), offsetof(Stats, range),
-                offsetof(Stats, fans));
+    std::printf("fire_interval = %zu, range = %zu, fans = %zu, bounces = %zu, pierces = %zu,\n", offsetof(Stats, fire_interval),
+                offsetof(Stats, range), offsetof(Stats, fans), offsetof(Stats, bounces), offsetof(Stats, pierces));
     std::printf("room_size = %zu, next = %zu, locked = %zu, cleared = %zu, chest = %zu, loot = %zu,\n", sizeof(Room),
                 offsetof(Room, next), offsetof(Room, locked), offsetof(Room, cleared), offsetof(Room, chest),
                 offsetof(Room, loot));
     std::printf("pickup_size = %zu, pickup_position = %zu,\n", sizeof(Pickup), offsetof(Pickup, position));
-    std::printf("boss_room = %d,\nchests = { ", boss_room);
+    std::printf("levels = %d,\nchests = { ", level_count);
 
     for(int i = 0; i < layout_count; ++i)
     {

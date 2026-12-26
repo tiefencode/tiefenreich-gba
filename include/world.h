@@ -188,6 +188,12 @@ struct EnemyShot
 enum class EnemyKind : unsigned char { zombie, warrior, mage, slimelet, ratling };
 // Yellow is fast, red hits hard, another one stands up after blue
 enum class EnemyColour : unsigned char { none, yellow, red, blue };
+// Summoned by a boss
+[[nodiscard]] constexpr bool is_helper(EnemyKind kind)
+{
+    return kind == EnemyKind::slimelet || kind == EnemyKind::ratling;
+}
+
 enum class EnemyState : unsigned char { none, entering, chasing, dying };
 
 struct Enemy

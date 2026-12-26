@@ -38,6 +38,7 @@ private:
         bn::sprite_ptr boss_shadow;
         bn::sprite_ptr key;
         bn::sprite_ptr number;                     // of the countdown before a wave
+        bn::sprite_ptr drop;                       // of water, falling now and then
         bn::vector<bn::sprite_ptr, max_hearts> hearts;
         bn::vector<bn::sprite_ptr, game::max_staffs> staffs;
         bn::vector<bn::sprite_ptr, game::max_staffs> crystals;
@@ -53,7 +54,10 @@ private:
         bn::vector<bn::sprite_ptr, max_bursts * burst_splinters> splinters;
         bool globs[game::max_enemy_shots] = {};
         int room = -1;
-        int named = -1;                            // the item whose text shows
+        int level = -1;
+        game::Vec drop_spot;
+        int drop_age = 0;                          // frames since it began to fall, below 0 until the next one
+        int named = -1;                            // the item or floor whose text shows
         int icons = -1;                            // the hearts and crystals that show
         int bursts = 0;
         int counts = -1;                           // the keys and hearts that show
@@ -77,11 +81,13 @@ private:
     void _draw_map(const game::World& world);
     void _draw_world(const game::World& world);
     void _draw_room(const game::World& world);
+    void _make_background(const game::World& world);
+    void _draw_drop(const game::World& world);
     void _draw_bursts(const game::World& world);
     void _draw_player(const game::World& world);
     void _draw_enemies(const game::World& world);
     void _draw_boss(const game::World& world);
     void _draw_shots(const game::World& world);
     void _draw_status(const game::World& world);
-    void _play(unsigned events);
+    void _play(unsigned events, int level);
 };

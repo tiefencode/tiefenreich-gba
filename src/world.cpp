@@ -437,12 +437,6 @@ namespace
         return enemy.state == EnemyState::entering || enemy.state == EnemyState::chasing;
     }
 
-    // Of a boss, summoned by it
-    [[nodiscard]] bool is_helper(EnemyKind kind)
-    {
-        return kind == EnemyKind::slimelet || kind == EnemyKind::ratling;
-    }
-
     [[nodiscard]] bool is_skeleton(const Enemy& enemy)
     {
         return enemy.kind == EnemyKind::warrior || enemy.kind == EnemyKind::mage;
@@ -2026,9 +2020,9 @@ void World::_chase(int index)
 
     const Vec before = enemy.position;
     const Side side = facing_of(movement, enemy.facing);
-    const bool level = enemy.facing == Side::left || enemy.facing == Side::right;
-    const int along = absolute(level ? movement.x : movement.y);
-    const int across = absolute(level ? movement.y : movement.x);
+    const bool sideways = enemy.facing == Side::left || enemy.facing == Side::right;
+    const int along = absolute(sideways ? movement.x : movement.y);
+    const int across = absolute(sideways ? movement.y : movement.x);
 
     // On a slant it keeps its facing until the other axis clearly leads
     if(side == opposite(enemy.facing) || across > along + along / 2)
