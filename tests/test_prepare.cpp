@@ -589,13 +589,19 @@ static void test_nothing_breaks_in_a_room_left_as_it_is()
 
 // --- resetting the room
 
-static void choose(Game& game, int choice)
+static void confirm(Game& game, int downs)
+{
+    for(int i = 0; i < downs; ++i) { run(game, 1); run(game, 1, "d"); }
+    run(game, 1);
+    run(game, 1, "a");
+}
+
+static void choose(Game& game, int choice, int debug = 0)
 {
     run(game, 1);
     run(game, 1, "s");
-    for(int i = 0; i < choice; ++i) { run(game, 1); run(game, 1, "d"); }
-    run(game, 1);
-    run(game, 1, "a");
+    confirm(game, choice);
+    if(choice == 4) confirm(game, debug);
     CHECK(game.screen == Screen::playing);
     run(game, 2 * fade_frames + 1);
 }
@@ -693,7 +699,7 @@ static void test_the_debug_menu_leads_to_the_boss()
         if(! well) game.world.start(3);
         run(game, fade_frames);
         CHECK(game.world.in_well == well);
-        choose(game, 4);
+        choose(game, 4, 0);
         const World& world = game.world;
         CHECK(! world.in_well && world.layout().item == false && world.floor.rooms[world.room].layout == boss_layout);
         CHECK(world.boss.state == BossState::fighting);
@@ -716,7 +722,7 @@ static void test_the_debug_menu_kills_all_enemies()
     run(game, 1, "s");
     run(game, fade_frames);
     // The well has none and is not cleared by it
-    choose(game, 5);
+    choose(game, 4, 1);
     CHECK(game.world.in_well && ! game.world.floor.rooms[start_room].cleared);
     // Before the wave, during it with a blue enemy, and the boss with a slimelet
     for(int i = 0; i < 3; ++i)
@@ -736,7 +742,7 @@ static void test_the_debug_menu_kills_all_enemies()
             put_enemy(world, EnemyKind::slimelet, at(160, 40));
         }
         CHECK(world.combat());
-        choose(game, 5);
+        choose(game, 4, 1);
         CHECK(! world.combat() && world.floor.rooms[0].cleared);
         run(game, 200);
         CHECK(! living(world) && world.boss.state == BossState::none);
@@ -759,7 +765,7 @@ static void test_the_debug_menu_leads_to_every_floor()
         world.floor.rooms[start_room].cleared = true;
         const unsigned items = world.items;
         const int level = i % level_count;
-        choose(game, 6 + level);
+        choose(game, 4, 2 + level);
         CHECK(! world.in_well && world.level == level && world.room == start_room);
         CHECK(world.waiting && ! world.floor.rooms[start_room].cleared);
         CHECK(world.player.position.x == at(160, 98).x && world.player.position.y == at(160, 98).y);
@@ -767,17 +773,42 @@ static void test_the_debug_menu_leads_to_every_floor()
     }
 }
 
-static void test_the_pause_goes_round_past_the_debug_menu()
+static void test_the_debug_menu_leads_back_to_the_pause()
 {
     static Game game;
     run(game, 1, "s");
     run(game, fade_frames);
-    choose(game, 6 + level_count);
+    // The pause goes round past its entry
+    choose(game, 5);
     CHECK(game.world.in_well);
+    run(game, 1);
     run(game, 1, "s");
     run(game, 1);
     run(game, 1, "u");
-    CHECK(game.choice == 5 + level_count);
+    CHECK(game.choice == choice_debug);
+    // Its last entry leads back, reached downwards, upwards past the first, and by B from anywhere
+    confirm(game, 0);
+    CHECK(game.choice == choice_boss);
+    confirm(game, 2 + level_count);
+    CHECK(game.screen == Screen::paused && game.choice == choice_debug);
+    confirm(game, 0);
+    run(game, 1);
+    run(game, 1, "u");
+    CHECK(game.choice == choice_back);
+    run(game, 1);
+    run(game, 1, "d");
+    CHECK(game.choice == choice_boss);
+    run(game, 1);
+    run(game, 1, "b");
+    CHECK(game.screen == Screen::paused && game.choice == choice_debug);
+    run(game, 1);
+    run(game, 1, "b");
+    CHECK(game.screen == Screen::paused && game.choice == choice_debug);
+    // Start goes on with the game from here, too
+    confirm(game, 0);
+    run(game, 1);
+    run(game, 1, "s");
+    CHECK(game.screen == Screen::playing && game.world.in_well);
 }
 
 int main()
@@ -785,7 +816,7 @@ int main()
     test_the_debug_menu_leads_to_the_boss();
     test_the_debug_menu_kills_all_enemies();
     test_the_debug_menu_leads_to_every_floor();
-    test_the_pause_goes_round_past_the_debug_menu();
+    test_the_debug_menu_leads_back_to_the_pause();
     test_the_pause_resets_the_room_and_the_player();
     test_a_reset_first_room_puts_the_player_into_its_middle();
     test_no_enemy_comes_until_the_player_starts_the_wave();

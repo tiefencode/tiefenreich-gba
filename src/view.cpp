@@ -632,32 +632,37 @@ void View::_write(const game::Game& game)
         break;
 
     case game::Screen::paused:
-    {
-        constexpr int top = game::debug_menu ? -66 : -38;
-        _text.generate(0, top, "PAUSE", _text_sprites);
-        _text.generate(0, top + 28, game.choice == 0 ? "> Weiter <" : "Weiter", _text_sprites);
-        _text.generate(0, top + 46, game.choice == 1 ? "> Karte <" : "Karte", _text_sprites);
-        _text.generate(0, top + 64, game.choice == 2 ? "> Raum zurücksetzen <" : "Raum zurücksetzen", _text_sprites);
-        _text.generate(0, top + 82, game.choice == 3 ? "> Zum Titel <" : "Zum Titel", _text_sprites);
-
-        if(game::debug_menu)
+        if(game::debug_menu && game.choice >= game::choice_boss)
         {
             const int level = game.choice - game::choice_floor;
             bn::string<16> floor("Etage wählen");
 
-            if(level >= 0)
+            if(level >= 0 && level < game::level_count)
             {
                 floor = "> Etage ";
                 floor += bn::to_string<2>(level + 1);
                 floor += " <";
             }
 
-            _text.generate(0, top + 100, game.choice == game::choice_boss ? "> Bossraum <" : "Bossraum", _text_sprites);
-            _text.generate(0, top + 118, game.choice == game::choice_kill ? "> Alle töten <" : "Alle töten", _text_sprites);
-            _text.generate(0, top + 136, floor, _text_sprites);
+            _text.generate(0, -38, "DEBUG", _text_sprites);
+            _text.generate(0, -10, game.choice == game::choice_boss ? "> Bossraum <" : "Bossraum", _text_sprites);
+            _text.generate(0, 8, game.choice == game::choice_kill ? "> Alle töten <" : "Alle töten", _text_sprites);
+            _text.generate(0, 26, floor, _text_sprites);
+            _text.generate(0, 44, game.choice == game::choice_back ? "> Zurück <" : "Zurück", _text_sprites);
+            break;
+        }
+
+        _text.generate(0, -38, "PAUSE", _text_sprites);
+        _text.generate(0, -10, game.choice == 0 ? "> Weiter <" : "Weiter", _text_sprites);
+        _text.generate(0, 8, game.choice == 1 ? "> Karte <" : "Karte", _text_sprites);
+        _text.generate(0, 26, game.choice == 2 ? "> Raum zurücksetzen <" : "Raum zurücksetzen", _text_sprites);
+        _text.generate(0, 44, game.choice == 3 ? "> Zum Titel <" : "Zum Titel", _text_sprites);
+
+        if(game::debug_menu)
+        {
+            _text.generate(0, 62, game.choice == game::choice_debug ? "> Debug <" : "Debug", _text_sprites);
         }
         break;
-    }
 
     case game::Screen::map:
         _text.generate(0, -66, "Karte", _text_sprites);
