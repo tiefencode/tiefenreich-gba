@@ -279,6 +279,7 @@ public:
     void go_to_boss();
     void kill_all();
     void go_to_floor(int next);
+    void lay_down(Item item);
 
     // The staff button counts again only after it was let go
     void release_staff_button();
@@ -385,7 +386,7 @@ private:
     void _step_chest();
     void _step_doors();
     [[nodiscard]] Item _draw_item();
-    void _drop(PickupKind kind, int x, int y);
+    Pickup& _drop(PickupKind kind, int x, int y);
     void _shoot(const Vec& from, const Vec& velocity, int lift);
     void _swing();
     [[nodiscard]] bool _strikes(const Rect& hurtbox) const;
@@ -418,9 +419,9 @@ constexpr bool debug_menu = false;
 constexpr bool debug_menu = true;
 #endif
 
-// What the pause offers, in its order, then the debug menu behind its last entry with one choice for each floor
+// What the pause offers, in its order, then the debug menu behind its last entry
 enum PauseChoice { choice_continue, choice_map, choice_reset, choice_title, choice_debug,
-                   choice_boss, choice_kill, choice_floor, choice_back = choice_floor + level_count };
+                   choice_boss, choice_kill, choice_floor, choice_item, choice_back };
 
 enum class Screen : unsigned char { title, playing, paused, map, ending, story };
 
@@ -434,6 +435,8 @@ public:
 
     Screen screen = Screen::title;
     int choice = 0;                                // in the pause, a PauseChoice
+    int chosen_level = 0;                          // in the debug menu
+    int chosen_item = 0;                           // there, in items_by_name
     unsigned events = 0;
     World world;
 

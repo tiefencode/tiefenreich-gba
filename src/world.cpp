@@ -979,6 +979,28 @@ void World::go_to_floor(int next)
     _transition = fade_frames;
 }
 
+// In the middle of the room or near it
+void World::lay_down(Item item)
+{
+    events = 0;
+
+    if(_transition || player.dead || in_well)
+    {
+        return;
+    }
+
+    // One item at a time, as each needs a palette of its own
+    for(Pickup& pickup : floor.rooms[room].loot)
+    {
+        pickup.kind = pickup.kind == PickupKind::item ? PickupKind::none : pickup.kind;
+    }
+
+    // Not dropped as an item, which would be a random one
+    Pickup& pickup = _drop(PickupKind::key, door_x, door_y);
+    pickup.kind = PickupKind::item;
+    pickup.item = item;
+}
+
 void World::_track_direction(Side direction, bool held)
 {
     const int index = int(direction);
@@ -1545,12 +1567,13 @@ Item World::_draw_item()
     return Item(item);
 }
 
-// Lays something on the free place nearest to a point, where the player can walk to but does not stand
-void World::_drop(PickupKind kind, int x, int y)
+// Lays something on the free place nearest to a point, where the player can walk to but does not stand. In a room full
+// of loot, as the debug menu can make it, the first thing gives way.
+Pickup& World::_drop(PickupKind kind, int x, int y)
 {
     _update_field(_player_field, player.position);
     const Rect body = body_at(player.position, player_half_width, player_half_height);
-    Pickup* free = nullptr;
+    Pickup* free = floor.rooms[room].loot;
     int nearest = far_away;
     int place = cell_of(player.position);
 
@@ -1591,6 +1614,7 @@ void World::_drop(PickupKind kind, int x, int y)
 
     *free = { kind, kind == PickupKind::item ? _draw_item() : Item(), centre_of(place) };
     events |= event_item_drops;
+    return *free;
 }
 
 // The wave starts at the first door the player comes near; the one behind counts only after leaving it
@@ -2701,6 +2725,14 @@ void Game::step(const Input& input)
             events = event_menu;
         }
 
+        if((choice == choice_floor || choice == choice_item) && ((input.left && ! _last.left) || (input.right && ! _last.right)))
+        {
+            int& chosen = choice == choice_floor ? chosen_level : chosen_item;
+            const int count = choice == choice_floor ? level_count : item_count;
+            chosen = (chosen + (input.left ? count - 1 : 1)) % count;
+            events = event_menu;
+        }
+
         if(choice >= choice_boss && ((input.shoot && ! _last.shoot) || (choice == choice_back && confirm && ! start)))
         {
             choice = choice_debug;
@@ -2724,6 +2756,7 @@ void Game::step(const Input& input)
         if(! start && choice == choice_debug)
         {
             choice = choice_boss;
+            chosen_level = world.level;
             break;
         }
 
@@ -2741,9 +2774,13 @@ void Game::step(const Input& input)
             {
                 world.kill_all();
             }
+            else if(choice == choice_floor)
+            {
+                world.go_to_floor(chosen_level);
+            }
             else
             {
-                world.go_to_floor(choice - choice_floor);
+                world.lay_down(items_by_name[chosen_item]);
             }
 
             events |= world.events;

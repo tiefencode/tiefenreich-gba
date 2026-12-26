@@ -80,6 +80,8 @@ private:
     bn::optional<bn::sprite_ptr> _falling;         // the figure in the shaft of the story
     game::Screen _screen = game::Screen::playing;
     int _choice = 0;
+    int _chosen_level = 0;
+    int _chosen_item = 0;
     int _picture = 0;                              // of the story
     int _clock = 0;
     int _stillness = 0;                            // frames the pause has drained the room's colours

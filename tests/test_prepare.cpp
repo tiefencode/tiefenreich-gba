@@ -765,11 +765,103 @@ static void test_the_debug_menu_leads_to_every_floor()
         world.floor.rooms[start_room].cleared = true;
         const unsigned items = world.items;
         const int level = i % level_count;
-        choose(game, 4, 2 + level);
+        const int before = world.level;
+        run(game, 1);
+        run(game, 1, "s");
+        confirm(game, 4);
+        CHECK(game.chosen_level == before);
+        for(int j = 0; j < 2; ++j) { run(game, 1); run(game, 1, "d"); }
+        // Both ways lead around the ends
+        const bool right = i % 3;
+        const int steps = (right ? level - before + level_count : before - level + level_count) % level_count;
+        for(int j = 0; j < steps; ++j) { run(game, 1); run(game, 3, right ? "r" : "l"); }
+        CHECK(game.choice == choice_floor && game.chosen_level == level);
+        confirm(game, 0);
+        CHECK(game.screen == Screen::playing);
+        run(game, 2 * fade_frames + 1);
         CHECK(! world.in_well && world.level == level && world.room == start_room);
         CHECK(world.waiting && ! world.floor.rooms[start_room].cleared);
         CHECK(world.player.position.x == at(160, 98).x && world.player.position.y == at(160, 98).y);
         CHECK(world.items == items && world.keys == 2 && world.player.half_hearts == 3 && world.staffs_owned == 2);
+    }
+}
+
+static void open_items(Game& game)
+{
+    run(game, 1);
+    run(game, 1, "s");
+    confirm(game, 4);
+    for(int i = 0; i < 3; ++i) { run(game, 1); run(game, 1, "d"); }
+    CHECK(game.choice == choice_item);
+}
+
+static int items_lying(const World& world, Item item)
+{
+    int count = 0;
+    for(const Pickup& pickup : world.floor.rooms[world.room].loot) count += pickup.kind == PickupKind::item && pickup.item == item;
+    return count;
+}
+
+static void test_the_debug_menu_lays_down_every_item()
+{
+    static Game game;
+    run(game, 1, "s");
+    run(game, fade_frames);
+    World& world = game.world;
+    // Not in the well
+    open_items(game);
+    confirm(game, 0);
+    CHECK(world.in_well && ! items_lying(world, items_by_name[0]));
+    world = in_room(pushing_layout);
+    world.floor.rooms[0].loot[0] = { PickupKind::crystal, Item(), at(60, 60) };
+    unsigned seen = 0;
+    for(int i = 0; i < item_count; ++i)
+    {
+        // The choice stays from one time to the next
+        open_items(game);
+        CHECK(game.chosen_item == i);
+        const Item item = items_by_name[i];
+        confirm(game, 0);
+        CHECK(game.screen == Screen::playing && items_lying(world, item) == 1);
+        seen |= bit(item);
+        for(const Pickup& pickup : world.floor.rooms[0].loot)
+        {
+            if(pickup.kind != PickupKind::item || pickup.item != item) continue;
+            const int x = pickup.position.x / unit - 160;
+            const int y = pickup.position.y / unit - 90;
+            CHECK(x * x + y * y < 40 * 40 && world.is_free(body_at(pickup.position, 2, 2)));
+            // It is taken up like any other, here every fourth one, so the room gets full
+            if(i % 4 == 0) world.player.position = pickup.position;
+        }
+        run(game, 2);
+        CHECK(((world.items & bit(item)) != 0) == (i % 4 == 0));
+        world.player.position = at(30, 90);
+        open_items(game);
+        run(game, 1);
+        run(game, 2, "r");
+        run(game, 1);
+        run(game, 1, "s");
+    }
+    CHECK(seen == (1u << item_count) - 1);
+    CHECK(game.chosen_item == 0);
+    open_items(game);
+    run(game, 1);
+    run(game, 1, "l");
+    CHECK(game.chosen_item == item_count - 1);
+}
+
+static void test_a_room_full_of_loot_still_leaves_its_reward()
+{
+    for(unsigned seed = 1; seed <= 20; ++seed)
+    {
+        World world = in_room(pushing_layout, seed);
+        // What a locked chest holds, and a new item in place of the one before
+        for(int i = 0; i < 2; ++i) world.floor.rooms[0].loot[i] = { PickupKind::crystal, Item(), at(60 + 20 * i, 60) };
+        for(int i = 0; i < 4; ++i) world.lay_down(items_by_name[i]);
+        for(int i = 0; i < 4; ++i) CHECK(items_lying(world, items_by_name[i]) == (i == 3));
+        for(int i = 0; i < 2; ++i) CHECK(world.floor.rooms[0].loot[i].kind == PickupKind::crystal);
+        world.kill_all();
+        CHECK(world.floor.rooms[0].cleared);
     }
 }
 
@@ -789,7 +881,11 @@ static void test_the_debug_menu_leads_back_to_the_pause()
     // Its last entry leads back, reached downwards, upwards past the first, and by B from anywhere
     confirm(game, 0);
     CHECK(game.choice == choice_boss);
-    confirm(game, 2 + level_count);
+    // Left and right count only at the floor
+    run(game, 1);
+    run(game, 1, "r");
+    CHECK(game.choice == choice_boss && game.chosen_level == game.world.level);
+    confirm(game, 4);
     CHECK(game.screen == Screen::paused && game.choice == choice_debug);
     confirm(game, 0);
     run(game, 1);
@@ -817,6 +913,8 @@ int main()
     test_the_debug_menu_kills_all_enemies();
     test_the_debug_menu_leads_to_every_floor();
     test_the_debug_menu_leads_back_to_the_pause();
+    test_the_debug_menu_lays_down_every_item();
+    test_a_room_full_of_loot_still_leaves_its_reward();
     test_the_pause_resets_the_room_and_the_player();
     test_a_reset_first_room_puts_the_player_into_its_middle();
     test_no_enemy_comes_until_the_player_starts_the_wave();
