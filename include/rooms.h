@@ -193,6 +193,8 @@ struct RoomLayout
     bool item;
 };
 
+constexpr int level_count = 1;
+
 constexpr RoomLayout room_layouts[] = {
     { room_01_obstacles, 20, 2, -1, false },
     { room_02_obstacles, 19, 2, -1, false },

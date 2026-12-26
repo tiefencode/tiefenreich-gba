@@ -64,7 +64,7 @@ def main():
             lines += ["};", ""]
     lines += ["struct RoomLayout", "{", "    const Obstacle* obstacles;", "    int obstacle_count;", "    int enemies;",
               "    int chest;                                     // the obstacle that is one, -1 for none", "    bool item;", "};", "",
-              "constexpr RoomLayout room_layouts[] = {"]
+              "constexpr int level_count = 1;", "", "constexpr RoomLayout room_layouts[] = {"]
     lines += [f"    {{ {room + '_obstacles' if placed else 'nullptr'}, {len(placed)}, {count}, "
               f"{next((i for i, o in enumerate(placed) if o[0] == 'chest'), -1)}, {'true' if item else 'false'} }},"
               for room, count, placed, item in rooms]

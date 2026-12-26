@@ -280,6 +280,11 @@ public:
     // Puts the room and the player back to how it was entered, behind a fade
     void reset_room();
 
+    // The commands of the debug menu
+    void go_to_boss();
+    void kill_all();
+    void go_to_floor(int next);
+
     // The staff button and the one for the one-use item count again only after they were let go
     void release_buttons();
 
@@ -307,6 +312,7 @@ public:
     int found_left;
     PickupKind carried;                            // the one-use item, or none
     int keys;
+    int level;                                     // which floor of the run this is, from 0
     Floor floor;
     Boss boss;
     Enemy enemies[max_enemies];
@@ -365,6 +371,7 @@ private:
     void _track_direction(Side direction, bool held);
     void _step_transition();
     void _leave_well();
+    void _enter_floor(int next);
     void _step_player(const Input& input);
     void _step_staffs(const Input& input);
     void _set_staff();
@@ -415,6 +422,16 @@ private:
     [[nodiscard]] bool _nearest_enemy(const Vec& from, Vec& position) const;
 };
 
+#ifdef CARTRIDGE
+constexpr bool debug_menu = false;
+#else
+constexpr bool debug_menu = true;
+#endif
+
+// What the pause offers, in its order; the last ones are the floors
+enum PauseChoice { choice_continue, choice_map, choice_reset, choice_title, choice_boss, choice_kill, choice_floor };
+constexpr int pause_choices = debug_menu ? choice_floor + level_count : choice_boss;
+
 enum class Screen : unsigned char { title, playing, paused, map, ending, story };
 
 class Game
@@ -426,7 +443,7 @@ public:
     [[nodiscard]] int story_fade() const;          // 0 clear to story_fade_frames black
 
     Screen screen = Screen::title;
-    int choice = 0;                                // in the pause: 0 continue, 1 map, 2 reset the room, 3 back to the title
+    int choice = 0;                                // in the pause, a PauseChoice
     unsigned events = 0;
     World world;
 

@@ -38,6 +38,20 @@ A native GBA demake for a physical small run of 10 to 25 cartridges.
   another enemy it falls back instead of pushing. Shots push it back.
 - The player can push crates and barrels (stage 2c); all other obstacles are fixed.
 
+## Debug menu
+
+- **DEBUG-1** The pause of every build but the cartridge's shall offer three
+  more commands: boss room, kill all enemies, choose a floor. Each closes the
+  pause and does nothing while the screen fades or the player dies.
+- **DEBUG-2** The boss room shall be entered as through its door, also from the
+  well.
+- **DEBUG-3** Killing all enemies shall end the room's fight as if won: those
+  still to come, the boss, and no other after a blue one.
+- **DEBUG-4** Each floor of the game shall be offered by its number and laid out
+  anew. The player keeps hearts, items, keys and staffs.
+- **DEBUG-5** `make cartridge` shall build `tiefenreich-gba-cartridge.gba`
+  without the debug menu.
+
 ## Stage 1
 
 ### Rooms
