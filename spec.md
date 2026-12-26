@@ -5,7 +5,7 @@ its boss, played in one go. Built in stages, each playable on its own.
 
 - **Stage 1** (approved 2026-12-25): the floor from title to ending, below.
 - **Stage 2** (approved 2026-12-26): a new run every time and more variety in
-  the rooms, built in three parts, below; its part 2c is only planned.
+  the rooms, built in three parts, below.
 - **Stage 3** (not specified): consumables and crystal items, story pictures,
   the well as the start of a run, English texts.
 - **Later, in no stage yet:** light and lantern, status effects, coins and
@@ -186,8 +186,9 @@ it. Built in three parts, each playable and accepted on its own:
 - **2b, more variety in the rooms:** skeleton warrior, skeleton mage, coloured
   enemies and music.
 - **2c, time to prepare:** the player starts each wave and can push crates and
-  barrels before it. The two come together or not at all, since pushing is
-  worth it only with time to prepare. Last, so the new enemies' ways are known.
+  barrels to build detours for the enemies. The two come together or not at
+  all, since pushing is worth it only with time to prepare. Last, so the new
+  enemies' ways are known.
 
 Left out on purpose: Luck, Madness, coins, consumables and rusty or white
 chests of the original; green, purple and black enemies, which need status
@@ -309,25 +310,50 @@ The rules are the original's. They extend the rules for the staff in stage 1.
 - **MUSIC-4** Each piece shall be a loop of 42 to 60 s cut from the original's
   recording, 8 bit at 16 kHz, about 3 MB for all.
 
-### 2c: Time to prepare
+### 2c: Starting the wave
 
-Agreed so far, but not approved for building; the requirements follow before
-2c.
+PREP-1 to PREP-3 replace WAVE-1 and WAVE-2. WAVE-3 stays: after the wave the
+doors open.
 
-- A room not cleared yet has its doors closed, but no enemy comes until the
-  player starts the wave. Closed says enough, so no door glows red as in the
-  original.
-- The wave starts when the player walks up to any closed door, and
-  enters through that one. The door the player came through counts only once
-  the player has walked away from it and back. A locked item room's door does
-  not count.
-- After the wave the doors are open, as WAVE-3 says.
-- Crates and barrels are pushed alike, as simply as possible: they move while
-  the player walks against them and stop at once. The original's barrel rolls.
-- Players may wall themselves in; no enemy breaks a crate, unlike in the
-  original. Pushing is slow, so whoever wants to may.
-- The enemies' walk map is worked out anew around a moved crate, spread over
-  several frames (4.6 frames of computing time, unoptimised).
+- **PREP-1** WHEN the player enters a room with enemies that is not cleared
+  yet, its doors shall close, and no enemy shall come until the player starts
+  the wave. No door glows red as in the original: closed says enough.
+- **PREP-2** WHEN the player comes near a closed door, the wave shall start and
+  enter through that door.
+- **PREP-3** The door the player came through shall count only after the player
+  has once been out of its reach. In a dead end it is the only one.
+- **PREP-4** A locked door shall show its lock, start no wave, and be unlocked
+  only once the room is cleared.
+- **PREP-5** The boss fight shall start on entering, as before.
+
+### 2c: Pushing
+
+- **PUSH-1** WHILE the player walks straight against a crate or barrel, it
+  shall move along, and stop at once when the player does. Both behave alike;
+  the original's barrel rolls.
+- **PUSH-2** Only walls and other obstacles shall stop a pushed crate or
+  barrel. Two in a row do not move.
+- **PUSH-3** WHEN the wave starts, the enemies' plan of the room shall be built
+  once, with all crates and barrels where they stand. Enemies walk around them.
+  The first enemy comes when the plan is ready; the game goes on meanwhile.
+- **PUSH-4** WHEN an enemy touches a crate or barrel moved after that, it shall
+  break at once.
+- **PUSH-5** WHILE the plan holds no way to the target, enemies shall walk as
+  if every crate and barrel stood in its first place, and each moved one shall
+  break at their touch. So nobody is safe behind crates.
+- **PUSH-6** WHEN an enemy comes in through a door with a crate or barrel in
+  front of it, that one shall break at once.
+- **PUSH-7** Enemies shall also reach a player who stands where a crate or
+  barrel stood in the plan.
+- **PUSH-8** Players who wall themselves in shall have to push their way out;
+  the player breaks nothing. Whoever jams the crates for good has only the
+  pause, which leads back to the title.
+- **PUSH-9** A breaking crate or barrel shall blink briefly and vanish with the
+  original's sound, without its flying pieces.
+- **PUSH-10** WHEN the player enters a room, all its crates and barrels shall
+  stand in their first places, broken ones too. The original keeps them moved
+  and broken.
+- **PUSH-11** Pushing shall make no sound.
 
 ### Stage 2 values
 
@@ -364,6 +390,9 @@ comes filled.
 | Yellow | speed x 1.5 | slower than the original's 2.2 |
 | Red | damage x 2 | original |
 | The one after a blue enemy | blue again 30 % | new |
+| Reach of a door that starts the wave | 32 px | original |
+| Pushing speed | half the player's | about the original's crate |
+| Start of a wave to its first enemy | at least 0.6 s, longer if the plan needs it | the original's interval; the delay is new |
 
 ### Stage 2 acceptance
 
@@ -372,6 +401,11 @@ comes filled.
 - A scripted run in mGBA goes from the title through a shuffled floor to the
   ending.
 - No frame is dropped in the fullest room with the snake, range and fire rate
-  items, three standing staffs and a mage.
+  items, three standing staffs and a mage, nor while the plan is built or the
+  player pushes a crate in the fullest wave. The delay before the first enemy
+  is measured.
+- A host test pushes crates at random in every room; the enemies always reach
+  the player. A scripted run in mGBA pushes crates, starts every wave at a door
+  and reaches the ending.
 - The code stays small: a rule that needs a special case is simplified first.
 - The developer plays a run after each part.
