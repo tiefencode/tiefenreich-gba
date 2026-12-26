@@ -34,9 +34,10 @@ A native GBA demake for a physical small run of 10 to 25 cartridges.
   fixes facing and shot direction.
 - Three hearts, counted in halves. A hit costs half a heart and makes the
   player invulnerable for one second.
-- A zombie finds its way around obstacles and hurts by touch. Shots push it
-  back.
-- Crates and barrels are fixed obstacles in stage 1.
+- A zombie finds its way around obstacles and hurts by touch. Close behind
+  another enemy it falls back instead of pushing. Shots push it back.
+- Crates and barrels are fixed obstacles. The original's can be pushed, which
+  serves preparing for a wave; here a wave starts at once.
 
 ## Stage 1
 
@@ -183,7 +184,7 @@ it. Built in two parts, each playable and accepted on its own:
 - **2a, a new run every time:** random floor, floor map in the pause, items
   with the four shot items, chests, keys, up to three staffs.
 - **2b, more variety in the rooms:** skeleton warrior, skeleton mage, coloured
-  enemies, music and, as the very last step, pushing crates and barrels.
+  enemies and music.
 
 Left out on purpose: Luck, Madness, coins, consumables and rusty or white
 chests of the original; green, purple and black enemies, which need status
@@ -286,17 +287,6 @@ The rules are the original's. They extend the rules for the staff in stage 1.
   - Yellow: more than twice as fast.
   - Red: a hit costs a full heart.
   - Blue: splits into two smaller-lived copies when it dies.
-
-### 2b: Pushing
-
-- **PUSH-1** WHILE the player walks against a crate or barrel, it shall move
-  along at half the player's speed, straight in the walking direction.
-- **PUSH-2** Walls, obstacles, chests, enemies and the staff shall stop it. It
-  does not slide on or bounce, unlike in the original.
-- **PUSH-3** It shall not be pushed into the space in front of a door.
-- **PUSH-4** Enemies shall not push it and shall walk around its new place.
-- **PUSH-5** WHEN the player enters a room again, its crates and barrels shall
-  stand where they stood at first.
 
 ### 2b: Music
 
