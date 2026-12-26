@@ -679,7 +679,7 @@ void View::_draw_story(const game::Game& game)
     else
     {
         const int shown = game.story_shown();
-        const int strength = game.story_shake() / 2;
+        const int strength = game.story_shake() / 4;
         _background->set_position((shown % 4 < 2 ? strength : -strength) / 3, (shown % 3 - 1) * strength / 5);
     }
 }

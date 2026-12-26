@@ -9,7 +9,8 @@ its boss, played in one go. Built in stages, each playable on its own.
 - **Stage 3** (approved 2026-12-26): the story, three one-use items and English
   texts, built in three parts, below.
 - **Later, in no stage yet:** light and lantern, status effects, coins and
-  shop, hell and water temple.
+  shop, hell and water temple. The well gets the light of the original's
+  lantern, its cone of light without setting anything on fire.
 - **Out for good:** further floors, saving, puddles, all other shot
   items, powder barrel, endless mode, madness, daily challenge, two players,
   3D view.
@@ -465,11 +466,11 @@ items charged by staffs, the stat books as one-use items.
   shall start.
 - **STORY-2** The story shall show three still pictures for 5 s each, the
   forest, the ruins and the breaking ground, then the fall. Between them the
-  screen fades through black. Once the breaking ground shows in full, it shakes
-  for 0.8 s, up to 8 px and dying away.
+  screen fades through black. The breaking ground stands still for 2 s to be
+  looked at, then shakes for 0.6 s, up to 4 px and dying away.
 - **STORY-3** The fall shall last 7 s: the shaft passes at one speed of whole
   pixels while the figure sinks out of the view, with the original's drone.
-  From its middle on both darken evenly to black. The figure does not turn and
+  After 2 s both slowly darken to black. The figure does not turn and
   the shaft does not speed up, unlike in the original: on the small picture
   that made the fall restless.
   The breaking ground makes no sound; the original's breaking wood was tried

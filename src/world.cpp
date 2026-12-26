@@ -2709,7 +2709,7 @@ int Game::story_fade() const
 
 int Game::story_shake() const
 {
-    const int left = story_fade_frames + story_shake_frames - story_shown();
+    const int left = story_shake_start + story_shake_frames - story_shown();
     return story_picture() == story_break && left <= story_shake_frames ? std::max(0, left) : 0;
 }
 

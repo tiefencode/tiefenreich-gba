@@ -87,8 +87,9 @@ constexpr int well_radius = 62;
 constexpr int well_door = 36;
 constexpr Rect well_blocks[] = { { 143, 28, 5, 25 }, { 172, 28, 6, 25 } };   // beside its stairs
 constexpr int story_fade_frames = 30;
-constexpr int story_dusk_frames = story_fall_frames / 2;      // of the fall, at its end
+constexpr int story_dusk_frames = 5 * 60;       // of the fall, at its end
 constexpr int story_break = 2;                     // the picture in which the ground breaks
+constexpr int story_shake_start = story_fade_frames + 2 * 60;  // time to look at the picture first
 constexpr int story_shake_frames = 48;
 constexpr int found_frames = 180;
 
