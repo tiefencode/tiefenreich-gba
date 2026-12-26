@@ -77,10 +77,10 @@ the floor is said in stage 2, Random floor.
   taken up shall stay where it lies.
 - **ROOM-6** Enemies shall walk only through gaps at least 14 px wide and 10 px
   high; the player, as in the original, fits through narrower ones, 12 px wide
-  or 6 px high. Enemies do not follow there, unless a moved crate or barrel
-  makes the gap (PUSH-5). Two barrels in room 02 stand 8 px nearer to the wall
-  than in the original, so no large part of the room is out of the enemies'
-  reach.
+  or 6 px high, until the Zauberbohne makes the player grow. Enemies do not
+  follow there, unless a moved crate or barrel makes the gap (PUSH-5). Two
+  barrels in room 02 stand 8 px nearer to the wall than in the original, so no
+  large part of the room is out of the enemies' reach.
 - **ROOM-7** WHILE a shot passes over a low obstacle, it shall be drawn in front
   of it. The original's rise over the obstacle is left out on purpose.
 
@@ -399,7 +399,7 @@ comes filled.
 | Dörrfleisch | one more heart | original |
 | Eintopf mit Allem | damage +0.5, one more heart | original |
 | Power Brot | damage +0.5, one more heart | original |
-| Zauberbohne | damage +1, one more heart | original; the player looks 1.25 times as large, less than the original's 1.5, but is hit and walks as before and fits through the same gaps |
+| Zauberbohne | damage +1, one more heart | original; the player looks 1.25 times as large, less than the original's 1.5, needs as much room between obstacles as an enemy (ROOM-6) and is hit as before; whoever grows in a narrower place can still walk out of it |
 | Blutnadel | damage x 1.5 | original, without Madness |
 | Zauberkasten | speed +10 %, damage +1, range +20 px, 0.5 shots per s more, one more heart | original, without Luck |
 | Zauberbuch: Schneller Zaubern | 0.5 shots per s more | original, there a consumable |

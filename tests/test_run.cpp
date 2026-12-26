@@ -325,7 +325,8 @@ static void test_a_locked_chest_costs_a_key()
 
 static void test_chests_and_locked_doors_open_at_any_speed()
 {
-    for(unsigned items : { 0u, bit(Item::feather), bit(Item::sneakers), bit(Item::feather) | bit(Item::sneakers) | bit(Item::box) })
+    for(unsigned items : { 0u, bit(Item::feather), bit(Item::sneakers), bit(Item::feather) | bit(Item::sneakers) | bit(Item::box),
+                          bit(Item::bean), bit(Item::bean) | bit(Item::feather) | bit(Item::sneakers) | bit(Item::box) })
     {
         // Every distance to start from, as the last step is the one that does not fit
         for(int away = 0; away < 4 * unit; away += 32)
@@ -375,7 +376,7 @@ static void test_chests_hold_what_their_kind_promises()
     CHECK(items[1] > 60 && items[1] < 140);
 }
 
-static void test_chests_and_their_contents_can_be_reached()
+static void test_chests_and_their_contents_can_be_reached(unsigned items, int half_width, int half_height)
 {
     for(int layout = 0; layout < layout_count; ++layout)
     {
@@ -387,18 +388,19 @@ static void test_chests_and_their_contents_can_be_reached()
             world.floor.rooms[0].chest = Chest::locked;
             world.enter(0, Side::down);
             const Vec door = world.player.position;
-            const int count = find_walkable(world, door, player_half_width, player_half_height);
+            const int count = find_walkable(world, door, half_width, half_height);
             const Rect& box = world.layout().obstacles[world.layout().chest].footprint;
             int beside = 0;
             for(int i = 0; i < count; ++i)
             {
                 const Vec place = at(walkable[i] % grid_wide * 2, walkable[i] / grid_wide * 2);
-                if(! overlaps(body_at(place, player_half_width + 2, player_half_height + 2), box)) continue;
+                if(! overlaps(body_at(place, half_width + 2, half_height + 2), box)) continue;
                 ++beside;
                 world.player.position = place;
             }
-            CHECK(beside > 10);
+            CHECK(beside > 5);
             world.keys = 1;
+            world.stats = stats_of(items);
             for(const char* keys : { "u", "l", "r", "d" }) run(world, 2, keys);
             CHECK(world.floor.rooms[0].chest == Chest::locked_open);
             for(const Pickup& pickup : world.floor.rooms[0].loot)
@@ -408,7 +410,7 @@ static void test_chests_and_their_contents_can_be_reached()
                 for(int i = 0; i < count; ++i)
                 {
                     const Vec place = at(walkable[i] % grid_wide * 2, walkable[i] / grid_wide * 2);
-                    reached |= overlaps(body_at(place, player_half_width, player_half_height), body_at(pickup.position, 6, 5));
+                    reached |= overlaps(body_at(place, half_width, half_height), body_at(pickup.position, 6, 5));
                 }
                 CHECK(reached);
             }
@@ -607,6 +609,94 @@ static void test_a_bounce_presses_a_shot_flat_for_a_moment()
     };
     CHECK(bounce(at(playfield.x + playfield.w - 30, 90), { shot_speed, 0 }));
     CHECK(! bounce(at(160, playfield.y + 30), { 0, -shot_speed }));
+}
+
+// The places in a room where the player fits before growing, and whether a grown one does, too
+template<typename Check>
+static void each_place(const Check& check)
+{
+    for(int layout = 0; layout < boss_layout; ++layout)
+    {
+        World world = around(layout);
+        world.floor.rooms[0].cleared = true;
+        world.enter(0, Side::down);
+        const int count = find_walkable(world, world.player.position, player_half_width, player_half_height);
+        world.items = bit(Item::bean);
+        world.stats = stats_of(world.items);
+        for(int i = 0; i < count; i += 3)
+        {
+            world.player.position = at(walkable[i] % grid_wide * 2, walkable[i] / grid_wide * 2);
+            check(world, world.is_free(body_at(world.player.position, enemy_walk_half_width, enemy_walk_half_height)));
+        }
+    }
+}
+
+static void test_a_grown_player_fits_only_where_enemies_do()
+{
+    int stopped = 0;
+    each_place([&](World world, bool roomy)
+    {
+        if(! roomy) return;
+        World small = world;
+        small.stats = stats_of(0);
+        for(const char* keys : { "l", "r", "u", "d" })
+        {
+            World grown = world;
+            World slim = small;
+            // A crate pushed on the way would change the room
+            for(Standing& obstacle : grown.obstacles) obstacle.movable = false;
+            for(Standing& obstacle : slim.obstacles) obstacle.movable = false;
+            run(grown, 6, keys);
+            run(slim, 6, keys);
+            CHECK(grown.is_free(body_at(grown.player.position, enemy_walk_half_width, enemy_walk_half_height)));
+            stopped += grown.player.position.x != slim.player.position.x || grown.player.position.y != slim.player.position.y;
+        }
+    });
+    CHECK(stopped > 100);
+}
+
+static void test_a_grown_player_reaches_every_door()
+{
+    for(int layout = 0; layout < boss_layout; ++layout)
+    {
+        World world = around(layout);
+        world.floor.rooms[0].cleared = true;
+        world.enter(0, Side::down);
+        const int count = find_walkable(world, world.player.position, enemy_walk_half_width, enemy_walk_half_height);
+        for(Side side : sides)
+        {
+            World other = around(layout);
+            other.enter(0, side);
+            const Vec inner = other.player.position;
+            bool reached = false;
+            for(int i = 0; i < count; ++i)
+            {
+                reached |= std::abs(walkable[i] % grid_wide * 2 - inner.x / unit) <= 2 &&
+                           std::abs(walkable[i] / grid_wide * 2 - inner.y / unit) <= 2;
+            }
+            CHECK(reached);
+        }
+    }
+}
+
+static void test_who_grows_in_a_narrow_place_can_still_leave_it()
+{
+    int narrow = 0;
+    each_place([&](World world, bool roomy)
+    {
+        if(roomy) return;
+        ++narrow;
+        for(const char* keys : { "l", "r", "u", "d" })
+        {
+            World grown = world;
+            World slim = world;
+            slim.stats.grown = false;
+            run(grown, 1, keys);
+            run(slim, 1, keys);
+            CHECK(grown.player.position.x == slim.player.position.x && grown.player.position.y == slim.player.position.y);
+        }
+    });
+    CHECK(narrow > 100);
 }
 
 static void test_bouncing_shots_stay_out_of_walls_and_high_obstacles()
@@ -845,7 +935,8 @@ int main()
     test_a_locked_chest_costs_a_key();
     test_chests_and_locked_doors_open_at_any_speed();
     test_chests_hold_what_their_kind_promises();
-    test_chests_and_their_contents_can_be_reached();
+    test_chests_and_their_contents_can_be_reached(0, player_half_width, player_half_height);
+    test_chests_and_their_contents_can_be_reached(bit(Item::bean), enemy_walk_half_width, enemy_walk_half_height);
     test_each_item_room_holds_another_item();
     test_a_found_item_takes_effect_and_is_named_for_a_while();
     test_values_of_several_items_add_up();
@@ -856,6 +947,9 @@ int main()
     test_half_of_the_chests_are_locked();
     test_shots_bounce_off_walls_until_their_range_ends();
     test_a_bounce_presses_a_shot_flat_for_a_moment();
+    test_a_grown_player_fits_only_where_enemies_do();
+    test_a_grown_player_reaches_every_door();
+    test_who_grows_in_a_narrow_place_can_still_leave_it();
     test_bouncing_shots_stay_out_of_walls_and_high_obstacles();
     test_piercing_shots_hit_each_enemy_once();
     test_the_chestnut_makes_some_shots_hit_harder();

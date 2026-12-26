@@ -358,7 +358,7 @@ private:
     int _plan_step;                                // of plan_steps, one row of the map each
     Field _player_field;
     Field _staff_fields[max_staffs];
-    bool _field_updated;
+    bool _field_updated = false;
 
     [[nodiscard]] int _pause(EnemyKind kind);
     void _track_direction(Side direction, bool held);
@@ -370,7 +370,8 @@ private:
     void _set_staff();
     void _step_shots();
     void _step_enemy_shots();
-    [[nodiscard]] bool _push(int x, int y);
+    [[nodiscard]] Vec _player_size() const;
+    [[nodiscard]] bool _push(int x, int y, const Vec& size);
     [[nodiscard]] bool _calm() const;
     void _step_waiting();
     void _count_down();

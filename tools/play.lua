@@ -380,6 +380,7 @@ local function on_frame()
         emu:write32(game + at.stats + at.range, 140 * 256)
         emu:write8(game + at.stats + at.fans, 1)
         emu:write8(game + at.stats + at.bounces, 1)
+        emu:write8(game + at.stats + at.grown, 1)
         if count >= 3 then shot("wave" .. room) end
         if count > most_enemies then most_enemies = count end
         if int(at.wave_left) == 3 then

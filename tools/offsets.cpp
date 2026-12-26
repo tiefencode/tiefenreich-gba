@@ -47,8 +47,8 @@ int main()
     std::printf("max_obstacles = %d, obstacle_size = %zu, footprint = %zu, movable = %zu, broken = %zu,\n", max_obstacles,
                 sizeof(Standing), offsetof(Standing, footprint), offsetof(Standing, movable), offsetof(Standing, broken));
     std::printf("staff_size = %zu, staff_position = %zu,\n", sizeof(Staff), offsetof(Staff, position));
-    std::printf("fire_interval = %zu, range = %zu, fans = %zu, bounces = %zu,\n", offsetof(Stats, fire_interval), offsetof(Stats, range),
-                offsetof(Stats, fans), offsetof(Stats, bounces));
+    std::printf("fire_interval = %zu, range = %zu, fans = %zu, bounces = %zu, grown = %zu,\n", offsetof(Stats, fire_interval), offsetof(Stats, range),
+                offsetof(Stats, fans), offsetof(Stats, bounces), offsetof(Stats, grown));
     std::printf("room_size = %zu, next = %zu, locked = %zu, cleared = %zu, chest = %zu, loot = %zu,\n", sizeof(Room),
                 offsetof(Room, next), offsetof(Room, locked), offsetof(Room, cleared), offsetof(Room, chest),
                 offsetof(Room, loot));
