@@ -310,6 +310,10 @@ local function on_frame()
         -- Against the wall, a strike, then up the stairs
         well = well + 1
         if well % 60 == 0 then shot("well" .. well) end
+        if well == 150 and not over_once then
+            log:write(string.format("in the well: highest load %d %%, mean %.1f %%\n", emu:read32(probe),
+                emu:read32(probe + 4) / emu:read32(probe + 8)))
+        end
         mask = well < 100 and 1 << DOWN or well < 160 and 1 << B or 1 << UP
     elseif screen == 4 then
         pressed = pressed + 1

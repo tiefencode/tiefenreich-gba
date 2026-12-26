@@ -943,17 +943,35 @@ void View::_draw_bursts(const game::World& world)
 void View::_draw_wader(const game::World& world)
 {
     const game::Player& player = world.player;
-    const bool wet = player.position.y / game::unit > water_edge;
+    const int x = player.position.x / game::unit;
+    const bool on_stairs = x >= game::well_blocks[0].x && x < game::well_blocks[1].x + game::well_blocks[1].w;
+    const bool wet = ! on_stairs || player.position.y / game::unit > water_edge;
     const bn::sprite_item& item = wet ? bn::sprite_items::player_wading : bn::sprite_items::player_sword;
     show_frame(*_wader, item, player_frame(player, false, _clock));
     _wader->set_position(_stage->player.position());
     _wader->set_horizontal_flip(_stage->player.horizontal_flip());
+    _wader->set_z_order(_stage->player.z_order());
     _wader->set_visible(true);
     _stage->player_shadow.set_visible(! wet);
     _stage->slash.set_bg_priority(wading_priority);
 
-    bn::bg_palette_ptr palette = _water->palette();
-    palette.set_rotate_count((_clock / 8) % 15);
+    // The light wanders through the first colours, the last one is the still water
+    constexpr int steps = 14;
+    constexpr int step_frames = 8;
+
+    if(_clock % step_frames == 0)
+    {
+        const bn::span<const bn::color> still = bn::regular_bg_items::well_water.palette_item().colors_ref();
+        bn::color colors[16];
+
+        for(int i = 0; i < 16; ++i)
+        {
+            colors[i] = i && i <= steps ? still[1 + (i - 1 + _clock / step_frames) % steps] : still[i];
+        }
+
+        bn::bg_palette_ptr palette = _water->palette();
+        palette.set_colors(colors);
+    }
 }
 
 void View::_draw_player(const game::World& world)

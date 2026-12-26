@@ -8,6 +8,7 @@ Only the standard library is used. Output: indexed BMP plus JSON in graphics/.
 
 import json
 import math
+import random
 import struct
 import sys
 import zlib
@@ -274,23 +275,33 @@ def write_background(name, picture, map_width, map_height=256):
     (OUT / f"{name}.json").write_text(json.dumps({"type": "regular_bg", "bpp_mode": "bpp_4_manual"}, indent=4) + "\n")
 
 
-def write_water(name, covers):
-    """Water over a room picture where covers(x, y) says so. Its 15 colours are steps of slow waves that repeat every
-    64 px, each covering the same area; the game rotates them, so the light wanders without a new picture."""
-    def wave(x, y):
-        turn = 2 * math.pi / 64
-        return (math.sin(turn * (x + 3 * y) + 1.7 * math.sin(turn * 2 * (y - x)))
-                + math.sin(turn * (3 * x - 2 * y) + 1.3 * math.sin(turn * 3 * y)))
+def noise(generator, cells):
+    """Smooth noise from 0 to 1 that repeats every 64 px."""
+    grid = [[generator.random() for _ in range(cells)] for _ in range(cells)]
 
-    order = sorted(((x, y) for y in range(64) for x in range(64)), key=lambda p: wave(*p))
-    step = {p: 1 + i * 15 // len(order) for i, p in enumerate(order)}
+    def at(x, y):
+        x, y = x % 64 * cells / 64, y % 64 * cells / 64
+        i, j = int(x), int(y)
+        u, v = ((t * t * (3 - 2 * t)) for t in (x - i, y - j))
+        rows = [grid[(j + k) % cells][i] * (1 - u) + grid[(j + k) % cells][(i + 1) % cells] * u for k in (0, 1)]
+        return rows[0] * (1 - v) + rows[1] * v
+    return at
+
+
+def write_water(name, covers):
+    """Water over a room picture where covers(x, y) says so: still, with a few streaks of light. The streaks are
+    phases of slow waves in the first 14 colours, which the game rotates; the last colour is the still water."""
+    steps, still = 14, 15
+    generator = random.Random(4)
+    bend, shines = noise(generator, 4), noise(generator, 8)
     indices = [[0] * 512 for _ in range(256)]
     for y in range(180):
         for x in range(320):
             if covers(x, y):
-                indices[y + 38][x + 96] = step[x % 64, y % 64]
-    light = [max(0, math.cos(2 * math.pi * i / 15)) ** 2 for i in range(15)]
-    palette = [(round(26 + 34 * v), round(46 + 46 * v), round(52 + 46 * v)) for v in light]
+                phase = 1 + int(((x + 4 * y) / 64 + bend(x, y)) * steps) % steps
+                indices[y + 38][x + 96] = still if shines(x, y) < 0.6 else phase
+    light = {0: 1, 1: 0.45, 13: 0.45}
+    palette = [tuple(round(a + (b - a) * light.get(i, 0)) for a, b in zip((26, 46, 52), (78, 112, 118))) for i in range(still)]
     write_bmp(OUT / f"{name}.bmp", indices, [(0, 0, 0)] + palette)
     (OUT / f"{name}.json").write_text(json.dumps({"type": "regular_bg", "bpp_mode": "bpp_4"}, indent=4) + "\n")
 
