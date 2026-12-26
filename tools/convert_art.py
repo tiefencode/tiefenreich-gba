@@ -365,6 +365,22 @@ def font(path):
     write_bmp(OUT / "font.bmp", rows, palette)
     (OUT / "font.json").write_text(json.dumps({"type": "sprite", "height": 16}, indent=4) + "\n")
 
+    # The countdown's 1, 2 and 3: the same letters three times as large, in the middle of 32 x 64
+    numbers = []
+    for c in "123":
+        glyph = rows[(ord(c) - 33) * 16:(ord(c) - 32) * 16]
+        used = [(x, y) for y in range(16) for x in range(8) if glyph[y][x]]
+        left, right = min(x for x, _ in used), max(x for x, _ in used)
+        top, bottom = min(y for _, y in used), max(y for _, y in used)
+        x0, y0 = 16 - 3 * (right - left + 1) // 2, 32 - 3 * (bottom - top + 1) // 2
+        number = [[0] * 32 for _ in range(64)]
+        for x, y in used:
+            for i in range(9):
+                number[y0 + 3 * (y - top) + i // 3][x0 + 3 * (x - left) + i % 3] = glyph[y][x]
+        numbers += number
+    write_bmp(OUT / "countdown.bmp", numbers, palette)
+    (OUT / "countdown.json").write_text(json.dumps({"type": "sprite", "height": 64}, indent=4) + "\n")
+
 
 def tinted(image, tint):
     """A spell book in its colour, its pages as they are, as the original does."""

@@ -168,7 +168,7 @@ end
 -- Before a wave: push a crate for a while, then walk up to a door that starts it
 local prepared, since, boxed = -1, 0, false
 local pushed, broken, longest_delay, delay = 0, 0, 0, 0
-local INNER = { [0] = { 160, 36 }, { 286, 90 }, { 160, 144 }, { 34, 90 } }
+local INNER = { [0] = { 160, 30 }, { 292, 90 }, { 160, 150 }, { 28, 90 } }
 
 local function prepare(x, y, room)
     if prepared ~= room then prepared, since = room, 0 end
@@ -246,6 +246,7 @@ end
 
 local over, last_keys = false, 0
 local places, at_room, burst, resumed = {}, -1, -100, -100
+local helped = 0
 local stood, last_x, last_y = 0, 0, 0
 local last_missed, last_events = 0, 0
 -- The worst cases of the acceptance, forced or waited for: a blue wave of five with a mage, four slimelets with a ring, the fullest pause
@@ -305,8 +306,8 @@ local function on_frame()
                 value(0), value(5), value(6), value(7), value(1) / value(2), value(3), value(2)))
             log:write(string.format("seen: %d enemies at once, ring among four slimelets %s, pause %s\n", most_enemies,
                 tostring(seen_ring), tostring(taken["pause"])))
-            log:write(string.format("crates: pushed in %d frames, %d broken, boxed in %s, at most %d frames from the door to the first enemy\n",
-                pushed, broken, tostring(boxed), longest_delay))
+            log:write(string.format("crates: pushed in %d frames, %d broken, boxed in %s, at most %d frames from the door to the first enemy, jammed ones removed %d times\n",
+                pushed, broken, tostring(boxed), longest_delay, helped))
             log:write(string.format("hurt sound: played on %d of %d hits\n", hits_heard, hits))
             log:write(string.format("changing rooms or screens: missed %d frames\n", value(4)))
             log:write(string.format("most in use: %d of 240 sprites, %d of 1024 sprite tiles, %d of 16 sprite palettes\n",
@@ -366,6 +367,8 @@ local function on_frame()
         if waiting then
             mask = prepare(x, y, room)
             if since == 300 then shot("prepare" .. room) end
+            local left = int(at.countdown)
+            if left == 176 or left == 150 or left == 90 or left == 30 then shot("count" .. left) end
         elseif ex or int(at.wave_left) > 0 then
             if fights_boss and not seen_ring then
                 -- Summon until four slimelets live, then a ring among them
@@ -423,8 +426,9 @@ local function on_frame()
     stood = now_x == last_x and now_y == last_y and mask & 0xf0 ~= 0 and stood + 1 or 0
     last_x, last_y = now_x, now_y
     if stood > 20 then mask = mask & (stood % 80 < 40 and 0xcf or 0x3f) end
-    if stood == 200 and boxed and int(at.wave_left) == 0 and layout_of(int(at.room)) == 6 then
-        -- The wave was won from inside the box, and the script finds no way around what was moved
+    if stood == 200 and int(at.wave_left) == 0 then
+        -- The wave is won, and the script finds no way around what was moved
+        helped = helped + 1
         for i = 0, at.max_obstacles - 1 do
             if movable(i) then
                 emu:write8(game + obstacle(i) + at.broken, 1)

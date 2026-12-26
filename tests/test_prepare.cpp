@@ -78,12 +78,32 @@ static void test_the_wave_comes_through_the_door_the_player_walks_up_to()
         const Vec edge = edges[int(side)];
         const int x = side == Side::right ? -1 : side == Side::left ? 1 : 0;
         const int y = side == Side::down ? -1 : side == Side::up ? 1 : 0;
-        world.player.position = { edge.x + 33 * x * unit, edge.y + 33 * y * unit };
-        run(world, 3);
-        CHECK(world.waiting);
-        world.player.position = { edge.x + 32 * x * unit, edge.y + 32 * y * unit };
+        const auto stand = [&](int away, int aside)
+        {
+            world.player.position = { edge.x + (away * x + aside * (x ? 0 : 1)) * unit, edge.y + (away * y + aside * (y ? 0 : 1)) * unit };
+            world.step(Input());
+        };
+        stand(11, 0);
+        CHECK(! world.countdown);
+        stand(10, 10);
+        CHECK(! world.countdown);
+        stand(10, 9);
+        CHECK(world.countdown == countdown_frames - 1);
+        CHECK(world.events & event_menu);
+        // Once started it goes on, wherever the player goes, also to another door
+        world.player.position = at(160, 90);
+        int ticks = 1;
+        for(int i = 2; i < countdown_frames; ++i)
+        {
+            if(i == 90) world.player.position = { 320 * unit - edge.x, 180 * unit - edge.y };
+            world.step(Input());
+            ticks += bool(world.events & event_menu);
+            CHECK(world.waiting && ! living(world) && world.door(side) == DoorState::closed);
+        }
+        CHECK(ticks == 3);
+        world.player.position = at(160, 90);
         world.step(Input());
-        CHECK(! world.waiting);
+        CHECK(! world.waiting && ! world.countdown);
         CHECK(world.wave_side == side);
         CHECK(world.events & event_door_opens);
         world.player.half_hearts = 1000;
@@ -105,8 +125,28 @@ static void test_the_door_the_player_came_through_counts_after_leaving_it()
     CHECK(world.waiting);
     world.player.position = door;
     run(world, 1);
+    CHECK(world.countdown);
+    run(world, countdown_frames);
     CHECK(! world.waiting);
     CHECK(world.wave_side == Side::down);
+}
+
+static void test_a_reset_room_drops_the_countdown()
+{
+    static Game game;
+    run(game, 1, "s");
+    game.world = in_room(mixed_layout);
+    World& world = game.world;
+    world.player.position = at(160, 90);
+    run(game, 2);
+    world.player.position = at(290, 90);
+    run(game, 30);
+    CHECK(world.countdown);
+    world.reset_room();
+    run(game, 2 * fade_frames + 1);
+    CHECK(! world.countdown && world.waiting);
+    run(game, countdown_frames + 10);
+    CHECK(world.waiting);
 }
 
 static void test_a_locked_door_starts_no_wave_and_opens_after_it()
@@ -599,6 +639,7 @@ int main()
     test_no_enemy_comes_until_the_player_starts_the_wave();
     test_the_wave_comes_through_the_door_the_player_walks_up_to();
     test_the_door_the_player_came_through_counts_after_leaving_it();
+    test_a_reset_room_drops_the_countdown();
     test_a_locked_door_starts_no_wave_and_opens_after_it();
     test_crate_and_barrel_move_at_half_the_players_speed();
     test_walls_and_obstacles_stop_a_crate_but_nothing_else_does();

@@ -32,6 +32,7 @@ int main()
     FIELD("room", world.room);
     FIELD("wave_left", world.wave_left);
     FIELD("waiting", world.waiting);
+    FIELD("countdown", world.countdown);
     FIELD("wave_side", world.wave_side);
     FIELD("obstacles", world.obstacles);
     FIELD("plan_step", world._plan_step);

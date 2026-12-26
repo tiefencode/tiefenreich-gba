@@ -70,6 +70,7 @@
 #include "bn_sprite_items_shot.h"
 #include "bn_sprite_items_slash.h"
 #include "bn_sprite_items_splinter.h"
+#include "bn_sprite_items_countdown.h"
 #include "bn_sprite_items_dust.h"
 #include "bn_sprite_items_slimelet.h"
 #include "bn_sprite_items_staff.h"
@@ -320,7 +321,8 @@ View::Stage::Stage(const bn::camera_ptr& camera) :
     take_bar(placed(bn::sprite_items::take_bar, camera, status_order)),
     boss(placed(bn::sprite_items::boss, camera)),
     boss_shadow(shadow(bn::sprite_items::boss_shadow, camera)),
-    key(fixed_icon(bn::sprite_items::key, -68, -71))
+    key(fixed_icon(bn::sprite_items::key, -68, -71)),
+    number(fixed_icon(bn::sprite_items::countdown, 0, 0))
 {
     for(int i = 0; i < max_hearts; ++i)
     {
@@ -496,6 +498,8 @@ void View::_change_screen(const game::Game& game)
 
     if(_stage)
     {
+        // It has the text's colours, so it hides behind the menu instead of being dimmed
+        _stage->number.set_visible(_stage->number.visible() && ! dim);
         _stage->fade(dim ? dimmed : clear);
     }
 
@@ -978,6 +982,16 @@ void View::_draw_status(const game::World& world)
         const bool blinks = i == 0 && (world.recharge / 16) % 2;
         stage.crystals[i].set_visible(i < world.staffs_owned || blinks);
         stage.crystals[i].set_tiles(bn::sprite_items::crystal.tiles_item(), i < held ? 0 : 1);
+    }
+
+    // Each number pops up large and shrinks into place
+    stage.number.set_visible(world.countdown);
+
+    if(world.countdown)
+    {
+        const int age = 59 - world.countdown % 60;
+        stage.number.set_tiles(bn::sprite_items::countdown.tiles_item(), world.countdown / 60);
+        stage.number.set_scale(age < 8 ? 2 - bn::fixed(age) / 8 : bn::fixed(1));
     }
 
     const int counts = world.keys * 16 + hearts;

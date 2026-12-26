@@ -314,9 +314,14 @@ The rules are the original's. They extend the rules for the staff in stage 1.
 
 - **PREP-1** WHEN the player enters a room with enemies that is not cleared
   yet, its doors shall close, and no enemy shall come until the player starts
-  the wave. No door glows red as in the original: closed says enough.
-- **PREP-2** WHEN the player comes near a closed door, the wave shall start and
-  enter through that door, which is heard opening.
+  the countdown. No door glows red as in the original: closed says enough.
+- **PREP-2** WHEN the player stands right in front of a closed door, a countdown
+  of 3 s shall start, and at its end the wave shall enter through that door,
+  which is heard opening. Once started it goes on wherever the player walks;
+  only resetting the room drops it.
+- **PREP-6** The countdown shall show 3, 2, 1 large in the middle of the screen,
+  clear of the texts at its lower edge, each with the menu's sound. The pause
+  hides it. The original has no countdown.
 - **PREP-3** The door the player came through shall count only after the player
   has once been out of its reach. In a dead end it is the only one.
 - **PREP-4** A locked door shall show its lock, start no wave, and be unlocked
@@ -335,9 +340,10 @@ The rules are the original's. They extend the rules for the staff in stage 1.
   The first enemy comes when the plan is ready; the game goes on meanwhile.
 - **PUSH-4** WHEN an enemy touches a crate or barrel moved after that, it shall
   break at once.
-- **PUSH-5** WHILE the plan holds no place from which an enemy can touch its target, enemies shall walk as
-  if every crate and barrel stood in its first place, and each moved one shall
-  break at their touch. So nobody is safe behind crates.
+- **PUSH-5** WHILE the plan holds no place from which an enemy can touch its
+  target, enemies shall walk as if every crate and barrel stood in its first
+  place, and each moved one shall break at their touch. So nobody is safe
+  behind crates.
 - **PUSH-6** WHEN an enemy comes in through a door with a crate or barrel in
   front of it, that one shall break at once.
 - **PUSH-7** Enemies shall also reach a player who stands where a crate or
@@ -392,9 +398,10 @@ comes filled.
 | Yellow | speed x 1.5 | slower than the original's 2.2 |
 | Red | damage x 2 | original |
 | The one after a blue enemy | blue again 30 % | new |
-| Reach of a door that starts the wave | 32 px | original |
+| Reach of a door that starts the countdown | 10 px from the wall, as wide as the door | the original's is wider |
+| Countdown | 3 s | new |
 | Pushing speed | half the player's | about the original's crate |
-| Start of a wave to its first enemy | at least 0.6 s, longer if the plan needs it | the original's interval; the delay is new |
+| End of the countdown to the first enemy | about 0.6 s, longer if the plan needs it | the original's interval; the delay is new |
 
 ### Stage 2 acceptance
 

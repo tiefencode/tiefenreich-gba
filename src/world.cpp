@@ -584,6 +584,7 @@ void World::enter(int new_room, Side side)
     _plan_step = plan_steps;
     _player_field.goal = -1;
     waiting = false;
+    countdown = 0;
     _left_door = false;
 
     if(floor.rooms[room].cleared)
@@ -1448,10 +1449,20 @@ void World::_step_waiting()
         return;
     }
 
+    if(countdown)
+    {
+        _count_down();
+        return;
+    }
+
     for(Side side : { Side::up, Side::right, Side::down, Side::left })
     {
-        const bool near = door(side) == DoorState::closed &&
-                distance_squared(player.position, edge_of(side)) <= wave_reach * wave_reach;
+        const Vec edge = edge_of(side);
+        const int x = absolute(player.position.x - edge.x);
+        const int y = absolute(player.position.y - edge.y);
+        const bool upright = side == Side::left || side == Side::right;
+        const bool near = door(side) == DoorState::closed && (upright ? x : y) <= wave_reach * unit &&
+                (upright ? y : x) <= door_half_width * unit;
 
         if(side == wave_side && ! _left_door)
         {
@@ -1459,16 +1470,30 @@ void World::_step_waiting()
         }
         else if(near)
         {
-            _start_wave(side);
+            wave_side = side;
+            countdown = countdown_frames;
+            _count_down();
             return;
         }
     }
 }
 
-void World::_start_wave(Side side)
+void World::_count_down()
+{
+    if(countdown % 60 == 0)
+    {
+        events |= event_menu;
+    }
+
+    if(! --countdown)
+    {
+        _start_wave();
+    }
+}
+
+void World::_start_wave()
 {
     waiting = false;
-    wave_side = side;
     _wave_timer = spawn_interval;
     events |= event_door_opens;
 

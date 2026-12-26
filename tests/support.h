@@ -143,7 +143,7 @@ constexpr int left_room = 4;
     world.shots[0].damage = boss_hit_points;
 }
 
-// Walks up to a door and back, which starts a waiting wave there
+// Walks up to a door and back and waits for the countdown, which starts a waiting wave there
 [[maybe_unused]] static void start_wave(World& world, Side side = Side::up)
 {
     constexpr Vec doors[] = { at(160, 30), at(290, 90), at(160, 150), at(30, 90) };
@@ -153,6 +153,7 @@ constexpr int left_room = 4;
     world.player.position = doors[int(side)];
     world.step(Input());
     world.player.position = place;
+    for(int i = 1; i < countdown_frames && world.waiting; ++i) world.step(Input());
 }
 
 [[maybe_unused]] static void kill_all(World& world)

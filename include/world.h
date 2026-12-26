@@ -51,7 +51,8 @@ constexpr int knockback_speed = 341;
 constexpr int dying_frames = 32;
 constexpr int attack_frames = 22;
 constexpr int spawn_interval = 36;
-constexpr int wave_reach = 32;                     // of a door that starts the wave, 64 px in the original
+constexpr int wave_reach = 10;                     // of a door that starts the countdown: right in front of it
+constexpr int countdown_frames = 180;
 constexpr int breaking_frames = 36;
 
 constexpr int max_staffs = 3;
@@ -287,7 +288,8 @@ public:
     bool finished;                                 // left through the exit
     Side wave_side;
     int wave_left;
-    bool waiting = false;                              // the wave, until the player walks up to a door
+    bool waiting = false;                          // the wave, until the countdown is over
+    int countdown = 0;                             // frames left, 0 before the player stands at a door
     Standing obstacles[max_obstacles] = {};
     unsigned events;
 
@@ -338,7 +340,8 @@ private:
     void _step_enemy_shots();
     [[nodiscard]] bool _push(int x, int y);
     void _step_waiting();
-    void _start_wave(Side side);
+    void _count_down();
+    void _start_wave();
     void _step_plan();
     void _step_wave();
     void _break_obstacles(const Enemy& enemy);
