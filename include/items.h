@@ -23,6 +23,13 @@ enum class Item : unsigned char
 
 constexpr int item_count = int(Item::chestnut) + 1;
 
+// In the order of their German names, for the debug menu
+constexpr Item items_by_name[] = {
+    Item::needle, Item::dried_meat, Item::snake, Item::stew, Item::feather, Item::arrow, Item::ball, Item::chestnut,
+    Item::bread, Item::sneakers, Item::bean, Item::range_book, Item::rate_book, Item::box,
+};
+static_assert(sizeof(items_by_name) / sizeof(items_by_name[0]) == item_count);
+
 // What the items found in a run make of the player and the staffs
 struct Stats
 {
@@ -35,6 +42,7 @@ struct Stats
     bool bounces;
     bool pierces;
     bool hits_harder;
+    bool grown;                                    // needs as much room as an enemy
 };
 
 [[nodiscard]] constexpr unsigned bit(Item item)

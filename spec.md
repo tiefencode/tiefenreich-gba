@@ -43,16 +43,20 @@ A native GBA demake for a physical small run of 10 to 25 cartridges.
 ## Debug menu
 
 - **DEBUG-1** The pause of every build but the cartridge's shall lead to a debug
-  menu with three commands: boss room, kill all enemies, choose a floor. Each
-  closes the pause and does nothing while the screen fades or the player dies.
-  Its last entry and B lead back to the pause.
+  menu with four commands: boss room, kill all enemies, choose a floor, choose an
+  item. Each closes the pause and does nothing while the screen fades or the
+  player dies. Its last entry and B lead back to the pause.
 - **DEBUG-2** The boss room shall be entered as through its door, also from the
   well.
 - **DEBUG-3** Killing all enemies shall end the room's fight as if won: those
   still to come, the boss, and no other after a blue one.
-- **DEBUG-4** Each floor of the game shall be offered by its number and laid out
-  anew. The player keeps hearts, items, keys and staffs.
-- **DEBUG-5** `make cartridge` shall build `tiefenreich-gba-cartridge.gba`
+- **DEBUG-4** Each floor of the game shall be offered by its number, chosen with left
+  and right, and laid out anew. The player keeps hearts, items, keys and staffs.
+- **DEBUG-5** Every item shall be offered by its name in alphabetical order,
+  chosen with left and right, and laid down in the middle of the room or on the
+  free place nearest to it, not in the well. It replaces an
+  item that lies in the room.
+- **DEBUG-6** `make cartridge` shall build `tiefenreich-gba-cartridge.gba`
   without the debug menu.
 
 ## Stage 1
@@ -75,12 +79,15 @@ the floor is said in stage 2, Random floor.
   taken up shall stay where it lies.
 - **ROOM-6** Enemies shall walk only through gaps at least 14 px wide and 10 px
   high; the player, as in the original, fits through narrower ones, 12 px wide
-  or 6 px high. Enemies do not follow there, unless a moved crate or barrel
-  makes the gap (PUSH-5). Two barrels in room 02 stand 8 px nearer to the wall
-  than in the original, and a crate in room 07 of the Zisterne 4 px farther
-  from it, so no large part of the room is out of the enemies' reach.
+  or 6 px high, until the Zauberbohne makes the player grow. Enemies do not
+  follow there, unless a moved crate or barrel makes the gap (PUSH-5). Two
+  barrels in room 02 stand 8 px nearer to the wall than in the original, and a
+  crate in room 07 of the Zisterne 4 px farther from it, so no large part of the
+  room is out of the enemies' reach.
 - **ROOM-7** WHILE a shot passes over a low obstacle, it shall be drawn in front
   of it. The original's rise over the obstacle is left out on purpose.
+- **ROOM-8** A shot shall fly down until its picture, which hovers above the
+  ground, meets the lower wall.
 
 ### Waves
 
@@ -137,8 +144,9 @@ the floor is said in stage 2, Random floor.
 
 - **SCREEN-1** The game shall start with the title picture. Start begins a run.
 - **SCREEN-2** Start shall pause and resume the game. The pause offers continue,
-  the map, resetting the room and back to the title, over the room, dimmed with
-  its figures and obstacles, so the menu stays readable.
+  the map, resetting the room and back to the title, over the room. As if
+  time stood still, the room loses its colours within 0.2 s, with its figures and
+  obstacles, and is dimmed, so the menu stays readable.
 - **SCREEN-3** WHEN the player dies, a new run shall start in room 01 after the
   death animation.
 - **SCREEN-4** WHEN the player leaves through the exit of the last floor, one
@@ -395,13 +403,13 @@ comes filled.
 | Dörrfleisch | one more heart | original |
 | Eintopf mit Allem | damage +0.5, one more heart | original |
 | Power Brot | damage +0.5, one more heart | original |
-| Zauberbohne | damage +1, one more heart | original, without growing |
+| Zauberbohne | damage +1, one more heart | original; the player grows within 0.7 s, wobbling, and looks 1.25 times as large, less than the original's 1.5, needs as much room between obstacles as an enemy (ROOM-6) and is hit as before; whoever grows in a narrower place can still walk out of it |
 | Blutnadel | damage x 1.5 | original, without Madness |
 | Zauberkasten | speed +10 %, damage +1, range +20 px, 0.5 shots per s more, one more heart | original, without Luck |
 | Zauberbuch: Schneller Zaubern | 0.5 shots per s more | original, there a consumable |
 | Zauberbuch: Auf Distanz schießen | range +20 px | original, there a consumable |
 | Dreizüngige Schlange | a fan of three shots 45° apart, half the fire rate | original |
-| Hüpfball | shots bounce off walls and high obstacles until their range ends | original, without the random angle |
+| Hüpfball | shots bounce off walls and high obstacles at an angle up to 45° off by chance until their range ends; the orb is pressed flat for a moment at each bounce | original, without its limit of 80°; the flattening is new |
 | Geisterpfeil | shots pass through enemies and hit each once | original |
 | Kastanie | every sixth shot by chance does double damage | original, without Luck |
 

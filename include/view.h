@@ -4,6 +4,7 @@
 #include "bn_optional.h"
 #include "bn_random.h"
 #include "bn_regular_bg_ptr.h"
+#include "bn_sprite_affine_mat_ptr.h"
 #include "bn_sprite_ptr.h"
 #include "bn_sprite_text_generator.h"
 #include "bn_vector.h"
@@ -28,7 +29,7 @@ private:
     struct Stage
     {
         explicit Stage(const bn::camera_ptr& camera);
-        void fade(bn::fixed intensity);
+        void dim(bn::fixed fade, bn::fixed grey);
 
         bn::sprite_ptr player;
         bn::sprite_ptr player_shadow;
@@ -52,6 +53,8 @@ private:
         bn::vector<bn::sprite_ptr, game::max_obstacles> obstacles;
         bn::vector<bn::sprite_ptr, max_bursts> dust;
         bn::vector<bn::sprite_ptr, max_bursts * burst_splinters> splinters;
+        bn::sprite_affine_mat_ptr pressed_beside;  // shared by all shots that have just bounced
+        bn::sprite_affine_mat_ptr pressed_above;
         bool globs[game::max_enemy_shots] = {};
         int room = -1;
         int level = -1;
@@ -79,11 +82,15 @@ private:
     bn::optional<bn::sprite_ptr> _falling;         // the figure in the shaft of the story
     game::Screen _screen = game::Screen::playing;
     int _choice = 0;
+    int _chosen_level = 0;
+    int _chosen_item = 0;
     int _picture = 0;                              // of the story
     int _clock = 0;
+    int _stillness = 0;                            // frames the pause has drained the room's colours
     bn::random _random;
 
     void _change_screen(const game::Game& game);
+    void _dim(bn::fixed fade, bn::fixed grey);
     void _make_background(const game::World& world);
     void _draw_story(const game::Game& game);
     void _write(const game::Game& game);

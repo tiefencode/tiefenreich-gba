@@ -252,7 +252,7 @@ local stood, last_x, last_y = 0, 0, 0
 local last_missed, last_events = 0, 0
 -- The worst cases of the acceptance, forced or waited for: a blue wave of three with a mage, four slimelets with a ring, four
 -- ratlings with bags, the fullest pause
-local FORCED = 1 << 8 | 1 << 9 | 1 << 10 | 1 << 11 | 1 << 12
+local FORCED = 1 << 5 | 1 << 8 | 1 << 9 | 1 << 10 | 1 << 11 | 1 << 12
 local quick, quick_done, quick_count = 0, {}, 0
 local most_enemies, seen_ring, seen_bags, burst_bags, pause_frame = 0, false, false, nil, 0
 local function on_frame()
@@ -313,12 +313,12 @@ local function on_frame()
         quick_count = quick_count + 1
     end
     if quick > 0 then
-        local keys = { START, UP, A, DOWN, DOWN, B, START }
+        local keys = { START, UP, A, UP, UP, LEFT, B, START }
         mask = quick % 4 < 2 and 1 << keys[quick // 4 + 1] or 0
         -- An item's text comes back as the menu goes
-        if quick == 24 then emu:write32(game + at.found_left, 120) end
-        if quick == 18 and level == 1 then shot("fight" .. int(at.room)) end
-        quick = quick < 27 and quick + 1 or 0
+        if quick == 28 then emu:write32(game + at.found_left, 120) end
+        if quick == 22 and level == 1 then shot("fight" .. int(at.room)) end
+        quick = quick < 31 and quick + 1 or 0
     elseif (screen == 1 and pause_frame < 5 and rooms_cleared() >= 4) or screen == 2 or screen == 3 then
         -- Pause in the middle of the run, look at the map, go back and reset the room
         pause_frame = pause_frame + 1
@@ -399,6 +399,7 @@ local function on_frame()
         emu:write8(game + at.stats + at.fans, 1)
         emu:write8(game + at.stats + at.bounces, 1)
         emu:write8(game + at.stats + at.pierces, 1)
+        emu:write8(game + at.stats + at.grown, 1)
         if count >= 3 then shot("wave" .. room) end
         if count > most_enemies then most_enemies = count end
         if int(at.wave_left) == 3 then

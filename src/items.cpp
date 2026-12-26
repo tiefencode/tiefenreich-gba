@@ -60,6 +60,7 @@ Stats stats_of(unsigned items)
         (items & bit(Item::ball)) != 0,
         (items & bit(Item::arrow)) != 0,
         (items & bit(Item::chestnut)) != 0,
+        (items & bit(Item::bean)) != 0,
     };
 }
 

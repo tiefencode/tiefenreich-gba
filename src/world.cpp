@@ -1000,6 +1000,28 @@ void World::go_to_floor(int next)
     _transition = fade_frames;
 }
 
+// In the middle of the room or near it
+void World::lay_down(Item item)
+{
+    events = 0;
+
+    if(_transition || player.dead || in_well)
+    {
+        return;
+    }
+
+    // One item at a time, as each needs a palette of its own
+    for(Pickup& pickup : floor.rooms[room].loot)
+    {
+        pickup.kind = pickup.kind == PickupKind::item ? PickupKind::none : pickup.kind;
+    }
+
+    // Not dropped as an item, which would be a random one
+    Pickup& pickup = _drop(PickupKind::key, door_x, door_y);
+    pickup.kind = PickupKind::item;
+    pickup.item = item;
+}
+
 void World::_track_direction(Side direction, bool held)
 {
     const int index = int(direction);
@@ -1047,11 +1069,17 @@ void World::_slide(Vec& position, const Vec& movement, int half_width, int half_
     }
 }
 
-// Moves the crates and barrels the player walks straight against, and tells whether there are any
-bool World::_push(int x, int y)
+// Half the room the player needs, not what can be hit. Whoever grows in a narrow place stays slim until there is room
+Vec World::_player_size() const
 {
-    const Rect body = body_at({ player.position.x + x * stats.speed, player.position.y + y * stats.speed },
-                              player_half_width, player_half_height);
+    constexpr Vec grown = { enemy_walk_half_width, enemy_walk_half_height };
+    return stats.grown && is_free(body_at(player.position, grown.x, grown.y)) ? grown : Vec{ player_half_width, player_half_height };
+}
+
+// Moves the crates and barrels the player walks straight against, and tells whether there are any
+bool World::_push(int x, int y, const Vec& size)
+{
+    const Rect body = body_at({ player.position.x + x * stats.speed, player.position.y + y * stats.speed }, size.x, size.y);
     bool against = false;
 
     for(int i = 0; i < layout().obstacle_count; ++i)
@@ -1097,9 +1125,10 @@ void World::_step_player(const Input& input)
 
     const int x = int(input.right) - int(input.left);
     const int y = int(input.down) - int(input.up);
-    const bool pushes = ! x != ! y && _push(x, y);
+    const Vec size = _player_size();
+    const bool pushes = ! x != ! y && _push(x, y, size);
     const int speed = pushes ? stats.speed / 2 : x && y ? stats.speed * diagonal / unit : stats.speed;
-    _slide(player.position, { x * speed, y * speed }, player_half_width, player_half_height);
+    _slide(player.position, { x * speed, y * speed }, size.x, size.y);
     player.walking = x || y;
     player.shooting = shooting;
 
@@ -1301,7 +1330,9 @@ void World::_shoot(const Vec& from, const Vec& velocity, int lift)
 
 bool World::_stops_shot(const Vec& position) const
 {
-    return ! inside(body_at(position, shot_half, shot_half), playfield) ||
+    // Drawn above the ground, the orb would turn back long before the lower wall
+    constexpr Rect field = { playfield.x, playfield.y, playfield.w, playfield.h + orb_height - orb_radius + shot_half };
+    return ! inside(body_at(position, shot_half, shot_half), field) ||
             hits_obstacle(obstacles, layout().obstacle_count, body_at(position, shot_half, shot_half), true);
 }
 
@@ -1320,9 +1351,25 @@ void World::_step_shots()
         {
             const bool across = _stops_shot({ moved.x, shot.position.y });
             const bool along = _stops_shot({ shot.position.x, moved.y });
-            shot.velocity.x = across || ! along ? -shot.velocity.x : shot.velocity.x;
-            shot.velocity.y = along || ! across ? -shot.velocity.y : shot.velocity.y;
+            const bool turns_x = across || ! along;
+            const bool turns_y = along || ! across;
+            shot.velocity.x = turns_x ? -shot.velocity.x : shot.velocity.x;
+            shot.velocity.y = turns_y ? -shot.velocity.y : shot.velocity.y;
+            const Vec aside = turned(shot.velocity, _random.draw(full_turn / 4 + 1) - full_turn / 8);
+
+            // Never back into the wall
+            if((! turns_x || aside.x * shot.velocity.x > 0) && (! turns_y || aside.y * shot.velocity.y > 0))
+            {
+                shot.velocity = aside;
+            }
+
+            shot.pressed = pressed_frames;
+            shot.pressed_upright = across;
             moved = shot.position;
+        }
+        else if(shot.pressed)
+        {
+            --shot.pressed;
         }
 
         shot.position = moved;
@@ -1559,12 +1606,13 @@ Item World::_draw_item()
     return Item(item);
 }
 
-// Lays something on the free place nearest to a point, where the player can walk to but does not stand
-void World::_drop(PickupKind kind, int x, int y)
+// Lays something on the free place nearest to a point, where the player can walk to but does not stand. In a room full
+// of loot, as the debug menu can make it, the first thing gives way.
+Pickup& World::_drop(PickupKind kind, int x, int y)
 {
     _update_field(_player_field, player.position);
     const Rect body = body_at(player.position, player_half_width, player_half_height);
-    Pickup* free = nullptr;
+    Pickup* free = floor.rooms[room].loot;
     int nearest = far_away;
     int place = cell_of(player.position);
 
@@ -1605,6 +1653,7 @@ void World::_drop(PickupKind kind, int x, int y)
 
     *free = { kind, kind == PickupKind::item ? _draw_item() : Item(), centre_of(place) };
     events |= event_item_drops;
+    return *free;
 }
 
 // The wave starts at the first door the player comes near; the one behind counts only after leaving it
@@ -2587,7 +2636,9 @@ void World::_step_chest()
     const Rect& box = layout().obstacles[layout().chest].footprint;
     const bool locked = chest == Chest::locked;
 
-    if(! overlaps(body_at(player.position, player_half_width + chest_reach, player_half_height + chest_reach), box) || (locked && ! keys))
+    const Vec size = _player_size();
+
+    if(! overlaps(body_at(player.position, size.x + chest_reach, size.y + chest_reach), box) || (locked && ! keys))
     {
         return;
     }
@@ -2614,11 +2665,12 @@ void World::_step_doors()
 
     const int x = player.position.x / unit;
     const int y = player.position.y / unit;
+    const Vec size = _player_size();
 
     for(int i = 0; i < 4; ++i)
     {
         const Vec out = outwards(Side(i));
-        Rect body = body_at(player.position, player_half_width, player_half_height);
+        Rect body = body_at(player.position, size.x, size.y);
         body.x += 2 * out.x;
         body.y += 2 * out.y;
 
@@ -2723,6 +2775,14 @@ void Game::step(const Input& input)
             events = event_menu;
         }
 
+        if((choice == choice_floor || choice == choice_item) && ((input.left && ! _last.left) || (input.right && ! _last.right)))
+        {
+            int& chosen = choice == choice_floor ? chosen_level : chosen_item;
+            const int count = choice == choice_floor ? level_count : item_count;
+            chosen = (chosen + (input.left ? count - 1 : 1)) % count;
+            events = event_menu;
+        }
+
         if(choice >= choice_boss && ((input.shoot && ! _last.shoot) || (choice == choice_back && confirm && ! start)))
         {
             choice = choice_debug;
@@ -2746,6 +2806,7 @@ void Game::step(const Input& input)
         if(! start && choice == choice_debug)
         {
             choice = choice_boss;
+            chosen_level = world.level;
             break;
         }
 
@@ -2763,9 +2824,13 @@ void Game::step(const Input& input)
             {
                 world.kill_all();
             }
+            else if(choice == choice_floor)
+            {
+                world.go_to_floor(chosen_level);
+            }
             else
             {
-                world.go_to_floor(choice - choice_floor);
+                world.lay_down(items_by_name[chosen_item]);
             }
 
             events |= world.events;
