@@ -31,6 +31,7 @@ static int failures = 0;
     input.shoot = std::strchr(keys, 'b');
     input.staff = std::strchr(keys, 'a');
     input.start = std::strchr(keys, 's');
+    input.any = *keys;
     return input;
 }
 

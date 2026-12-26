@@ -3,6 +3,7 @@
 #include "bn_bg_palettes.h"
 #include "bn_blending.h"
 #include "bn_color.h"
+#include "bn_core.h"
 #include "bn_sound.h"
 #include "bn_sound_items.h"
 #include "bn_sprite_palette_item.h"
@@ -376,9 +377,12 @@ void View::_change_screen(const game::Game& game)
 
     if(in_game != was_in_game || ! in_game)
     {
-        // The old picture goes first, both together do not fit into video memory
+        // The old picture goes first, both together do not fit into video memory, which the update frees
+        _text_sprites.clear();
+        _map_sprites.clear();
         _stage.reset();
         _background.reset();
+        bn::core::update();
 
         if(in_game)
         {
@@ -510,8 +514,13 @@ void View::_draw_room(const game::World& world)
 
     if(stage.room != world.room)
     {
+        if(stage.room >= 0)
+        {
+            stage.obstacles.clear();
+            bn::core::update();
+        }
+
         stage.room = world.room;
-        stage.obstacles.clear();
         const game::RoomLayout& layout = world.layout();
 
         for(int i = 0; i < layout.obstacle_count; ++i)
@@ -525,6 +534,12 @@ void View::_draw_room(const game::World& world)
                                 bottom - 32 - room_centre_y);
             sprite.set_visible(true);
             stage.obstacles.push_back(bn::move(sprite));
+        }
+
+        // Hidden ones would hold on to the palettes of items from other rooms
+        for(bn::sprite_ptr& sprite : stage.loot)
+        {
+            sprite.set_item(bn::sprite_items::pickup);
         }
     }
 
@@ -582,7 +597,7 @@ void View::_draw_player(const game::World& world)
 {
     Stage& stage = *_stage;
     const game::Player& player = world.player;
-    const bool armed = world.staffs_owned && world.staffs_held() == world.staffs_owned;
+    const bool armed = world.armed();
     stage.player.set_position(screen(player.position, 12));
     const bn::sprite_item& item = armed ? bn::sprite_items::player : bn::sprite_items::player_sword;
     stage.player.set_tiles(item.tiles_item(), player_frame(player, armed, _clock));

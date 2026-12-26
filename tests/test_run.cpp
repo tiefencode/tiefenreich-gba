@@ -47,7 +47,7 @@ static void test_every_floor_holds_the_originals_rooms()
         int chests = 0;
         for(int layout = start_layout + 1; layout < boss_layout; ++layout)
         {
-            CHECK(seen[layout] == 1 || seen[layout] == 2);
+            CHECK(seen[layout] == 1 || (seen[layout] == 2 && ! room_layouts[layout].item));
             items += room_layouts[layout].item ? seen[layout] : 0;
             chests += room_layouts[layout].chest >= 0 ? seen[layout] : 0;
         }
@@ -250,17 +250,12 @@ static void test_a_key_opens_one_item_room_for_good()
         world.floor.rooms[behind_it].locked = true;
         world.floor.rooms[0].cleared = true;
         const char* keys[] = { "u", "r", "d", "l" };
-        const auto stand_at_the_door = [&]
-        {
-            world.enter(0, side);
-            world.player.position = world.player.position;
-        };
-        stand_at_the_door();
+        world.enter(0, side);
         CHECK(world.door(side) == DoorState::locked);
         run(world, 100, keys[int(side)]);
         CHECK(world.room == 0);
         world.keys = 2;
-        stand_at_the_door();
+        world.enter(0, side);
         CHECK(run_until(world, 100, keys[int(side)], [&]{ return world.room == behind_it; }));
         CHECK(world.keys == 1);
         world.enter(0, side);
@@ -317,6 +312,31 @@ static void test_a_locked_chest_costs_a_key()
     run(world, 1);
     CHECK(world.floor.rooms[0].chest == Chest::locked_open);
     CHECK(world.keys == 1);
+}
+
+static void test_chests_and_locked_doors_open_at_any_speed()
+{
+    for(unsigned items : { 0u, bit(Item::feather), bit(Item::sneakers), bit(Item::feather) | bit(Item::sneakers) | bit(Item::box) })
+    {
+        // Every distance to start from, as the last step is the one that does not fit
+        for(int away = 0; away < 4 * unit; away += 32)
+        {
+            World world = at_chest(chest_layout, Chest::closed);
+            world.items = items;
+            world.stats = stats_of(items);
+            world.player.position.y += 6 * unit + away;
+            CHECK(run_until(world, 60, "u", [&]{ return world.floor.rooms[0].chest == Chest::open; }));
+
+            World door = around(start_layout);
+            door.floor.rooms[0].cleared = true;
+            door.floor.rooms[behind(door, 0, Side::up)].locked = true;
+            door.keys = 1;
+            door.enter(0, Side::up);
+            door.stats = stats_of(items);
+            door.player.position.y += 6 * unit + away;
+            CHECK(run_until(door, 60, "u", [&]{ return ! door.keys; }));
+        }
+    }
 }
 
 static void test_chests_hold_what_their_kind_promises()
@@ -414,6 +434,47 @@ static void test_each_item_room_holds_another_item()
     CHECK(seen == (1u << item_count) - 1);
 }
 
+static void test_items_are_drawn_evenly()
+{
+    // How often each pair lies on a floor: neighbours no more often than others
+    int neighbours = 0;
+    constexpr int floors = 6000;
+    for(unsigned seed = 1; seed <= floors; ++seed)
+    {
+        const World world(seed);
+        int found[2] = {};
+        int count = 0;
+        for(const Room& room : world.floor.rooms)
+        {
+            for(const Pickup& pickup : room.loot)
+            {
+                if(pickup.kind == PickupKind::item) found[count++] = int(pickup.item);
+            }
+        }
+        const int apart = std::abs(found[0] - found[1]);
+        neighbours += apart == 1 || apart == item_count - 1;
+    }
+    // Of the 13 items left, two are neighbours of the first
+    CHECK(std::abs(neighbours - floors * 2 / 13) < floors / 50);
+}
+
+static void test_half_of_the_chests_are_locked()
+{
+    int locked = 0;
+    int chests = 0;
+    for(unsigned seed = 1; seed <= seeds; ++seed)
+    {
+        const World world(seed);
+        for(const Room& room : world.floor.rooms)
+        {
+            CHECK((room.chest != Chest::none) == (room_layouts[room.layout].chest >= 0));
+            chests += room.chest != Chest::none;
+            locked += room.chest == Chest::locked;
+        }
+    }
+    CHECK(std::abs(2 * locked - chests) < chests / 10);
+}
+
 static void test_a_found_item_takes_effect_and_is_named_for_a_while()
 {
     World world = arena();
@@ -461,6 +522,49 @@ static void test_the_snake_splits_a_shot_into_a_fan()
         straight += ! shot.velocity.y;
     }
     CHECK(up == 1 && down == 1 && straight == 1);
+    // 45 degrees apart, as in the original
+    for(const Shot& shot : world.shots)
+    {
+        CHECK(! shot.velocity.y || std::abs(std::abs(shot.velocity.y) - shot.velocity.x) < shot_speed / 50);
+    }
+}
+
+static void test_shots_keep_their_speed_whatever_the_fire_rate()
+{
+    for(unsigned items : { 0u, bit(Item::rate_book), bit(Item::box) })
+    {
+        World world = with(items);
+        run(world, 1, "r");
+        run(world, 1, "b");
+        CHECK(world.shots[0].alive && world.shots[0].velocity.x == shot_speed);
+    }
+}
+
+static void test_shots_bounce_off_high_obstacles()
+{
+    int tried = 0;
+    for(int layout = 0; layout < boss_layout; ++layout)
+    {
+        for(int i = 0; i < room_layouts[layout].obstacle_count; ++i)
+        {
+            const Obstacle& obstacle = room_layouts[layout].obstacles[i];
+            if(obstacle.shoot_over) continue;
+            World world = around(layout);
+            world.floor.rooms[0].cleared = true;
+            world.enter(0, Side::down);
+            const Rect& box = obstacle.footprint;
+            const Vec from = at(box.x - 12, box.y + box.h / 2);
+            if(! world.is_free(body_at(from, 10, 4))) continue;
+            world.stats = stats_of(bit(Item::ball));
+            world.shots[0].alive = true;
+            world.shots[0].position = from;
+            world.shots[0].velocity = { shot_speed, 0 };
+            run(world, 12);
+            ++tried;
+            CHECK(world.shots[0].alive && world.shots[0].velocity.x < 0);
+        }
+    }
+    CHECK(tried > 5);
 }
 
 static void test_shots_bounce_off_walls_until_their_range_ends()
@@ -707,12 +811,17 @@ int main()
     test_keys_are_counted();
     test_a_closed_chest_opens_on_touch_and_stays_open();
     test_a_locked_chest_costs_a_key();
+    test_chests_and_locked_doors_open_at_any_speed();
     test_chests_hold_what_their_kind_promises();
     test_chests_and_their_contents_can_be_reached();
     test_each_item_room_holds_another_item();
     test_a_found_item_takes_effect_and_is_named_for_a_while();
     test_values_of_several_items_add_up();
     test_the_snake_splits_a_shot_into_a_fan();
+    test_shots_keep_their_speed_whatever_the_fire_rate();
+    test_shots_bounce_off_high_obstacles();
+    test_items_are_drawn_evenly();
+    test_half_of_the_chests_are_locked();
     test_shots_bounce_off_walls_until_their_range_ends();
     test_bouncing_shots_stay_out_of_walls_and_high_obstacles();
     test_piercing_shots_hit_each_enemy_once();

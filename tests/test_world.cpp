@@ -721,6 +721,19 @@ static World boss_fight(unsigned seed = 1)
     return world;
 }
 
+static void test_a_player_inside_the_boss_hits_it_in_every_direction()
+{
+    for(Side side : sides)
+    {
+        World world = boss_fight();
+        world.player.position = world.boss.position;
+        world.player.facing = side;
+        world.player.since_shot = world.stats.fire_interval;
+        run(world, 5, "b");
+        CHECK(world.boss.hit_points < boss_hit_points);
+    }
+}
+
 static void test_the_boss_closes_the_door_and_fights()
 {
     World world = boss_fight();
@@ -920,7 +933,7 @@ static void test_the_screens_follow_the_start_button()
     run(game, 1, "a");
     CHECK(game.screen == Screen::map);
     run(game, 1);
-    run(game, 1, "b");
+    run(game, 1, "?");
     CHECK(game.screen == Screen::paused);
     run(game, 1);
     run(game, 1, "d");
@@ -1037,6 +1050,7 @@ int main()
     test_enemies_do_not_flicker_between_two_facings();
     test_enemies_on_one_way_do_not_hold_each_other_up();
     test_only_the_player_fits_through_narrow_gaps();
+    test_a_player_inside_the_boss_hits_it_in_every_direction();
     test_a_shot_pushes_and_a_strike_throws_an_enemy_away();
     test_a_zombie_groans_after_four_seconds_at_the_earliest();
     test_the_ending_starts_without_a_sound();

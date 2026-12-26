@@ -26,7 +26,7 @@ constexpr int cells = columns * rows;
 
 // Damage and hit points are counted in quarters of the original's
 constexpr int shot_speed = 458;                    // 214.5 px/s in the original at the first fire rate
-constexpr int fan_angle = 64;                      // between two shots, in 1/1024 turns
+constexpr int fan_angle = 128;                     // between two shots, in 1/1024 turns
 constexpr int harder_chance = 6;                   // one shot in so many
 constexpr int harder_factor = 2;
 constexpr int swing_interval = 90;
@@ -81,6 +81,7 @@ struct Input
     bool shoot = false;
     bool staff = false;
     bool start = false;
+    bool any = false;                              // also a button the game has no use for
 };
 
 enum class DoorState : unsigned char { none, closed, locked, open, exit };
@@ -221,6 +222,7 @@ public:
     [[nodiscard]] int slimelets() const;
     [[nodiscard]] int fade() const;                // 0 clear to fade_frames black
     [[nodiscard]] int staffs_held() const;
+    [[nodiscard]] bool armed() const;              // with a staff in hand, else with the sword
     [[nodiscard]] const RoomLayout& layout() const { return room_layouts[floor.rooms[room].layout]; }
 
     // For the map: whether a room shows and whether something was left in it

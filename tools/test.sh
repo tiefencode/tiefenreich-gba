@@ -3,7 +3,7 @@
 set -e
 cd "$(dirname "$0")/.."
 mkdir -p build/tests
-flags="-std=c++20 -fconstexpr-steps=100000000 -Wall -Wextra -Wno-format-extra-args -Wno-format-security -fsanitize=address,undefined -g -Iinclude"
+flags="-std=c++20 -fconstexpr-steps=100000000 -Wall -Wextra -Wno-format-extra-args -Wno-format-security -fsanitize=address,undefined -fno-sanitize-recover=all -g -Iinclude"
 jobs=""
 for file in src/world.cpp src/floor.cpp src/items.cpp tests/test_world.cpp tests/test_run.cpp; do
     clang++ $flags -c "$file" -o "build/tests/$(basename "$file" .cpp).o" &

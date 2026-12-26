@@ -1,5 +1,8 @@
 #include "bn_core.h"
 #include "bn_keypad.h"
+#include "bn_sprite_palettes.h"
+#include "bn_sprite_tiles.h"
+#include "bn_sprites.h"
 
 #include "view.h"
 #include "world.h"
@@ -16,18 +19,23 @@ namespace
         input.shoot = bn::keypad::b_held();
         input.staff = bn::keypad::a_held();
         input.start = bn::keypad::start_held();
+        input.any = bn::keypad::any_held();
         return input;
     }
 }
 
 #ifdef PROBE
 // Read by tools/play.lua: highest and summed load in percent, frames counted and missed while playing,
-// frames missed while the picture is black or changes, room, enemy shots and events of the highest load
-extern "C" { volatile int probe[8]; }
+// frames missed while the picture is black or changes, room, enemy shots and events of the highest load,
+// and the most sprites, sprite tiles and sprite palettes in use on any screen
+extern "C" { volatile int probe[11]; }
 
 static void measure(const game::Game& game)
 {
     static int settled = 0;
+    probe[8] = bn::max(int(probe[8]), bn::sprites::used_items_count());
+    probe[9] = bn::max(int(probe[9]), bn::sprite_tiles::used_tiles_count());
+    probe[10] = bn::max(int(probe[10]), bn::sprite_palettes::used_colors_count() / 16);
     const bool playing = game.screen == game::Screen::playing && ! game.world.fade();
     settled = playing ? settled + 1 : 0;
 

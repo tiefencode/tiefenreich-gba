@@ -63,8 +63,9 @@ unless the developer has reworked a file by hand; the script then skips it.
   red is deleted.
 - Before claiming something done: `./tools/test.sh`, a warning-free `make -j8`
   and, for anything visible, a scripted run in mGBA.
-- An own mGBA run starts in the background (`open -g -n`) and closes only the
-  process it started, so it neither takes the focus nor ends the developer's.
+- An own mGBA run starts in the background (`open -g -n`) without sound and
+  closes only the process it started, also when it is broken off, so it neither
+  disturbs the developer nor ends their run.
 
 ## Git
 

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Plays the built ROM from title to ending in a background mGBA and reports load and missed frames.
+# Plays the built ROM from title to ending in a background mGBA without sound and reports load and missed frames.
 # The player's hearts are refilled on the way: the run checks flow and speed, not balance.
 # Usage: tools/play.sh <empty output folder>
 set -e
@@ -23,9 +23,10 @@ clang++ -std=c++20 -Iinclude tools/offsets.cpp -o build/tests/offsets
     echo "local hurt_sounds = { $(python3 -B tools/sound_ranges.py build-probe player_hurt) }"
     cat tools/play.lua
 } > "$out/run.lua"
-open -g -n -a mGBA --args -C videoSync=0 -C audioSync=0 --script "$out/run.lua" "$out/play.gba"
+# Only the emulator of this run, never one the developer has open, and also when the run is broken off
+trap 'pkill -f "$out/play.gba" || true' EXIT
+trap 'exit 1' INT TERM
+open -g -n -a mGBA --args -C mute=1 -C volume=0 -C videoSync=0 -C audioSync=0 --script "$out/run.lua" "$out/play.gba"
 i=0
 while [ ! -f "$out/done" ] && [ $i -lt 55 ]; do sleep 1; i=$((i + 1)); [ $i -lt 8 ] || [ -f "$out/log.txt" ] || { echo "the script did not start"; break; }; done
-# Only the emulator of this run, never one the developer has open
-pkill -f "$out/play.gba" || true
 cat "$out/log.txt"

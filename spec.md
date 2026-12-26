@@ -5,7 +5,7 @@ its boss, played in one go. Built in stages, each playable on its own.
 
 - **Stage 1** (approved 2026-12-25): the floor from title to ending, below.
 - **Stage 2** (approved 2026-12-26): a new run every time and more variety in
-  the rooms, built in two parts, below.
+  the rooms, built in three parts, below; its part 2c is only planned.
 - **Stage 3** (not specified): consumables and crystal items, story pictures,
   the well as the start of a run, English texts.
 - **Later, in no stage yet:** light and lantern, status effects, coins and
@@ -215,13 +215,13 @@ effects; enemy sizes.
   screen, and any button leads back.
 - **MAP-2** The map shall show visited rooms, rooms next to them as unknown,
   and where the player is.
-- **MAP-3** A visited room with a heart, key, item or closed chest left in it
+- **MAP-3** A visited room with a pickup, item or closed chest left in it
   shall be marked.
 - **MAP-4** The boss room shall be marked as soon as it shows on the map.
 
 ### 2a: Items
 
-- **ITEM-1** Each item room shall hold one item. Locked chests can hold one,
+- **ITEM-1** Each item room shall hold one item. Chests can hold one,
   too.
 - **ITEM-2** An item shall be drawn evenly from the items not yet found in this
   run.
@@ -338,7 +338,7 @@ comes filled.
 | Zauberkasten | speed +10 %, damage +1, range +20 px, 0.5 shots per s more, one more heart | original, without Luck |
 | Zauberbuch: Schneller Zaubern | 0.5 shots per s more | original, there a consumable |
 | Zauberbuch: Auf Distanz schießen | range +20 px | original, there a consumable |
-| Dreizüngige Schlange | three shots in a fan of 45°, half the fire rate | original |
+| Dreizüngige Schlange | a fan of three shots 45° apart, half the fire rate | original |
 | Hüpfball | shots bounce off walls and high obstacles until their range ends | original, without the random angle |
 | Geisterpfeil | shots pass through enemies and hit each once | original |
 | Kastanie | every sixth shot by chance does double damage | original, without Luck |
@@ -365,4 +365,4 @@ comes filled.
 - No frame is dropped in the fullest room with the snake, range and fire rate
   items, three standing staffs and a mage.
 - The code stays small: a rule that needs a special case is simplified first.
-- The developer plays a run after 2a and another after 2b.
+- The developer plays a run after each part.

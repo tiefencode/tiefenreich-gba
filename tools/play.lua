@@ -69,6 +69,15 @@ local function walk(x, y, tx, ty)
     local from, to = cell(x, y), cell(tx, ty)
     if from ~= to then
         local n = next_cell(from, to)
+        -- In a spot too narrow for the enemies' map: first out to the nearest cell on it
+        local nearest = 1 << 30
+        for _, c in ipairs(n and {} or { from - 1, from + 1, from - COLUMNS, from + COLUMNS }) do
+            if c >= 0 and c < COLUMNS * ROWS and next_cell(c, to) then
+                local cx, cy = place(c)
+                local d = (cx - x) ^ 2 + (cy - y) ^ 2
+                if d < nearest then nearest, n = d, c end
+            end
+        end
         if n then tx, ty = place(n) end
     end
     if tx > x then mask = mask | 1 << RIGHT elseif tx < x then mask = mask | 1 << LEFT end
@@ -175,7 +184,7 @@ local last_missed, last_events = 0, 0
 -- The worst cases of the acceptance, forced or waited for: five zombies, four slimelets with a ring, the fullest pause
 local FORCED = 1 << 8 | 1 << 9 | 1 << 10
 local seen_wave, seen_ring, pause_frame = false, false, 0
-callbacks:add("frame", function()
+local function on_frame()
     if over then return end
     frame = frame + 1
     local missed = emu:read32(probe + 12)
@@ -190,7 +199,7 @@ callbacks:add("frame", function()
         local x, y = px(at.player)
         log:write(string.format("frame %d screen %d room %d layout %d player %d,%d staffs %d wave %d enemies %d pad %d keys %d\n",
             frame, screen, int(at.room), layout_of(int(at.room)), x, y, staffs(x, y), int(at.wave_left),
-            select(3, nearest_enemy(x, y)), last_keys))
+            select(3, nearest_enemy(x, y)), last_keys, int(at.keys)))
         log:flush()
     end
     if (screen == 1 and pause_frame < 5 and rooms_cleared() >= 4) or screen == 2 or screen == 3 then
@@ -218,6 +227,8 @@ callbacks:add("frame", function()
                 tostring(seen_ring), tostring(taken["pause"])))
             log:write(string.format("hurt sound: played on %d of %d hits\n", hits_heard, hits))
             log:write(string.format("changing rooms or screens: missed %d frames\n", value(4)))
+            log:write(string.format("most in use: %d of 208 sprites, %d of 1024 sprite tiles, %d of 16 sprite palettes\n",
+                value(8), value(9), value(10)))
             over = true
             finish("reached the ending after " .. frame .. " frames")
         end
@@ -306,5 +317,15 @@ callbacks:add("frame", function()
         over = true
         shot("stuck")
         finish("gave up in room " .. int(at.room))
+    end
+end
+
+-- mGBA drops a callback that fails without a word, so the run would just stop
+callbacks:add("frame", function()
+    if over then return end
+    local fine, message = pcall(on_frame)
+    if not fine then
+        over = true
+        finish("the script failed: " .. message)
     end
 end)

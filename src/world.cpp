@@ -16,6 +16,7 @@ namespace
     constexpr int door_half_width = 9;
     constexpr int door_reach = 14;                 // how far a door's corridor overlaps the playfield
     constexpr int leave_margin = 12;
+    constexpr int chest_reach = 3;                 // more than a step of the fastest player, who stops that far off
     constexpr int muzzle_distance = 14;
     constexpr int staff_offset = 6;
     constexpr int staff_lift = 15;
@@ -33,6 +34,18 @@ namespace
     constexpr int idle_max_frames = 240;
     constexpr int far_away = 1 << 30;
     constexpr int first_staffs = 1;
+
+    // Shares in percent, each up to which a draw means it
+    constexpr int reward_key = 20;
+    constexpr int reward_half_heart = 40;
+    constexpr int reward_heart = 55;
+    constexpr int reward_crystal = 75;
+    constexpr int locked_chest_item = 33;
+    constexpr int chest_item = 5;
+    constexpr int chest_empty = 25;
+    constexpr int chest_key = 46;
+    constexpr int chest_half_heart = 72;
+
     constexpr unsigned char unreachable = 255;
 
     constexpr short quarter_sine[] = { 0, 25, 50, 74, 98, 121, 142, 162, 181, 198, 213, 226, 237, 245, 251, 255, 256 };
@@ -547,6 +560,11 @@ int World::staffs_held() const
     return count;
 }
 
+bool World::armed() const
+{
+    return staffs_owned && staffs_held() == staffs_owned;
+}
+
 bool World::on_map(int index) const
 {
     bool shown = floor.rooms[index].visited;
@@ -696,7 +714,7 @@ void World::_slide(Vec& position, const Vec& movement, int half_width, int half_
 
 void World::_step_player(const Input& input)
 {
-    const bool armed = staffs_owned && staffs_held() == staffs_owned;
+    const bool armed = this->armed();
     const bool shooting = input.shoot;
 
     // Holding B keeps the direction
@@ -746,7 +764,8 @@ void World::_step_player(const Input& input)
         for(int i = 0; i < muzzle_distance; ++i)
         {
             const Vec next = { position.x + direction.x * unit, position.y + direction.y * unit };
-            bool stopped = _stops_shot(next);
+            bool stopped = _stops_shot(next) ||
+                    (boss.state == BossState::fighting && overlaps(orb_at(position), hurtbox_of(boss)));
 
             for(const Enemy& enemy : enemies)
             {
@@ -1103,8 +1122,10 @@ void World::_check_cleared()
     }
 
     const int drawn = _random.draw(100);
-    const PickupKind kind = ! _key_left || drawn < 20 ? PickupKind::key : drawn < 40 ? PickupKind::half_heart :
-                            drawn < 55 ? PickupKind::heart : drawn < 75 ? PickupKind::crystal : PickupKind::none;
+    const PickupKind kind = ! _key_left || drawn < reward_key ? PickupKind::key :
+                            drawn < reward_half_heart ? PickupKind::half_heart :
+                            drawn < reward_heart ? PickupKind::heart :
+                            drawn < reward_crystal ? PickupKind::crystal : PickupKind::none;
     _key_left = true;
 
     if(kind != PickupKind::none)
@@ -1116,11 +1137,19 @@ void World::_check_cleared()
 // Evenly from the items not drawn yet; far fewer lie on a floor than there are
 Item World::_draw_item()
 {
-    int item = _random.draw(item_count);
+    int left = item_count;
 
-    while(_drawn & bit(Item(item)))
+    for(int i = 0; i < item_count; ++i)
     {
-        item = (item + 1) % item_count;
+        left -= (_drawn & bit(Item(i))) != 0;
+    }
+
+    int skip = _random.draw(left);
+    int item = 0;
+
+    while((_drawn & bit(Item(item))) || skip--)
+    {
+        ++item;
     }
 
     _drawn |= bit(Item(item));
@@ -1443,6 +1472,7 @@ void World::_chase(int index)
         }
 
         enemy.direct = direct;
+        enemy.way = goal;
     }
 
     if(! enemy.direct)
@@ -1897,7 +1927,7 @@ void World::_step_chest()
     const Rect& box = layout().obstacles[layout().chest].footprint;
     const bool locked = chest == Chest::locked;
 
-    if(! overlaps(body_at(player.position, player_half_width + 1, player_half_height + 1), box) || (locked && ! keys))
+    if(! overlaps(body_at(player.position, player_half_width + chest_reach, player_half_height + chest_reach), box) || (locked && ! keys))
     {
         return;
     }
@@ -1907,13 +1937,13 @@ void World::_step_chest()
     events |= locked ? event_chest_opens | event_unlock : event_chest_opens;
 
     const int drawn = _random.draw(100);
-    const bool item = locked ? drawn < 33 : drawn >= 20 && drawn < 25;
-    const int count = item || (! locked && drawn >= 25) ? 1 : locked ? 1 + _random.draw(2) : 0;
+    const bool item = drawn < (locked ? locked_chest_item : chest_item);
+    const int count = item ? 1 : locked ? 1 + _random.draw(2) : drawn < chest_empty ? 0 : 1;
 
     for(int i = 0; i < count; ++i)
     {
         const int kind = _random.draw(100);
-        _drop(item ? PickupKind::item : kind < 46 ? PickupKind::key : kind < 72 ? PickupKind::half_heart :
+        _drop(item ? PickupKind::item : kind < chest_key ? PickupKind::key : kind < chest_half_heart ? PickupKind::half_heart :
               PickupKind::heart, box.x + box.w / 2, box.y + box.h + 8);
     }
 }
@@ -2027,8 +2057,7 @@ void Game::step(const Input& input)
         break;
 
     case Screen::map:
-        if(confirm || (input.shoot && ! _last.shoot) || (input.left && ! _last.left) ||
-                (input.right && ! _last.right) || (input.up && ! _last.up) || (input.down && ! _last.down))
+        if(input.any && ! _last.any)
         {
             screen = Screen::paused;
             events = event_menu;
