@@ -173,6 +173,7 @@ struct Enemy
     Vec position;                                  // centre of the body
     Side facing;
     bool direct;
+    Vec way;                                       // where it walks to on the way round
     int detour;                                    // frames for which it stays on the way round
     int hit_points;
     int timer;

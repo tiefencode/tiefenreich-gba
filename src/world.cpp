@@ -29,6 +29,7 @@ namespace
     constexpr int full_turn = 1024;
     constexpr int idle_min_frames = 120;
     constexpr int detour_frames = 60;
+    constexpr int look_ahead = 3;                  // steps of two cells
     constexpr int idle_max_frames = 240;
     constexpr int far_away = 1 << 30;
     constexpr int first_staffs = 1;
@@ -1376,47 +1377,37 @@ void World::_chase(int index)
         return;
     }
 
-    // Two enemies on one spot drift apart
-    for(int i = 0; i < index; ++i)
-    {
-        const Enemy& other = enemies[i];
-
-        if(fights(other) && absolute(enemy.position.x - other.position.x) < 10 * unit &&
-                absolute(enemy.position.y - other.position.y) < 7 * unit)
-        {
-            const Vec push = { enemy.position.x < other.position.x ? -enemy_speed / 2 : enemy_speed / 2,
-                               enemy.position.y < other.position.y ? -enemy_speed / 2 : enemy_speed / 2 };
-            _slide(enemy.position, push, enemy_walk_half_width, enemy_walk_half_height);
-            break;
-        }
-    }
-
     const int staff = _target_of(enemy.position);
     const Vec goal = staff >= 0 ? staffs[staff].position : player.position;
     const Rect body = body_at(enemy.position, enemy_half_width, enemy_half_height);
+    const auto near = [&](const Enemy& other)
+    {
+        return &other != &enemy && fights(other) && absolute(enemy.position.x - other.position.x) < 10 * unit &&
+                absolute(enemy.position.y - other.position.y) < 7 * unit;
+    };
 
     if(overlaps(body, body_at(goal, staff_half_width, staff_half_height)))
     {
+        // Two enemies on one spot drift apart
+        for(int i = 0; i < index; ++i)
+        {
+            const Vec& other = enemies[i].position;
+
+            if(near(enemies[i]))
+            {
+                _slide(enemy.position, { enemy.position.x < other.x ? -enemy_speed / 2 : enemy_speed / 2,
+                                         enemy.position.y < other.y ? -enemy_speed / 2 : enemy_speed / 2 },
+                       enemy_walk_half_width, enemy_walk_half_height);
+                break;
+            }
+        }
         return;
     }
 
-    if(enemy.detour)
-    {
-        --enemy.detour;
-    }
-    else if((_frame + index) % 8 == 0)
-    {
-        enemy.direct = _reaches(enemy.position, goal);
-    }
+    Field& field = staff >= 0 ? _staff_fields[staff] : _player_field;
 
-    Vec target = goal;
-
-    if(! enemy.direct)
+    const auto next_of = [&](int from)
     {
-        Field& field = staff >= 0 ? _staff_fields[staff] : _player_field;
-        _update_field(field, goal);
-
-        const int from = cell_of(enemy.position);
         int best = from;
         const auto look = [&](bool exists, int to)
         {
@@ -1425,34 +1416,112 @@ void World::_chase(int index)
                 best = to;
             }
         };
-
         const int ways = _ways[from];
         look(ways & way_left, from - 1);
         look(ways & way_right, from + 1);
         look(ways & way_up, from - columns);
         look(ways & way_down, from + columns);
+        return best;
+    };
+    const auto place_of = [&](int cell) { return point_of(floor.rooms[room].layout, cell); };
+    const int from = cell_of(enemy.position);
+    const bool decides = (_frame + index) % 8 == 0 || (! enemy.way.x && ! enemy.way.y);
 
-        if(best != from)
+    if(enemy.detour)
+    {
+        --enemy.detour;
+    }
+
+    if(decides)
+    {
+        const bool direct = ! enemy.detour && _reaches(enemy.position, goal);
+
+        // Off the straight way: stay on the way round for a while, or it turns back and forth between the two
+        if(enemy.direct && ! direct)
         {
-            target = point_of(floor.rooms[room].layout, best);
+            enemy.detour = detour_frames / 2;
+        }
+
+        enemy.direct = direct;
+    }
+
+    if(! enemy.direct)
+    {
+        _update_field(field, goal);
+    }
+
+    // On the way round it heads for the farthest place it can walk straight to
+    if(decides && ! enemy.direct)
+    {
+        int cell = next_of(from);
+        enemy.way = place_of(cell);
+
+        for(int i = 0; i < look_ahead && ! enemy.detour; ++i)
+        {
+            cell = next_of(next_of(cell));
+
+            if(! _reaches(enemy.position, place_of(cell)))
+            {
+                break;
+            }
+
+            enemy.way = place_of(cell);
+        }
+    }
+    else if(! enemy.direct && (enemy.detour || distance_squared(enemy.position, enemy.way) < 2))
+    {
+        enemy.way = place_of(next_of(from));
+    }
+
+    const Vec target = enemy.direct ? goal : enemy.way;
+    Vec movement = towards(enemy.position, target, enemy_speed);
+
+    // Close behind another one it falls back, or the two would hold each other up
+    for(int i = 0; i < max_enemies; ++i)
+    {
+        const Enemy& other = enemies[i];
+
+        if(near(other))
+        {
+            const int dx = (other.position.x - enemy.position.x) / 16;
+            const int dy = (other.position.y - enemy.position.y) / 16;
+            const int ahead = dx * movement.x + dy * movement.y;
+            const int beside = absolute(dx * movement.y - dy * movement.x);
+
+            if(ahead > beside || (! ahead && ! beside && i < index))
+            {
+                movement = { movement.x / 2, movement.y / 2 };
+                break;
+            }
         }
     }
 
-    const Vec movement = towards(enemy.position, target, enemy_speed);
     const Vec before = enemy.position;
-    enemy.facing = facing_of(movement, enemy.facing);
-    _slide(enemy.position, movement, enemy_walk_half_width, enemy_walk_half_height);
+    const Side side = facing_of(movement, enemy.facing);
+    const bool level = enemy.facing == Side::left || enemy.facing == Side::right;
+    const int along = absolute(level ? movement.x : movement.y);
+    const int across = absolute(level ? movement.y : movement.x);
 
-    // Caught on a corner by less than a pixel: the slow axis rounds to zero, so close it at full speed
-    if(enemy.position.x == before.x && enemy.position.y == before.y)
+    // On a slant it keeps its facing until the other axis clearly leads
+    if(side == opposite(enemy.facing) || across > along + along / 2)
     {
-        _slide(enemy.position, { limited(target.x - before.x, -enemy_speed, enemy_speed),
-                                 limited(target.y - before.y, -enemy_speed, enemy_speed) },
-               enemy_walk_half_width, enemy_walk_half_height);
+        enemy.facing = side;
     }
 
-    // Caught on the straight way: take the way round for a while
-    if(enemy.direct && enemy.position.x == before.x && enemy.position.y == before.y)
+    _slide(enemy.position, movement, enemy_walk_half_width, enemy_walk_half_height);
+
+    if(enemy.position.x != before.x || enemy.position.y != before.y)
+    {
+        return;
+    }
+
+    // Caught on a corner by less than a pixel: the slow axis rounds to zero, so close it at full speed
+    _slide(enemy.position, { limited(target.x - before.x, -enemy_speed, enemy_speed),
+                             limited(target.y - before.y, -enemy_speed, enemy_speed) },
+           enemy_walk_half_width, enemy_walk_half_height);
+
+    // Still caught: take the way round cell by cell for a while
+    if(enemy.position.x == before.x && enemy.position.y == before.y)
     {
         enemy.direct = false;
         enemy.detour = detour_frames;

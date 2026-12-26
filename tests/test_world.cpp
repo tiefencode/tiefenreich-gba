@@ -143,6 +143,102 @@ static void test_enemies_get_from_anywhere_to_anywhere()
     }
 }
 
+// How often an enemy turns and turns again at once while it walks to a player who stands still
+static int quick_turns(World& world)
+{
+    const Enemy& enemy = world.enemies[0];
+    Side facing = enemy.facing;
+    int since = 1000;
+    int count = 0;
+    run_until(world, 1500, "", [&]
+    {
+        ++since;
+        if(enemy.facing != facing) { count += since < 12; since = 0; facing = enemy.facing; }
+        return world.player.half_hearts < player_half_hearts;
+    });
+    return count;
+}
+
+static void test_enemies_do_not_flicker_between_two_facings()
+{
+    for(int dy = 30; dy <= 60; ++dy)
+    {
+        World world = arena();
+        world.player.position = at(100 + 45, 60 + dy);
+        put_zombie(world, at(100, 60));
+        CHECK(quick_turns(world) <= 1);
+    }
+    int ways = 0;
+    int turns = 0;
+    for(int layout = 0; layout < boss_layout; ++layout)
+    {
+        World base = around(layout);
+        base.enter(0, Side::up);
+        base.wave_left = 0;
+        const int count = find_walkable(base, base.player.position, enemy_walk_half_width, enemy_walk_half_height);
+        for(int i = 0; i < count; i += 97)
+        {
+            World world = base;
+            const int goal = walkable[(i * 7919) % count];
+            world.player.position = at(goal % grid_wide * 2, goal / grid_wide * 2);
+            put_zombie(world, at(walkable[i] % grid_wide * 2, walkable[i] / grid_wide * 2));
+            turns += quick_turns(world);
+            ++ways;
+        }
+    }
+    CHECK(turns < ways / 3);
+}
+
+static void test_enemies_on_one_way_do_not_hold_each_other_up()
+{
+    for(int layout = 0; layout < boss_layout; ++layout)
+    {
+        World base = around(layout);
+        base.enter(0, Side::up);
+        base.wave_left = 0;
+        const Vec door = base.player.position;
+        const int count = find_walkable(base, door, enemy_walk_half_width, enemy_walk_half_height);
+        for(int i = 0; i < count; i += 211)
+        {
+            const Vec goal = at(walkable[i] % grid_wide * 2, walkable[i] / grid_wide * 2);
+            // The frames until the first enemies up to the last one are close to the goal
+            const auto frames_of = [&](int first, int last)
+            {
+                World world = base;
+                world.player.position = goal;
+                world.player.half_hearts = 100000;
+                for(int i = first; i <= last; ++i)
+                {
+                    const Enemy enemy = put_zombie(world, at(door.x / unit - 12 + 6 * i, door.y / unit));
+                    world.enemies[0] = Enemy();
+                    world.enemies[i + 1] = enemy;
+                }
+                for(int frame = 0; frame < 1500; ++frame)
+                {
+                    bool arrived = true;
+                    for(int i = first; i <= last; ++i)
+                    {
+                        const Vec& place = world.enemies[i + 1].position;
+                        arrived &= std::abs(place.x - goal.x) <= 40 * unit && std::abs(place.y - goal.y) <= 40 * unit;
+                    }
+                    if(arrived) return frame;
+                    world.step(Input());
+                }
+                return 1500;
+            };
+            int alone = 0;
+            for(int i = 0; i < 5; ++i)
+            {
+                const int frames = frames_of(i, i);
+                alone = frames > alone ? frames : alone;
+            }
+            const int together = frames_of(0, 4);
+            // Each of the others may cost a moment, but none stands in the way
+            CHECK(together < alone + 4 * 80);
+        }
+    }
+}
+
 static void test_only_the_player_fits_through_narrow_gaps()
 {
     int gaps = 0;
@@ -938,6 +1034,8 @@ int main()
     test_walking_through_a_door_leads_to_the_next_room();
     test_every_door_and_middle_can_be_reached();
     test_enemies_get_from_anywhere_to_anywhere();
+    test_enemies_do_not_flicker_between_two_facings();
+    test_enemies_on_one_way_do_not_hold_each_other_up();
     test_only_the_player_fits_through_narrow_gaps();
     test_a_shot_pushes_and_a_strike_throws_an_enemy_away();
     test_a_zombie_groans_after_four_seconds_at_the_earliest();
