@@ -7,6 +7,7 @@
 #include "bn_sound_items.h"
 #include "bn_sprite_palette_item.h"
 #include "bn_sprite_palettes.h"
+#include "bn_string.h"
 
 #include "common_variable_8x16_sprite_font.h"
 
@@ -21,6 +22,7 @@
 #include "bn_sprite_items_block_stack.h"
 #include "bn_sprite_items_boss.h"
 #include "bn_sprite_items_boss_shadow.h"
+#include "bn_sprite_items_chest.h"
 #include "bn_sprite_items_column_base.h"
 #include "bn_sprite_items_column_stump.h"
 #include "bn_sprite_items_crate.h"
@@ -28,10 +30,26 @@
 #include "bn_sprite_items_door.h"
 #include "bn_sprite_items_door_side.h"
 #include "bn_sprite_items_enemy_shot.h"
+#include "bn_sprite_items_font.h"
 #include "bn_sprite_items_glob.h"
 #include "bn_sprite_items_health_bar.h"
 #include "bn_sprite_items_heart.h"
+#include "bn_sprite_items_item_arrow.h"
+#include "bn_sprite_items_item_ball.h"
+#include "bn_sprite_items_item_bean.h"
+#include "bn_sprite_items_item_box.h"
+#include "bn_sprite_items_item_bread.h"
+#include "bn_sprite_items_item_chestnut.h"
+#include "bn_sprite_items_item_dried_meat.h"
+#include "bn_sprite_items_item_feather.h"
+#include "bn_sprite_items_item_needle.h"
+#include "bn_sprite_items_item_range_book.h"
+#include "bn_sprite_items_item_rate_book.h"
+#include "bn_sprite_items_item_snake.h"
+#include "bn_sprite_items_item_sneakers.h"
+#include "bn_sprite_items_item_stew.h"
 #include "bn_sprite_items_key.h"
+#include "bn_sprite_items_map.h"
 #include "bn_sprite_items_pickup.h"
 #include "bn_sprite_items_pillar_cross.h"
 #include "bn_sprite_items_pillar_vine.h"
@@ -79,6 +97,60 @@ namespace
     };
     constexpr bn::sprite_palette_item white_palette(white_colors, bn::bpp_mode::BPP_4);
 
+    // Butano's font with the German letters it lacks
+    constexpr bn::utf8_character letters[] = {
+        "Á", "É", "Í", "Ó", "Ú", "Ü", "Ñ", "á", "é", "í", "ó", "ú", "ü", "ñ", "¡", "¿", "ä", "ö", "ß"
+    };
+    constexpr bn::span<const bn::utf8_character> letter_span(letters);
+    constexpr auto letter_map = bn::utf8_characters_map<letter_span>();
+    constexpr int common_widths = sizeof(common::variable_8x16_sprite_font_character_widths);
+
+    struct Widths
+    {
+        int8_t values[common_widths + 3];
+    };
+
+    constexpr Widths make_widths()
+    {
+        Widths result = {};
+
+        for(int i = 0; i < common_widths + 3; ++i)
+        {
+            result.values[i] = i < common_widths ? common::variable_8x16_sprite_font_character_widths[i] : int8_t(7);
+        }
+
+        return result;
+    }
+
+    constexpr Widths widths = make_widths();
+    constexpr bn::sprite_font font(bn::sprite_items::font, letter_map.reference(), widths.values);
+
+    struct ItemLook
+    {
+        const bn::sprite_item& picture;
+        const char* name;
+        const char* effect;
+    };
+
+    // In the order of game::Item
+    constexpr ItemLook item_looks[] = {
+        { bn::sprite_items::item_feather, "Feder", "Etwas schneller" },
+        { bn::sprite_items::item_sneakers, "Siebenmeilen-Sneaker", "Viel schneller" },
+        { bn::sprite_items::item_dried_meat, "Dörrfleisch", "Ein Herz mehr" },
+        { bn::sprite_items::item_stew, "Eintopf mit Allem", "Mehr Schaden, ein Herz mehr" },
+        { bn::sprite_items::item_bread, "Power Brot", "Mehr Schaden, ein Herz mehr" },
+        { bn::sprite_items::item_bean, "Zauberbohne", "Viel mehr Schaden, ein Herz mehr" },
+        { bn::sprite_items::item_needle, "Blutnadel", "Anderthalbfacher Schaden" },
+        { bn::sprite_items::item_box, "Zauberkasten", "Verbessert alles" },
+        { bn::sprite_items::item_rate_book, "Zauberbuch: Schneller Zaubern", "Schießt öfter" },
+        { bn::sprite_items::item_range_book, "Zauberbuch: Auf Distanz schießen", "Schüsse fliegen weiter" },
+        { bn::sprite_items::item_snake, "Dreizüngige Schlange", "Schüsse fächern sich auf" },
+        { bn::sprite_items::item_ball, "Hüpfball", "Schüsse prallen von Wänden ab" },
+        { bn::sprite_items::item_arrow, "Geisterpfeil", "Schüsse durchdringen Gegner" },
+        { bn::sprite_items::item_chestnut, "Kastanie", "Manche Schüsse treffen härter" },
+    };
+    static_assert(sizeof(item_looks) / sizeof(item_looks[0]) == game::item_count);
+
     [[nodiscard]] bn::fixed_point screen(const game::Vec& position, int lift = 0)
     {
         return { bn::fixed(position.x) / game::unit - room_centre_x,
@@ -97,7 +169,7 @@ namespace
         static constexpr const bn::sprite_item* items[] = {
             &bn::sprite_items::arch, &bn::sprite_items::banner, &bn::sprite_items::barrel,
             &bn::sprite_items::block_moss, &bn::sprite_items::block_overgrown, &bn::sprite_items::block_stack,
-            &bn::sprite_items::column_base, &bn::sprite_items::column_stump, &bn::sprite_items::crate,
+            &bn::sprite_items::chest, &bn::sprite_items::column_base, &bn::sprite_items::column_stump, &bn::sprite_items::crate,
             &bn::sprite_items::pillar_cross, &bn::sprite_items::pillar_vine, &bn::sprite_items::pots,
             &bn::sprite_items::rock_spire, &bn::sprite_items::rocks_pile, &bn::sprite_items::rocks_small,
             &bn::sprite_items::ruin_fern, &bn::sprite_items::sarcophagus, &bn::sprite_items::statue_niche,
@@ -199,17 +271,25 @@ View::Stage::Stage(const bn::camera_ptr& camera) :
     player(placed(bn::sprite_items::player, camera)),
     player_shadow(shadow(bn::sprite_items::shadow, camera)),
     slash(placed(bn::sprite_items::slash, camera)),
-    staff(placed(bn::sprite_items::staff, camera)),
     take_bar(placed(bn::sprite_items::take_bar, camera, status_order)),
     boss(placed(bn::sprite_items::boss, camera)),
     boss_shadow(shadow(bn::sprite_items::boss_shadow, camera)),
-    pickup(placed(bn::sprite_items::pickup, camera)),
-    key(fixed_icon(bn::sprite_items::key, -68, -71)),
-    crystal(fixed_icon(bn::sprite_items::crystal, -110, -56))
+    key(fixed_icon(bn::sprite_items::key, -68, -71))
 {
-    for(int i = 0; i < heart_count; ++i)
+    for(int i = 0; i < max_hearts; ++i)
     {
         hearts.push_back(fixed_icon(bn::sprite_items::heart, -110 + i * 13, -71));
+    }
+
+    for(int i = 0; i < game::max_staffs; ++i)
+    {
+        staffs.push_back(placed(bn::sprite_items::staff, camera));
+        crystals.push_back(fixed_icon(bn::sprite_items::crystal, -110 + i * 13, -56));
+    }
+
+    for(int i = 0; i < game::max_loot; ++i)
+    {
+        loot.push_back(placed(bn::sprite_items::pickup, camera));
     }
 
     for(int i = 0; i < health_cells; ++i)
@@ -251,7 +331,7 @@ View::Stage::Stage(const bn::camera_ptr& camera) :
 
 View::View() :
     _camera(bn::camera_ptr::create(0, 0)),
-    _text(common::variable_8x16_sprite_font)
+    _text(font)
 {
     bn::bg_palettes::set_transparent_color(bn::color(0, 0, 0));
     bn::blending::set_transparency_alpha(0.5);
@@ -305,8 +385,9 @@ void View::_change_screen(const game::Game& game)
             _background = bn::regular_bg_items::room.create_bg(0, 0);
             _background->set_camera(_camera);
             _stage.emplace(_camera);
+            _draw_world(game.world);
         }
-        else
+        else if(game.screen != game::Screen::map)
         {
             const bool title = game.screen == game::Screen::title;
             _background = (title ? bn::regular_bg_items::title : bn::regular_bg_items::ending).create_bg(0, 0);
@@ -325,6 +406,7 @@ void View::_write(const game::Game& game)
 {
     _choice = game.choice;
     _text_sprites.clear();
+    _map_sprites.clear();
 
     switch(game.screen)
     {
@@ -334,8 +416,14 @@ void View::_write(const game::Game& game)
 
     case game::Screen::paused:
         _text.generate(0, -28, "PAUSE", _text_sprites);
-        _text.generate(0, 0, game.choice ? "Weiter" : "> Weiter <", _text_sprites);
-        _text.generate(0, 18, game.choice ? "> Zum Titel <" : "Zum Titel", _text_sprites);
+        _text.generate(0, 0, game.choice == 0 ? "> Weiter <" : "Weiter", _text_sprites);
+        _text.generate(0, 18, game.choice == 1 ? "> Karte <" : "Karte", _text_sprites);
+        _text.generate(0, 36, game.choice == 2 ? "> Zum Titel <" : "Zum Titel", _text_sprites);
+        break;
+
+    case game::Screen::map:
+        _text.generate(0, -66, "Karte", _text_sprites);
+        _draw_map(game.world);
         break;
 
     case game::Screen::ending:
@@ -346,6 +434,55 @@ void View::_write(const game::Game& game)
 
     default:
         break;
+    }
+}
+
+void View::_draw_map(const game::World& world)
+{
+    constexpr int wide = 32;
+    constexpr int high = 24;
+    enum MapFrame { unknown, visited, current, left_behind };
+    int left = 0;
+    int right = 0;
+    int top = 0;
+    int bottom = 0;
+
+    for(const game::Room& room : world.floor.rooms)
+    {
+        left = bn::min(left, room.x);
+        right = bn::max(right, room.x);
+        top = bn::min(top, room.y);
+        bottom = bn::max(bottom, room.y);
+    }
+
+    for(int i = 0; i < game::room_count; ++i)
+    {
+        const game::Room& room = world.floor.rooms[i];
+
+        if(! world.on_map(i))
+        {
+            continue;
+        }
+
+        const int x = room.x * wide - (left + right) * wide / 2;
+        const int y = room.y * high - (top + bottom) * high / 2 + 8;
+        const auto show = [&](const bn::sprite_item& item, int frame, int lift = 0)
+        {
+            bn::sprite_ptr sprite = item.create_sprite(x, y - lift, frame);
+            sprite.set_z_order(-_map_sprites.size());
+            _map_sprites.push_back(bn::move(sprite));
+        };
+        show(bn::sprite_items::map, i == world.room ? current : room.visited ? visited : unknown);
+
+        if(i == game::boss_room)
+        {
+            show(bn::sprite_items::slimelet, 0, 9);
+        }
+
+        if(world.has_loot(i))
+        {
+            show(bn::sprite_items::map, left_behind);
+        }
     }
 }
 
@@ -375,7 +512,7 @@ void View::_draw_room(const game::World& world)
     {
         stage.room = world.room;
         stage.obstacles.clear();
-        const game::RoomLayout& layout = game::room_layouts[world.room];
+        const game::RoomLayout& layout = world.layout();
 
         for(int i = 0; i < layout.obstacle_count; ++i)
         {
@@ -416,14 +553,28 @@ void View::_draw_room(const game::World& world)
         sprite.set_tiles((i % 2 ? bn::sprite_items::door_side : bn::sprite_items::door).tiles_item(), frame);
     }
 
-    const game::Pickup& pickup = world.pickups[world.room];
-    stage.pickup.set_visible(pickup.kind != game::PickupKind::none);
+    const game::Room& room = world.floor.rooms[world.room];
 
-    if(pickup.kind != game::PickupKind::none)
+    if(room.chest != game::Chest::none)
     {
-        stage.pickup.set_position(screen(pickup.position, 4));
-        stage.pickup.set_tiles(bn::sprite_items::pickup.tiles_item(), int(pickup.kind) - 1);
-        stage.pickup.set_z_order(depth_order(pickup.position, 3));
+        stage.obstacles[world.layout().chest].set_tiles(bn::sprite_items::chest.tiles_item(), int(room.chest) - 1);
+    }
+
+    for(int i = 0; i < game::max_loot; ++i)
+    {
+        const game::Pickup& pickup = room.loot[i];
+        bn::sprite_ptr& sprite = stage.loot[i];
+        sprite.set_visible(pickup.kind != game::PickupKind::none);
+
+        if(pickup.kind != game::PickupKind::none)
+        {
+            const bool item = pickup.kind == game::PickupKind::item;
+            const bn::sprite_item& look = item ? item_looks[int(pickup.item)].picture : bn::sprite_items::pickup;
+            sprite.set_position(screen(pickup.position, 4));
+            sprite.set_tiles(look.tiles_item(), item ? 0 : int(pickup.kind) - 1);
+            sprite.set_palette(look.palette_item());
+            sprite.set_z_order(depth_order(pickup.position, 3));
+        }
     }
 }
 
@@ -431,8 +582,7 @@ void View::_draw_player(const game::World& world)
 {
     Stage& stage = *_stage;
     const game::Player& player = world.player;
-    const game::Staff& staff = world.staff;
-    const bool armed = staff.state == game::StaffState::held;
+    const bool armed = world.staffs_owned && world.staffs_held() == world.staffs_owned;
     stage.player.set_position(screen(player.position, 12));
     const bn::sprite_item& item = armed ? bn::sprite_items::player : bn::sprite_items::player_sword;
     stage.player.set_tiles(item.tiles_item(), player_frame(player, armed, _clock));
@@ -459,16 +609,27 @@ void View::_draw_player(const game::World& world)
         stage.slash.set_z_order(depth_order(player.position, direction.y < 0 ? 0 : game::player_half_height + 1));
     }
 
-    const bool standing = staff.state == game::StaffState::standing;
-    stage.staff.set_visible(standing && (staff.invulnerable / 6) % 2 == 0);
-    stage.take_bar.set_visible(standing && staff.take > 8);
+    stage.take_bar.set_visible(false);
 
-    if(standing)
+    for(int i = 0; i < game::max_staffs; ++i)
     {
-        stage.staff.set_position(screen(staff.position, 15));
-        stage.staff.set_z_order(depth_order(staff.position, 1));
-        stage.take_bar.set_position(screen(staff.position, 36));
-        stage.take_bar.set_tiles(bn::sprite_items::take_bar.tiles_item(), staff.take * 8 / game::take_frames);
+        const game::Staff& staff = world.staffs[i];
+        stage.staffs[i].set_visible(staff.standing && (staff.invulnerable / 6) % 2 == 0);
+
+        if(! staff.standing)
+        {
+            continue;
+        }
+
+        stage.staffs[i].set_position(screen(staff.position, 15));
+        stage.staffs[i].set_z_order(depth_order(staff.position, 1));
+
+        if(staff.take > 8)
+        {
+            stage.take_bar.set_visible(true);
+            stage.take_bar.set_position(screen(staff.position, 36));
+            stage.take_bar.set_tiles(bn::sprite_items::take_bar.tiles_item(), staff.take * 8 / game::take_frames);
+        }
     }
 }
 
@@ -581,19 +742,49 @@ void View::_draw_status(const game::World& world)
 {
     Stage& stage = *_stage;
 
-    for(int i = 0; i < heart_count; ++i)
+    const int hearts = world.stats.half_hearts / 2;
+
+    for(int i = 0; i < max_hearts; ++i)
     {
         const int halves = bn::clamp(world.player.half_hearts - i * 2, 0, 2);
+        stage.hearts[i].set_visible(i < hearts);
         stage.hearts[i].set_tiles(bn::sprite_items::heart.tiles_item(), halves);
     }
 
-    stage.key.set_visible(world.has_key);
+    // One for each staff: bright while held, dim while it stands, blinking while the last one comes back
+    const int held = world.staffs_held();
 
-    // Bright while held, dim while standing, blinking while it comes back
-    const bool held = world.staff.state == game::StaffState::held;
-    const bool broken = world.staff.state == game::StaffState::broken;
-    stage.crystal.set_tiles(bn::sprite_items::crystal.tiles_item(), held ? 0 : 1);
-    stage.crystal.set_visible(! broken || (world.staff.recharge / 16) % 2);
+    for(int i = 0; i < game::max_staffs; ++i)
+    {
+        const bool blinks = i == 0 && (world.recharge / 16) % 2;
+        stage.crystals[i].set_visible(i < world.staffs_owned || blinks);
+        stage.crystals[i].set_tiles(bn::sprite_items::crystal.tiles_item(), i < held ? 0 : 1);
+    }
+
+    const int counts = world.keys * 16 + hearts;
+
+    if(counts != stage.counts)
+    {
+        const int key_x = -108 + hearts * 13;
+        stage.counts = counts;
+        stage.key.set_x(key_x);
+        stage.keys.clear();
+        _text.generate(key_x + 12, -71, bn::to_string<4>(world.keys), stage.keys);
+    }
+
+    const int named = world.found_left ? int(world.found) : -1;
+
+    if(named != stage.named)
+    {
+        stage.named = named;
+        stage.name.clear();
+
+        if(named >= 0)
+        {
+            _text.generate(0, 54, item_looks[named].name, stage.name);
+            _text.generate(0, 70, item_looks[named].effect, stage.name);
+        }
+    }
 }
 
 void View::_play(unsigned events)
@@ -616,12 +807,13 @@ void View::_play(unsigned events)
         { game::event_boss_dies, 1, { boss_dies, boss_dies, boss_dies }, 1, 1 },
         { game::event_boss_appears, 1, { boss_appears, boss_appears, boss_appears }, 1, 1 },
         { game::event_exit_appears, 1, { exit_appears, exit_appears, exit_appears }, 0.6, 1 },
-        { game::event_staff_breaks, 1, { staff_gone, staff_gone, staff_gone }, 0.8, 1 },
+        { game::event_staffs_gone, 1, { staff_gone, staff_gone, staff_gone }, 0.8, 1 },
         { game::event_staff_breaks, 1, { staff_break, staff_break, staff_break }, 1, 1 },
         { game::event_staff_charged, 1, { staff_charged, staff_charged, staff_charged }, 0.6, 1 },
         { game::event_staff_hit, 1, { staff_hit, staff_hit, staff_hit }, 1, 1 },
         { game::event_staff_set, 1, { staff_set, staff_set, staff_set }, 1, 1 },
         { game::event_unlock, 1, { door_unlock, door_unlock, door_unlock }, 0.8, 1 },
+        { game::event_chest_opens, 1, { chest_open, chest_open, chest_open }, 0.8, 1 },
         { game::event_door_opens, 1, { door_open, door_open, door_open }, 0.8, 1 },
         { game::event_door_closes, 1, { door, door, door }, 0.8, 1 },
         { game::event_pickup, 1, { pickup, pickup, pickup }, 0.6, 1 },

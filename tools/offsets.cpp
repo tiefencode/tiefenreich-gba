@@ -14,19 +14,41 @@ int main()
     FIELD("screen", screen);
     FIELD("player", world.player);
     FIELD("hearts", world.player.half_hearts);
-    FIELD("staff", world.staff);
+    FIELD("staffs", world.staffs);
+    FIELD("staffs_owned", world.staffs_owned);
+    FIELD("stats", world.stats);
+    FIELD("items", world.items);
+    FIELD("keys", world.keys);
+    FIELD("found_left", world.found_left);
+    FIELD("events", events);
+    FIELD("rooms", world.floor.rooms);
+    FIELD("exit", world.floor.exit);
     FIELD("boss", world.boss);
     FIELD("boss_position", world.boss.position);
     FIELD("boss_hit_points", world.boss.hit_points);
     FIELD("boss_attacking", world.boss.attacking);
     FIELD("boss_attack", world.boss.attack);
     FIELD("enemies", world.enemies);
-    FIELD("pickups", world.pickups);
     FIELD("room", world.room);
-    FIELD("has_key", world.has_key);
     FIELD("wave_left", world.wave_left);
     FIELD("transition", world._transition);
     std::printf("enemy_size = %zu, enemy_state = %zu, enemy_position = %zu,\n", sizeof(Enemy), offsetof(Enemy, state),
                 offsetof(Enemy, position));
+    std::printf("staff_size = %zu, staff_position = %zu,\n", sizeof(Staff), offsetof(Staff, position));
+    std::printf("fire_interval = %zu, range = %zu, fans = %zu,\n", offsetof(Stats, fire_interval), offsetof(Stats, range),
+                offsetof(Stats, fans));
+    std::printf("room_size = %zu, next = %zu, locked = %zu, cleared = %zu, chest = %zu, loot = %zu,\n", sizeof(Room),
+                offsetof(Room, next), offsetof(Room, locked), offsetof(Room, cleared), offsetof(Room, chest),
+                offsetof(Room, loot));
     std::printf("pickup_size = %zu, pickup_position = %zu,\n", sizeof(Pickup), offsetof(Pickup, position));
+    std::printf("boss_room = %d,\nchests = { ", boss_room);
+
+    for(int i = 0; i < layout_count; ++i)
+    {
+        const RoomLayout& layout = room_layouts[i];
+        const Rect box = layout.chest >= 0 ? layout.obstacles[layout.chest].footprint : Rect();
+        std::printf("[%d] = { %d, %d }, ", i, box.x + box.w / 2, box.y + box.h);
+    }
+
+    std::printf("},\n");
 }

@@ -1,0 +1,731 @@
+#include "support.h"
+
+// What makes every run different: the floor, keys, chests, items and further staffs
+
+static constexpr int seeds = 1000;
+
+static int behind(const World& world, int room, Side side)
+{
+    return world.floor.rooms[room].next[int(side)];
+}
+
+static World with(unsigned items)
+{
+    World world = arena();
+    world.items = items;
+    world.stats = stats_of(items);
+    world.player.since_shot = world.stats.fire_interval;
+    return world;
+}
+
+static Pickup& lay(World& world, PickupKind kind, Item item = Item())
+{
+    Pickup& pickup = world.floor.rooms[world.room].loot[0];
+    pickup = { kind, item, world.player.position };
+    return pickup;
+}
+
+static int count_loot(const World& world, PickupKind kind)
+{
+    int count = 0;
+    for(const Pickup& pickup : world.floor.rooms[world.room].loot) count += pickup.kind == kind;
+    return count;
+}
+
+// --- floor
+
+static void test_every_floor_holds_the_originals_rooms()
+{
+    for(unsigned seed = 1; seed <= seeds; ++seed)
+    {
+        const World world(seed);
+        int seen[layout_count] = {};
+        for(const Room& room : world.floor.rooms) ++seen[room.layout];
+        CHECK(world.floor.rooms[start_room].layout == start_layout && seen[start_layout] == 1);
+        CHECK(world.floor.rooms[boss_room].layout == boss_layout && seen[boss_layout] == 1);
+        int items = 0;
+        int chests = 0;
+        for(int layout = start_layout + 1; layout < boss_layout; ++layout)
+        {
+            CHECK(seen[layout] == 1 || seen[layout] == 2);
+            items += room_layouts[layout].item ? seen[layout] : 0;
+            chests += room_layouts[layout].chest >= 0 ? seen[layout] : 0;
+        }
+        CHECK(items == 2);
+        CHECK(chests == 3);
+    }
+}
+
+static void test_every_floor_hangs_together()
+{
+    for(unsigned seed = 1; seed <= seeds; ++seed)
+    {
+        const World world(seed);
+        const Floor& floor = world.floor;
+        int distance[room_count];
+        for(int i = 0; i < room_count; ++i) distance[i] = i == start_room ? 0 : 1000;
+        for(int round = 0; round < room_count; ++round)
+        {
+            for(const Room& room : floor.rooms)
+            {
+                const int own = int(&room - floor.rooms);
+                for(int next : room.next)
+                {
+                    if(next >= 0 && distance[next] > distance[own] + 1) distance[next] = distance[own] + 1;
+                }
+            }
+        }
+        int left = 0, right = 0, top = 0, bottom = 0;
+        for(int i = 0; i < room_count; ++i)
+        {
+            const Room& room = floor.rooms[i];
+            CHECK(distance[i] < room_count);
+            left = room.x < left ? room.x : left;
+            right = room.x > right ? room.x : right;
+            top = room.y < top ? room.y : top;
+            bottom = room.y > bottom ? room.y : bottom;
+            for(int j = 0; j < room_count; ++j)
+            {
+                const Room& other = floor.rooms[j];
+                CHECK(i == j || room.x != other.x || room.y != other.y);
+                for(Side side : sides)
+                {
+                    const Vec out = outwards(side);
+                    const bool beside = room.x + out.x == other.x && room.y + out.y == other.y;
+                    CHECK((room.next[int(side)] == j) == beside);
+                }
+            }
+        }
+        CHECK(right - left < floor_width);
+        CHECK(bottom - top < floor_height);
+        const Room& boss = floor.rooms[boss_room];
+        int neighbours = 0;
+        for(int next : boss.next) neighbours += next >= 0;
+        CHECK(neighbours == 1);
+        CHECK(boss.next[int(floor.exit)] < 0);
+        for(const Room& room : floor.rooms)
+        {
+            const bool item = room_layouts[room.layout].item;
+            int doors = 0;
+            for(int next : room.next)
+            {
+                doors += next >= 0;
+                CHECK(! item || next != boss_room);
+            }
+            CHECK(! item || doors == 1);
+            CHECK(room.locked == item);
+            // A dead end is nowhere farther away than the boss
+            CHECK(doors > 1 || distance[&room - floor.rooms] <= distance[boss_room]);
+        }
+    }
+}
+
+static void test_floors_differ()
+{
+    int differ = 0;
+    const World first(1);
+    for(unsigned seed = 2; seed < 30; ++seed)
+    {
+        const World other(seed);
+        bool same = true;
+        for(int i = 0; i < room_count; ++i)
+        {
+            same = same && first.floor.rooms[i].x == other.floor.rooms[i].x && first.floor.rooms[i].y == other.floor.rooms[i].y;
+        }
+        differ += ! same;
+    }
+    CHECK(differ > 25);
+}
+
+static void test_the_run_starts_in_a_quiet_room()
+{
+    World world;
+    CHECK(world.room == start_room);
+    run(world, 200);
+    CHECK(! world.combat());
+}
+
+static void test_a_repeated_room_has_its_own_wave()
+{
+    World world = around(3);
+    world.floor.rooms[1].layout = 3;
+    world.floor.rooms[1].cleared = false;
+    world.enter(0, Side::down);
+    kill_all(world);
+    world.enter(1, Side::down);
+    CHECK(world.combat());
+}
+
+static void test_the_boss_rooms_exit_lies_where_the_floor_puts_it()
+{
+    World world = arena();
+    CHECK(world.door(Side::up) == DoorState::exit);
+    for(Side side : { Side::right, Side::down, Side::left }) CHECK(world.door(side) == DoorState::open);
+}
+
+// --- map
+
+static void test_the_map_shows_visited_rooms_and_those_beside_them()
+{
+    World world(3);
+    for(int i = 0; i < room_count; ++i)
+    {
+        bool beside = i == start_room;
+        for(Side side : sides) beside |= behind(world, start_room, side) == i;
+        CHECK(world.on_map(i) == beside);
+        CHECK(! world.has_loot(i));
+    }
+}
+
+static void test_the_map_marks_what_was_left_in_a_visited_room()
+{
+    for(PickupKind kind : { PickupKind::half_heart, PickupKind::heart, PickupKind::key, PickupKind::crystal, PickupKind::item })
+    {
+        World world = arena();
+        CHECK(! world.has_loot(0));
+        lay(world, kind);
+        CHECK(world.has_loot(0));
+        world.floor.rooms[0].visited = false;
+        CHECK(! world.has_loot(0));
+    }
+    World world = around(chest_layout);
+    world.enter(0, Side::down);
+    for(Chest chest : { Chest::closed, Chest::locked, Chest::open, Chest::locked_open })
+    {
+        world.floor.rooms[0].chest = chest;
+        CHECK(world.has_loot(0) == (chest == Chest::closed || chest == Chest::locked));
+    }
+}
+
+// --- keys and rewards
+
+static void test_the_first_cleared_room_leaves_a_key()
+{
+    int later = 0;
+    for(unsigned seed = 1; seed < 40; ++seed)
+    {
+        World world = around(3, seed);
+        world.floor.rooms[1].layout = 1;
+        world.floor.rooms[1].cleared = false;
+        world.enter(0, Side::down);
+        kill_all(world);
+        CHECK(count_loot(world, PickupKind::key) == 1);
+        CHECK(world.events & event_item_drops);
+        world.enter(1, Side::down);
+        kill_all(world);
+        later += count_loot(world, PickupKind::key);
+    }
+    CHECK(later > 0 && later < 30);
+}
+
+static void test_rewards_vary_and_stay_where_they_lie()
+{
+    int seen[int(PickupKind::item) + 1] = {};
+    for(unsigned seed = 1; seed <= 100; ++seed)
+    {
+        World world = around(3, seed);
+        world.enter(0, Side::right);
+        kill_all(world);
+        world.floor.rooms[1].layout = 1;
+        world.floor.rooms[1].cleared = false;
+        world.enter(1, Side::down);
+        kill_all(world);
+        PickupKind kind = PickupKind::none;
+        for(const Pickup& pickup : world.floor.rooms[1].loot) kind = pickup.kind != PickupKind::none ? pickup.kind : kind;
+        ++seen[int(kind)];
+        world.enter(0, Side::left);
+        world.enter(1, Side::down);
+        CHECK(kind == PickupKind::none || count_loot(world, kind) == 1);
+    }
+    for(int kind = 0; kind < int(PickupKind::item); ++kind) CHECK(seen[kind]);
+    CHECK(! seen[int(PickupKind::item)]);
+}
+
+static void test_a_key_opens_one_item_room_for_good()
+{
+    for(Side side : sides)
+    {
+        World world = around(start_layout);
+        const int behind_it = behind(world, 0, side);
+        world.floor.rooms[behind_it].locked = true;
+        world.floor.rooms[0].cleared = true;
+        const char* keys[] = { "u", "r", "d", "l" };
+        const auto stand_at_the_door = [&]
+        {
+            world.enter(0, side);
+            world.player.position = world.player.position;
+        };
+        stand_at_the_door();
+        CHECK(world.door(side) == DoorState::locked);
+        run(world, 100, keys[int(side)]);
+        CHECK(world.room == 0);
+        world.keys = 2;
+        stand_at_the_door();
+        CHECK(run_until(world, 100, keys[int(side)], [&]{ return world.room == behind_it; }));
+        CHECK(world.keys == 1);
+        world.enter(0, side);
+        CHECK(world.door(side) == DoorState::open);
+        // From inside, the door back is open
+        world.floor.rooms[behind_it].locked = true;
+        world.enter(behind_it, opposite(side));
+        CHECK(world.door(opposite(side)) == DoorState::open);
+    }
+}
+
+static void test_keys_are_counted()
+{
+    World world = arena();
+    for(int i = 1; i <= 3; ++i)
+    {
+        lay(world, PickupKind::key);
+        run(world, 1);
+        CHECK(world.keys == i);
+    }
+}
+
+// --- chests
+
+// The player beside the chest, a step below it
+static World at_chest(int layout, Chest chest, unsigned seed = 1)
+{
+    World world = around(layout, seed);
+    world.floor.rooms[0].cleared = true;
+    world.floor.rooms[0].chest = chest;
+    world.enter(0, Side::down);
+    const Rect& box = world.layout().obstacles[world.layout().chest].footprint;
+    world.player.position = at(box.x + box.w / 2, box.y + box.h + player_half_height);
+    return world;
+}
+
+static void test_a_closed_chest_opens_on_touch_and_stays_open()
+{
+    World world = at_chest(chest_layout, Chest::closed);
+    run(world, 1);
+    CHECK(world.floor.rooms[0].chest == Chest::open);
+    CHECK(world.events & event_chest_opens);
+    world.enter(1, Side::down);
+    world.enter(0, Side::up);
+    CHECK(world.floor.rooms[0].chest == Chest::open);
+}
+
+static void test_a_locked_chest_costs_a_key()
+{
+    World world = at_chest(chest_layout, Chest::locked);
+    run(world, 5);
+    CHECK(world.floor.rooms[0].chest == Chest::locked);
+    world.keys = 2;
+    run(world, 1);
+    CHECK(world.floor.rooms[0].chest == Chest::locked_open);
+    CHECK(world.keys == 1);
+}
+
+static void test_chests_hold_what_their_kind_promises()
+{
+    int empty = 0, items[2] = {}, pairs = 0;
+    for(unsigned seed = 1; seed <= 300; ++seed)
+    {
+        for(Chest chest : { Chest::closed, Chest::locked })
+        {
+            const bool locked = chest == Chest::locked;
+            World world = at_chest(chest_layout, chest, seed);
+            world.keys = 1;
+            run(world, 1);
+            const int found = 3 - count_loot(world, PickupKind::none);
+            const int item = count_loot(world, PickupKind::item);
+            CHECK(! locked || found);
+            CHECK(item <= 1 && (! item || found == 1));
+            CHECK(found <= (locked ? 2 : 1));
+            empty += ! locked && ! found;
+            pairs += found == 2;
+            items[locked] += item;
+        }
+    }
+    CHECK(empty > 30 && empty < 100);
+    CHECK(pairs > 30);
+    CHECK(items[0] > 3 && items[0] < 40);
+    CHECK(items[1] > 60 && items[1] < 140);
+}
+
+static void test_chests_and_their_contents_can_be_reached()
+{
+    for(int layout = 0; layout < layout_count; ++layout)
+    {
+        if(room_layouts[layout].chest < 0) continue;
+        for(unsigned seed = 1; seed < 60; ++seed)
+        {
+            World world = around(layout, seed);
+            world.floor.rooms[0].cleared = true;
+            world.floor.rooms[0].chest = Chest::locked;
+            world.enter(0, Side::down);
+            const Vec door = world.player.position;
+            const int count = find_walkable(world, door, player_half_width, player_half_height);
+            const Rect& box = world.layout().obstacles[world.layout().chest].footprint;
+            int beside = 0;
+            for(int i = 0; i < count; ++i)
+            {
+                const Vec place = at(walkable[i] % grid_wide * 2, walkable[i] / grid_wide * 2);
+                if(! overlaps(body_at(place, player_half_width + 2, player_half_height + 2), box)) continue;
+                ++beside;
+                world.player.position = place;
+            }
+            CHECK(beside > 10);
+            world.keys = 1;
+            for(const char* keys : { "u", "l", "r", "d" }) run(world, 2, keys);
+            CHECK(world.floor.rooms[0].chest == Chest::locked_open);
+            for(const Pickup& pickup : world.floor.rooms[0].loot)
+            {
+                if(pickup.kind == PickupKind::none) continue;
+                bool reached = false;
+                for(int i = 0; i < count; ++i)
+                {
+                    const Vec place = at(walkable[i] % grid_wide * 2, walkable[i] / grid_wide * 2);
+                    reached |= overlaps(body_at(place, player_half_width, player_half_height), body_at(pickup.position, 6, 5));
+                }
+                CHECK(reached);
+            }
+        }
+    }
+}
+
+// --- items
+
+static void test_each_item_room_holds_another_item()
+{
+    unsigned seen = 0;
+    for(unsigned seed = 1; seed <= 200; ++seed)
+    {
+        const World world(seed);
+        unsigned here = 0;
+        int count = 0;
+        for(const Room& room : world.floor.rooms)
+        {
+            for(const Pickup& pickup : room.loot)
+            {
+                if(pickup.kind != PickupKind::item) continue;
+                CHECK(room_layouts[room.layout].item);
+                here |= bit(pickup.item);
+                ++count;
+            }
+        }
+        CHECK(count == 2);
+        CHECK(here & (here - 1));
+        seen |= here;
+    }
+    CHECK(seen == (1u << item_count) - 1);
+}
+
+static void test_a_found_item_takes_effect_and_is_named_for_a_while()
+{
+    World world = arena();
+    world.player.half_hearts = 3;
+    lay(world, PickupKind::item, Item::dried_meat);
+    run(world, 1);
+    CHECK(world.items == bit(Item::dried_meat));
+    CHECK(world.stats.half_hearts == base.half_hearts + 2);
+    CHECK(world.player.half_hearts == 5);
+    CHECK(world.found == Item::dried_meat && world.found_left > 0);
+    run(world, found_frames);
+    CHECK(! world.found_left);
+    lay(world, PickupKind::item, Item::feather);
+    const int before = world.player.position.x;
+    run(world, 1);
+    run(world, 10, "r");
+    CHECK(world.player.position.x - before == 10 * stats_of(bit(Item::feather)).speed);
+    CHECK(world.stats.speed > base.speed);
+}
+
+static void test_values_of_several_items_add_up()
+{
+    const Stats all = stats_of(bit(Item::box) | bit(Item::needle) | bit(Item::rate_book) | bit(Item::range_book));
+    const Stats box = stats_of(bit(Item::box));
+    CHECK(box.damage == base.damage + 4 && box.speed == base.speed * 110 / 100);
+    CHECK(all.damage == box.damage * 3 / 2);
+    CHECK(all.range == base.range + 40 * unit);
+    CHECK(all.fire_interval == 20);
+    CHECK(stats_of(bit(Item::snake)).fire_interval == 2 * base.fire_interval);
+}
+
+static void test_the_snake_splits_a_shot_into_a_fan()
+{
+    World world = with(bit(Item::snake));
+    run(world, 1, "r");
+    run(world, 1, "b");
+    CHECK(alive(world.shots) == 3);
+    int up = 0, down = 0, straight = 0;
+    for(const Shot& shot : world.shots)
+    {
+        if(! shot.alive) continue;
+        CHECK(shot.velocity.x > 0);
+        up += shot.velocity.y < 0;
+        down += shot.velocity.y > 0;
+        straight += ! shot.velocity.y;
+    }
+    CHECK(up == 1 && down == 1 && straight == 1);
+}
+
+static void test_shots_bounce_off_walls_until_their_range_ends()
+{
+    World world = with(bit(Item::ball));
+    world.player.position = at(playfield.x + playfield.w - 40, 90);
+    run(world, 1, "r");
+    run(world, 1, "b");
+    CHECK(run_until(world, 60, "", [&]{ for(const Shot& shot : world.shots) { if(shot.alive && shot.velocity.x < 0) return true; } return false; }));
+    CHECK(run_until(world, 100, "", [&]{ return ! alive(world.shots); }));
+}
+
+static void test_bouncing_shots_stay_out_of_walls_and_high_obstacles()
+{
+    for(int layout = 0; layout < layout_count; ++layout)
+    {
+        World world = around(layout);
+        world.floor.rooms[0].cleared = true;
+        world.enter(0, Side::down);
+        world.items = bit(Item::ball) | bit(Item::snake) | bit(Item::range_book);
+        world.stats = stats_of(world.items);
+        for(int i = 0; i < 1200; ++i)
+        {
+            const char* keys[] = { "ub", "rb", "db", "lb", "u", "l", "r", "d" };
+            if(world.room) break;
+            world.step(pad(keys[(i / 45) % 8]));
+            for(const Shot& shot : world.shots)
+            {
+                if(! shot.alive) continue;
+                const Rect orb = body_at(shot.position, 2, 2);
+                CHECK(orb.x >= playfield.x && orb.y >= playfield.y && orb.x + orb.w <= playfield.x + playfield.w &&
+                      orb.y + orb.h <= playfield.y + playfield.h);
+            }
+        }
+    }
+}
+
+static void test_piercing_shots_hit_each_enemy_once()
+{
+    for(bool pierces : { false, true })
+    {
+        World world = with(pierces ? bit(Item::arrow) : 0);
+        put_zombie(world, at(150, 96));
+        world.enemies[1] = world.enemies[0];
+        world.enemies[1].position = at(180, 96);
+        run(world, 1, "r");
+        run(world, 1, "b");
+        run(world, 80);
+        CHECK(world.enemies[0].hit_points == zombie_hit_points - base.damage);
+        CHECK(world.enemies[1].hit_points == zombie_hit_points - (pierces ? base.damage : 0));
+    }
+}
+
+static void test_the_chestnut_makes_some_shots_hit_harder()
+{
+    World world = with(bit(Item::chestnut));
+    int harder = 0;
+    int shots = 0;
+    for(int i = 0; i < 300; ++i)
+    {
+        for(Shot& shot : world.shots) shot = Shot();
+        world.player.since_shot = world.stats.fire_interval;
+        world.step(pad("b"));
+        ++shots;
+        harder += world.shots[0].damage == harder_factor * base.damage;
+        CHECK(world.shots[0].damage == base.damage || world.shots[0].damage == harder_factor * base.damage);
+    }
+    CHECK(harder > shots / harder_chance / 2 && harder < shots * 2 / harder_chance);
+}
+
+static void test_the_staff_and_the_sword_use_the_found_values()
+{
+    World world = with(bit(Item::bean) | bit(Item::snake));
+    run(world, 1, "a");
+    world.player.position = at(30, 30);
+    put_zombie(world, at(150, 140)).hit_points = 100000;
+    CHECK(run_until(world, 2 * world.stats.fire_interval, "", [&]{ return alive(world.shots) == 3; }));
+    CHECK(world.shots[0].damage == world.stats.damage);
+    World sword = with(bit(Item::bean));
+    sword.staffs_owned = 0;
+    sword.recharge = 1000;
+    run(sword, 1, "r");
+    put_zombie(sword, { sword.player.position.x + 20 * unit, sword.player.position.y });
+    run(sword, 1, "b");
+    CHECK(sword.enemies[0].hit_points == zombie_hit_points - sword.stats.damage);
+}
+
+// --- several staffs
+
+static World with_staffs(int count)
+{
+    World world = arena();
+    world.staffs_owned = count;
+    world.player.half_hearts = 1000;
+    return world;
+}
+
+static void set_staff_at(World& world, const Vec& position)
+{
+    world.player.position = position;
+    run(world, 1);
+    run(world, 1, "a");
+    run(world, 1);
+}
+
+static void test_a_crystal_adds_a_staff_up_to_three()
+{
+    World world = arena();
+    for(int owned : { 2, 3 })
+    {
+        lay(world, PickupKind::crystal);
+        run(world, 1);
+        CHECK(world.staffs_owned == owned);
+    }
+    Pickup& left = lay(world, PickupKind::crystal);
+    run(world, 5);
+    CHECK(left.kind == PickupKind::crystal);
+    CHECK(world.staffs_owned == 3);
+}
+
+static void test_a_crystal_ends_the_recharge_and_adds_its_own_staff()
+{
+    World world = arena();
+    world.staffs_owned = 0;
+    world.recharge = recharge_frames;
+    lay(world, PickupKind::crystal);
+    run(world, 1);
+    CHECK(world.staffs_owned == 2);
+    run(world, recharge_frames + 10);
+    CHECK(world.staffs_owned == 2);
+}
+
+static void test_a_broken_staff_is_lost_and_only_the_last_comes_back()
+{
+    World world = with_staffs(2);
+    for(int left : { 1, 0 })
+    {
+        set_staff_at(world, at(100, 90));
+        world.player.position = at(280, 150);
+        Staff& staff = staff_of(world);
+        staff.half_hearts = 1;
+        put_zombie(world, staff.position);
+        run(world, 1);
+        CHECK(world.staffs_owned == left);
+        CHECK(((world.events & event_staffs_gone) != 0) == ! left);
+        world.enemies[0] = Enemy();
+    }
+    run(world, recharge_frames + 1);
+    CHECK(world.staffs_owned == 1);
+    run(world, recharge_frames + 1);
+    CHECK(world.staffs_owned == 1);
+}
+
+static void test_staffs_stand_apart_and_no_more_than_owned()
+{
+    World world = with_staffs(2);
+    set_staff_at(world, at(100, 90));
+    CHECK(world.staffs_held() == 1);
+    set_staff_at(world, at(100 + staff_spacing - 2, 90));
+    CHECK(world.staffs_held() == 1);
+    set_staff_at(world, at(100 + staff_spacing + 2, 90));
+    CHECK(world.staffs_held() == 0);
+    set_staff_at(world, at(200, 90));
+    CHECK(world.staffs_held() == 0);
+}
+
+static void test_holding_the_button_takes_the_nearest_staff_back()
+{
+    World world = with_staffs(2);
+    set_staff_at(world, at(100, 90));
+    set_staff_at(world, at(118, 90));
+    world.player.position = at(116, 96);
+    run(world, take_frames, "a");
+    CHECK(world.staffs_held() == 1);
+    CHECK(staff_of(world).position.x == 100 * unit);
+}
+
+static void test_the_player_carries_the_sword_while_any_staff_stands()
+{
+    World world = with_staffs(2);
+    set_staff_at(world, at(100, 90));
+    CHECK(world.staffs_held() == 1);
+    run(world, 1, "b");
+    CHECK(world.events & event_swing);
+    CHECK(! (world.events & event_shot));
+}
+
+static void test_more_staffs_shoot_more_often_but_not_as_often_as_that()
+{
+    int count[max_staffs + 1] = {};
+    for(int staffs = 1; staffs <= max_staffs; ++staffs)
+    {
+        World world = with_staffs(staffs);
+        for(int i = 0; i < staffs; ++i) set_staff_at(world, at(60 + 40 * i, 60));
+        world.player.position = at(30, 140);
+        // Shots at one enemy they pass through, so that they count only once
+        for(int i = 0; i < 80 * fire_interval; ++i)
+        {
+            put_zombie(world, at(200, 60)).hit_points = 100000;
+            for(Shot& shot : world.shots) shot = Shot();
+            world.step(Input());
+            count[staffs] += alive(world.shots);
+        }
+    }
+    CHECK(std::abs(count[1] - 80) <= 1);
+    CHECK(std::abs(count[2] - 100) <= 3);
+    CHECK(std::abs(count[3] - 120) <= 3);
+}
+
+static void test_enemies_chase_the_nearest_of_several_staffs()
+{
+    World world = with_staffs(2);
+    set_staff_at(world, at(80, 60));
+    set_staff_at(world, at(240, 60));
+    world.player.position = at(160, 150);
+    put_zombie(world, at(200, 66));
+    const int x = world.enemies[0].position.x;
+    run(world, 20);
+    CHECK(world.enemies[0].position.x > x);
+}
+
+static void test_all_staffs_come_along_to_the_next_room()
+{
+    World world = with_staffs(3);
+    for(int x : { 60, 120, 180 }) set_staff_at(world, at(x, 60));
+    CHECK(world.staffs_held() == 0);
+    world.enter(1, Side::up);
+    CHECK(world.staffs_held() == 3);
+}
+
+int main()
+{
+    test_every_floor_holds_the_originals_rooms();
+    test_every_floor_hangs_together();
+    test_floors_differ();
+    test_the_run_starts_in_a_quiet_room();
+    test_a_repeated_room_has_its_own_wave();
+    test_the_boss_rooms_exit_lies_where_the_floor_puts_it();
+    test_the_map_shows_visited_rooms_and_those_beside_them();
+    test_the_map_marks_what_was_left_in_a_visited_room();
+    test_the_first_cleared_room_leaves_a_key();
+    test_rewards_vary_and_stay_where_they_lie();
+    test_a_key_opens_one_item_room_for_good();
+    test_keys_are_counted();
+    test_a_closed_chest_opens_on_touch_and_stays_open();
+    test_a_locked_chest_costs_a_key();
+    test_chests_hold_what_their_kind_promises();
+    test_chests_and_their_contents_can_be_reached();
+    test_each_item_room_holds_another_item();
+    test_a_found_item_takes_effect_and_is_named_for_a_while();
+    test_values_of_several_items_add_up();
+    test_the_snake_splits_a_shot_into_a_fan();
+    test_shots_bounce_off_walls_until_their_range_ends();
+    test_bouncing_shots_stay_out_of_walls_and_high_obstacles();
+    test_piercing_shots_hit_each_enemy_once();
+    test_the_chestnut_makes_some_shots_hit_harder();
+    test_the_staff_and_the_sword_use_the_found_values();
+    test_a_crystal_adds_a_staff_up_to_three();
+    test_a_crystal_ends_the_recharge_and_adds_its_own_staff();
+    test_a_broken_staff_is_lost_and_only_the_last_comes_back();
+    test_staffs_stand_apart_and_no_more_than_owned();
+    test_holding_the_button_takes_the_nearest_staff_back();
+    test_the_player_carries_the_sword_while_any_staff_stands();
+    test_more_staffs_shoot_more_often_but_not_as_often_as_that();
+    test_enemies_chase_the_nearest_of_several_staffs();
+    test_all_staffs_come_along_to_the_next_room();
+    return report();
+}

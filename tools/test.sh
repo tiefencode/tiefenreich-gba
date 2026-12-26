@@ -1,8 +1,19 @@
 #!/bin/sh
-# Builds and runs the host tests of the game rules and checks the sounds.
+# Builds and runs the host tests of the game rules, side by side, and checks the sounds.
 set -e
 cd "$(dirname "$0")/.."
 mkdir -p build/tests
-clang++ -std=c++20 -fconstexpr-steps=100000000 -Wall -Wextra -Wno-format-extra-args -Wno-format-security -fsanitize=address,undefined -g -Iinclude src/world.cpp tests/test_world.cpp -o build/tests/test_world
-build/tests/test_world
+flags="-std=c++20 -fconstexpr-steps=100000000 -Wall -Wextra -Wno-format-extra-args -Wno-format-security -fsanitize=address,undefined -g -Iinclude"
+jobs=""
+for file in src/world.cpp src/floor.cpp src/items.cpp tests/test_world.cpp tests/test_run.cpp; do
+    clang++ $flags -c "$file" -o "build/tests/$(basename "$file" .cpp).o" &
+    jobs="$jobs $!"
+done
+for job in $jobs; do wait "$job"; done
+jobs=""
+for test in test_world test_run; do
+    (cd build/tests && clang++ $flags world.o floor.o items.o $test.o -o $test && ./$test) &
+    jobs="$jobs $!"
+done
+for job in $jobs; do wait "$job"; done
 python3 -B tools/check_sounds.py

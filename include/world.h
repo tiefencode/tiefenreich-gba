@@ -1,6 +1,6 @@
 #pragma once
 
-#include "rooms.h"
+#include "floor.h"
 
 // Game rules. Plain C++ without Butano, so the tests run on the host.
 // Lengths are GBA pixels (half the original's), positions are in 1/256 px, times in frames at 60 fps.
@@ -17,12 +17,6 @@ namespace game
 
 constexpr int unit = 256;
 
-struct Vec
-{
-    int x = 0;
-    int y = 0;
-};
-
 constexpr Rect playfield = { 20, 22, 280, 136 };
 
 // Enemies find their way over cells of 8 x 8 px
@@ -30,19 +24,11 @@ constexpr int columns = playfield.w / 8;
 constexpr int rows = playfield.h / 8;
 constexpr int cells = columns * rows;
 
-constexpr int room_count = sizeof(room_layouts) / sizeof(room_layouts[0]);
-constexpr int start_room = 0;
-constexpr int boss_door_room = 2;
-constexpr int key_room = 4;
-constexpr int boss_room = 7;
-
-// Damage and hit points are counted in halves of the original's
-constexpr int player_speed = 256;                  // 120 px/s in the original
-constexpr int player_half_hearts = 6;
-constexpr int fire_interval = 30;
-constexpr int shot_speed = 458;                    // 214.5 px/s at Fire Rate 2
-constexpr int shot_range = 100 * unit;
-constexpr int shot_damage = 7;
+// Damage and hit points are counted in quarters of the original's
+constexpr int shot_speed = 458;                    // 214.5 px/s in the original at the first fire rate
+constexpr int fan_angle = 64;                      // between two shots, in 1/1024 turns
+constexpr int harder_chance = 6;                   // one shot in so many
+constexpr int harder_factor = 2;
 constexpr int swing_interval = 90;
 constexpr int swing_frames = 6;
 constexpr int sword_reach = 22;                    // 45 px in the original
@@ -52,8 +38,8 @@ constexpr int hurt_frames = 15;
 constexpr int death_frames = 100;
 
 constexpr int enemy_speed = 128;                   // 60 px/s in the original
-constexpr int zombie_hit_points = 42;
-constexpr int slimelet_hit_points = 14;
+constexpr int zombie_hit_points = 84;
+constexpr int slimelet_hit_points = 28;
 constexpr int flash_frames = 6;
 constexpr int knockback_frames = 3;
 constexpr int knockback_speed = 341;
@@ -61,12 +47,14 @@ constexpr int dying_frames = 32;
 constexpr int attack_frames = 22;
 constexpr int spawn_interval = 36;
 
+constexpr int max_staffs = 3;
 constexpr int staff_half_hearts = 3;
+constexpr int staff_spacing = 16;
 constexpr int take_frames = 120;
 constexpr int take_distance = 10;
 constexpr int recharge_frames = 600;
 
-constexpr int boss_hit_points = 500;
+constexpr int boss_hit_points = 1000;
 constexpr int boss_speed = 64;
 constexpr int boss_attack_interval = 240;
 constexpr int boss_attack_frames = 32;
@@ -78,9 +66,10 @@ constexpr int boss_glob_count = 5;
 constexpr int max_slimelets = 4;
 
 constexpr int fade_frames = 10;
+constexpr int found_frames = 180;
 
 constexpr int max_enemies = 8;
-constexpr int max_shots = 8;
+constexpr int max_shots = 12;
 constexpr int max_enemy_shots = 48;
 
 struct Input
@@ -94,7 +83,6 @@ struct Input
     bool start = false;
 };
 
-enum class Side : unsigned char { up, right, down, left };
 enum class DoorState : unsigned char { none, closed, locked, open, exit };
 
 enum Event : unsigned
@@ -124,7 +112,9 @@ enum Event : unsigned
     event_item_drops = 1 << 22,
     event_exit_appears = 1 << 23,
     event_staff_charged = 1 << 24,
-    event_swing = 1 << 25
+    event_swing = 1 << 25,
+    event_staffs_gone = 1 << 26,
+    event_chest_opens = 1 << 27
 };
 
 struct Player
@@ -141,16 +131,13 @@ struct Player
     bool shooting;
 };
 
-enum class StaffState : unsigned char { held, standing, broken };
-
 struct Staff
 {
-    StaffState state;
+    bool standing;
     Vec position;                                  // foot
     int half_hearts;
     int invulnerable;
     int since_shot;
-    int recharge;
     int take;                                      // frames A has been held next to it
 };
 
@@ -161,6 +148,9 @@ struct Shot
     Vec velocity;
     int travelled;
     int lift;                                      // px drawn higher, sinking after a staff's shot
+    int damage;
+    unsigned hit;                                  // whom it went through: a bit per enemy
+    bool hit_boss;
 };
 
 struct EnemyShot
@@ -210,18 +200,10 @@ struct Boss
     bool faces_left;
 };
 
-enum class PickupKind : unsigned char { none, half_heart, heart, key };
-
-struct Pickup
-{
-    PickupKind kind;
-    Vec position;
-};
-
 class World
 {
 public:
-    explicit World(unsigned seed = 1) { start(seed); }
+    explicit World(unsigned seed = 1) : _random(seed) { start(seed); }
 
     void start(unsigned seed);
     void step(const Input& input);
@@ -237,18 +219,28 @@ public:
     [[nodiscard]] GAME_FAST bool is_free(const Rect& body) const;
     [[nodiscard]] int slimelets() const;
     [[nodiscard]] int fade() const;                // 0 clear to fade_frames black
+    [[nodiscard]] int staffs_held() const;
+    [[nodiscard]] const RoomLayout& layout() const { return room_layouts[floor.rooms[room].layout]; }
+
+    // For the map: whether a room shows and whether something was left in it
+    [[nodiscard]] bool on_map(int room) const;
+    [[nodiscard]] bool has_loot(int room) const;
 
     Player player;
-    Staff staff;
+    Staff staffs[max_staffs];
+    int staffs_owned;                              // held and standing
+    int recharge;                                  // frames until the last staff is back, 0 while one is left
+    Stats stats;
+    unsigned items;                                // found in this run, as bits
+    Item found;                                    // the last one, named for a while
+    int found_left;
+    int keys;
+    Floor floor;
     Boss boss;
     Enemy enemies[max_enemies];
     Shot shots[max_shots];
     EnemyShot enemy_shots[max_enemy_shots];
-    Pickup pickups[room_count];
-    bool cleared[room_count];
     int room;
-    bool has_key;
-    bool boss_unlocked;
     bool finished;                                 // left through the exit
     Side wave_side;
     int wave_left;
@@ -262,7 +254,9 @@ private:
         unsigned char distance[cells];
     };
 
-    unsigned _random;
+    Random _random;
+    unsigned _drawn;                               // items already lying somewhere or found
+    bool _key_left;                                // by the first cleared room
     bool _held[4] = {};
     unsigned char _order[4];
     int _order_size = 0;
@@ -275,15 +269,15 @@ private:
     Side _next_side;
     unsigned char _ways[cells];                    // the room's walk map: where to go from each cell, 0 for a blocked one
     Field _player_field;
-    Field _staff_field;
+    Field _staff_fields[max_staffs];
     bool _field_updated;
 
-    [[nodiscard]] int _draw(int count);
     [[nodiscard]] int _pause(EnemyKind kind);
     void _track_direction(Side direction, bool held);
     void _step_transition();
     void _step_player(const Input& input);
-    void _step_staff(const Input& input);
+    void _step_staffs(const Input& input);
+    void _set_staff();
     void _step_shots();
     void _step_enemy_shots();
     void _step_wave();
@@ -291,19 +285,22 @@ private:
     void _chase(int index);
     void _step_boss();
     void _boss_attack();
-    void _step_pickup();
+    void _step_pickups();
+    void _step_chest();
     void _step_doors();
+    [[nodiscard]] Item _draw_item();
+    void _drop(PickupKind kind, int x, int y);
     void _shoot(const Vec& from, const Vec& velocity, int lift);
     void _swing();
     [[nodiscard]] bool _strikes(const Rect& hurtbox) const;
-    void _hurt_enemy(Enemy& enemy, const Vec& push);
-    void _hurt_boss();
+    void _hurt_enemy(Enemy& enemy, const Vec& push, int damage);
+    void _hurt_boss(int damage);
     void _shoot_enemy(const Vec& from, const Vec& velocity, int range);
     void _throw_glob(const Vec& from, const Vec& to);
     void _add(const EnemyShot& added);
     void _spawn(EnemyKind kind, const Vec& position);
     void _hurt_player();
-    void _hurt_staff();
+    void _hurt_staff(Staff& staff);
     bool _touch(const Rect& body);
     void _check_cleared();
     GAME_FAST void _update_field(Field& field, const Vec& goal);
@@ -311,11 +308,12 @@ private:
     [[nodiscard]] bool _in_the_way(const Vec& position) const;
     [[nodiscard]] bool _reaches(const Vec& from, const Vec& to) const;
     void _slide(Vec& position, const Vec& movement, int half_width, int half_height) const;
-    [[nodiscard]] bool _staff_is_nearer(const Vec& position) const;
+    [[nodiscard]] int _nearest_staff(const Vec& position) const;
+    [[nodiscard]] int _target_of(const Vec& position) const;
     [[nodiscard]] bool _nearest_enemy(const Vec& from, Vec& position) const;
 };
 
-enum class Screen : unsigned char { title, playing, paused, ending };
+enum class Screen : unsigned char { title, playing, paused, map, ending };
 
 class Game
 {
@@ -323,7 +321,7 @@ public:
     void step(const Input& input);
 
     Screen screen = Screen::title;
-    int choice = 0;                                // in the pause: 0 continue, 1 back to the title
+    int choice = 0;                                // in the pause: 0 continue, 1 map, 2 back to the title
     unsigned events = 0;
     World world;
 
@@ -332,9 +330,6 @@ private:
     Input _last;
 };
 
-[[nodiscard]] int neighbour(int room, Side side);
-[[nodiscard]] Side opposite(Side side);
-[[nodiscard]] Vec outwards(Side side);
 [[nodiscard]] Rect body_at(const Vec& position, int half_width, int half_height);
 
 [[nodiscard]] constexpr bool overlaps(const Rect& a, const Rect& b)

@@ -19,7 +19,7 @@ public:
     void update(const game::Game& game);
 
 private:
-    static constexpr int heart_count = game::player_half_hearts / 2;
+    static constexpr int max_hearts = 8;           // with every item that adds one
     static constexpr int health_cells = 8;
 
     // The sprites of a running game, made when it starts and dropped with it
@@ -30,14 +30,14 @@ private:
         bn::sprite_ptr player;
         bn::sprite_ptr player_shadow;
         bn::sprite_ptr slash;
-        bn::sprite_ptr staff;
         bn::sprite_ptr take_bar;
         bn::sprite_ptr boss;
         bn::sprite_ptr boss_shadow;
-        bn::sprite_ptr pickup;
         bn::sprite_ptr key;
-        bn::sprite_ptr crystal;
-        bn::vector<bn::sprite_ptr, heart_count> hearts;
+        bn::vector<bn::sprite_ptr, max_hearts> hearts;
+        bn::vector<bn::sprite_ptr, game::max_staffs> staffs;
+        bn::vector<bn::sprite_ptr, game::max_staffs> crystals;
+        bn::vector<bn::sprite_ptr, game::max_loot> loot;
         bn::vector<bn::sprite_ptr, health_cells> health;
         bn::vector<bn::sprite_ptr, 4> doors;
         bn::vector<bn::sprite_ptr, game::max_enemies> enemies;
@@ -47,11 +47,16 @@ private:
         bn::vector<bn::sprite_ptr, game::max_obstacles> obstacles;
         bool globs[game::max_enemy_shots] = {};
         int room = -1;
+        int named = -1;                            // the item whose text shows
+        int counts = -1;                           // the keys and hearts that show
+        bn::vector<bn::sprite_ptr, 24> name;
+        bn::vector<bn::sprite_ptr, 2> keys;
     };
 
     bn::camera_ptr _camera;
     bn::sprite_text_generator _text;
     bn::vector<bn::sprite_ptr, 40> _text_sprites;
+    bn::vector<bn::sprite_ptr, 3 * game::room_count> _map_sprites;
     bn::optional<bn::regular_bg_ptr> _background;
     bn::optional<Stage> _stage;
     game::Screen _screen = game::Screen::playing;
@@ -61,6 +66,7 @@ private:
 
     void _change_screen(const game::Game& game);
     void _write(const game::Game& game);
+    void _draw_map(const game::World& world);
     void _draw_world(const game::World& world);
     void _draw_room(const game::World& world);
     void _draw_player(const game::World& world);

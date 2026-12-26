@@ -12,7 +12,10 @@ ROOMS = ["room_01", "room_02", "room_03", "room_04", "room_05", "room_06", "room
 
 # Moved against the original, where only 8 px were left beside them: enemies need more, and a part of the room
 # would be out of their reach (spec.md, ROOM-6)
-MOVED = {("room_02", "barrel", 116, 30): (116, 22), ("room_02", "barrel", 184, 138): (184, 146)}
+# In room 07 the barrels, which the original's player pushes away, would shut off the chest (spec.md, CHEST-4)
+MOVED = {("room_02", "barrel", 116, 30): (116, 22), ("room_02", "barrel", 184, 138): (184, 146),
+         ("room_07", "barrel", 248, 26): (240, 26), ("room_07", "barrel", 276, 42): (276, 50)}
+CHEST = (20, 14)
 
 
 def main():
@@ -37,23 +40,30 @@ def main():
             x, y = round(x) // 2, round(y) // 2
             x, y = MOVED.get((room, name, x, y), (x, y))
             placed.append((name, x, y, width // 2, height // 2, over))
+        spawn = re.search(r'^\[node name="ChestSpawn".*?\nposition = Vector2\(([-\d.]+), ([-\d.]+)\)', text, re.M)
+        if spawn:
+            x, y = (round(float(v)) // 2 for v in spawn.groups())
+            placed.append(("chest", x - CHEST[0] // 2, max(y - CHEST[1] // 2, 22), *CHEST, True))
         count = re.search(r"^enemy_count = (\d+)", text, re.M)
-        rooms.append((room, int(count[1]) if count else 0, placed))
+        rooms.append((room, int(count[1]) if count else 0, placed, '"ItemSpawn"' in text))
     looks = sorted({o[0] for r in rooms for o in r[2]})
     lines = ["#pragma once", "", "// Written by tools/convert_rooms.py from the original's levels/depths", "",
              "namespace game", "{", "", "struct Rect", "{", "    int x;", "    int y;", "    int w;", "    int h;", "};", "",
              "enum class Look : unsigned char", "{"]
     lines += [f"    {look}," for look in looks]
     lines += ["};", "", "struct Obstacle", "{", "    Look look;", "    Rect footprint;", "    bool shoot_over;", "};", ""]
-    for room, _, placed in rooms:
+    for room, _, placed, _ in rooms:
         if placed:
             lines.append(f"constexpr Obstacle {room}_obstacles[] = {{")
             lines += [f"    {{ Look::{n}, {{ {x}, {y}, {w}, {h} }}, {'true' if o else 'false'} }},"
                       for n, x, y, w, h, o in placed]
             lines += ["};", ""]
-    lines += ["struct RoomLayout", "{", "    const Obstacle* obstacles;", "    int obstacle_count;", "    int enemies;", "};", "",
+    lines += ["struct RoomLayout", "{", "    const Obstacle* obstacles;", "    int obstacle_count;", "    int enemies;",
+              "    int chest;                                     // the obstacle that is one, -1 for none", "    bool item;", "};", "",
               "constexpr RoomLayout room_layouts[] = {"]
-    lines += [f"    {{ {room + '_obstacles' if placed else 'nullptr'}, {len(placed)}, {count} }}," for room, count, placed in rooms]
+    lines += [f"    {{ {room + '_obstacles' if placed else 'nullptr'}, {len(placed)}, {count}, "
+              f"{next((i for i, o in enumerate(placed) if o[0] == 'chest'), -1)}, {'true' if item else 'false'} }},"
+              for room, count, placed, item in rooms]
     lines += ["};", "", f"constexpr int max_obstacles = {max(len(r[2]) for r in rooms)};", "", "}", ""]
     (Path(__file__).resolve().parent.parent / "include/rooms.h").write_text("\n".join(lines))
 

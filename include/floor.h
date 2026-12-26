@@ -1,0 +1,78 @@
+#pragma once
+
+#include "items.h"
+#include "rooms.h"
+
+namespace game
+{
+
+struct Vec
+{
+    int x = 0;
+    int y = 0;
+};
+
+class Random
+{
+public:
+    explicit Random(unsigned seed) : _state(seed ? seed : 1) {}
+
+    // An even draw from 0 to count - 1
+    [[nodiscard]] int draw(int count);
+
+private:
+    unsigned _state;
+};
+
+enum class Side : unsigned char { up, right, down, left };
+
+[[nodiscard]] Side opposite(Side side);
+[[nodiscard]] Vec outwards(Side side);
+
+enum class PickupKind : unsigned char { none, half_heart, heart, key, crystal, item };
+
+struct Pickup
+{
+    PickupKind kind;
+    Item item;
+    Vec position;
+};
+
+enum class Chest : unsigned char { none, closed, locked, open, locked_open };
+
+// A room's reward and either its item or up to two things from its chest
+constexpr int max_loot = 3;
+
+struct Room
+{
+    int layout;                                    // in room_layouts
+    int x;                                         // on the floor, in rooms
+    int y;
+    int next[4];                                   // the rooms behind its doors by side, -1 for none
+    bool locked;                                   // its door, seen from its neighbour
+    bool visited;
+    bool cleared;
+    Chest chest;
+    Pickup loot[max_loot];
+};
+
+constexpr int layout_count = sizeof(room_layouts) / sizeof(room_layouts[0]);
+constexpr int start_layout = 0;
+constexpr int boss_layout = layout_count - 1;
+
+constexpr int room_count = 10;
+constexpr int start_room = 0;
+constexpr int boss_room = 7;
+constexpr int floor_width = 6;
+constexpr int floor_height = 4;
+
+struct Floor
+{
+    Room rooms[room_count];
+    Side exit;                                     // of the boss room
+};
+
+// Lays out a floor by the original's rules
+void lay_out(Floor& floor, Random& random);
+
+}

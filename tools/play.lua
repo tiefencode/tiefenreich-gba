@@ -1,10 +1,8 @@
 -- Plays the ROM from the title to the ending in mGBA. tools/play.sh sets `dir`, `game`, `probe` and `at`.
 local A, B, START, RIGHT, LEFT, UP, DOWN = 0, 1, 3, 4, 5, 6, 7
 local COLUMNS, ROWS = 35, 17
--- Rooms on the way: over the key room to the boss
-local route = { { 0, "left" }, { 1, "up" }, { 4, "key" }, { 4, "down" }, { 1, "right" }, { 0, "up" }, { 3, "right" },
-                { 6, "down" }, { 2, "right" }, { 7, "up" } }
-local leg, frame, pressed = 1, 0, 0
+local SIDES = { [0] = "up", "right", "down", "left" }
+local frame, pressed = 0, 0
 local log = io.open(dir .. "log.txt", "w")
 local taken = {}
 
@@ -22,6 +20,9 @@ local function shot(name)
     end
 end
 
+local function room_field(room, field) return at.rooms + room * at.room_size + field end
+local function layout_of(room) return int(room_field(room, 0)) end
+
 local function cell(x, y)
     local column = math.max(0, math.min(COLUMNS - 1, (x - 20) // 8))
     local row = math.max(0, math.min(ROWS - 1, (y - 22) // 8))
@@ -30,7 +31,7 @@ end
 
 -- A cell of the game's walk maps: x, y, ways out of it (1 left, 2 right, 4 up, 8 down)
 local function cell_address(c)
-    return walk_maps + (int(at.room) * COLUMNS * ROWS + c) * 3
+    return walk_maps + (layout_of(int(at.room)) * COLUMNS * ROWS + c) * 3
 end
 
 local function connected(a, b, goal)
@@ -91,6 +92,63 @@ local function nearest_enemy(x, y)
     return bx, by, count
 end
 
+local function staffs(x, y)
+    local standing, near = 0, 1 << 30
+    for i = 0, 2 do
+        local base = at.staffs + i * at.staff_size
+        if emu:read8(game + base) == 1 then
+            standing = standing + 1
+            local sx, sy = px(base + at.staff_position)
+            near = math.min(near, (sx - x) ^ 2 + (sy - y - 6) ^ 2)
+        end
+    end
+    return standing, near
+end
+
+-- Something to take up in this room: loot, else its chest; hearts and crystals no one can take are left
+local function wanted(room)
+    for i = 0, 2 do
+        local base = room_field(room, at.loot) + i * at.pickup_size
+        local kind = emu:read8(game + base)
+        if kind == 3 or kind == 5 or (kind == 4 and int(at.staffs_owned) < 3) then return px(base + at.pickup_position) end
+    end
+    local chest = emu:read8(game + room_field(room, at.chest))
+    if chest == 1 or (chest == 2 and int(at.keys) > 0) then
+        local place = at.chests[layout_of(room)]
+        return place[1], place[2] + 3
+    end
+end
+
+-- The side of the first door on the way to the nearest room still to clear, the boss last
+local function next_side(from)
+    if from == at.boss_room then return SIDES[emu:read8(game + at.exit)] end
+    local first, queue, head, boss = { [from] = -1 }, { from }, 1, nil
+    while queue[head] do
+        local room = queue[head]
+        head = head + 1
+        if room ~= from and emu:read8(game + room_field(room, at.cleared)) == 0 then return SIDES[first[room]] end
+        for side = 0, 3 do
+            local n = int(room_field(room, at.next) + 4 * side)
+            if n >= 0 and first[n] == nil then
+                local start = room == from and side or first[room]
+                if n == at.boss_room then
+                    boss = start
+                elseif emu:read8(game + room_field(n, at.locked)) == 0 or int(at.keys) > 0 then
+                    first[n] = start
+                    queue[#queue + 1] = n
+                end
+            end
+        end
+    end
+    return SIDES[boss]
+end
+
+local function rooms_cleared()
+    local count = 0
+    for room = 0, 9 do count = count + emu:read8(game + room_field(room, at.cleared)) end
+    return count
+end
+
 local function finish(result)
     log:write(result, "\n")
     log:close()
@@ -113,37 +171,49 @@ local function hurt_is_playing()
 end
 
 local over, last_keys = false, 0
+local last_missed, last_events = 0, 0
 -- The worst cases of the acceptance, forced or waited for: five zombies, four slimelets with a ring, the fullest pause
+local FORCED = 1 << 8 | 1 << 9 | 1 << 10
 local seen_wave, seen_ring, pause_frame = false, false, 0
 callbacks:add("frame", function()
     if over then return end
     frame = frame + 1
+    local missed = emu:read32(probe + 12)
+    if missed > last_missed then
+        log:write(string.format("frame %d missed %d: events %x, room %d, named %d\n", frame, missed - last_missed, last_events,
+            int(at.room), int(at.found_left)))
+    end
+    last_missed, last_events = missed, emu:read32(game + at.events)
+    if int(at.found_left) == 100 then shot("named" .. frame) end
     local screen, mask = emu:read8(game + at.screen), 0
     if frame % 1200 == 0 then
         local x, y = px(at.player)
-        log:write(string.format("frame %d screen %d room %d leg %d player %d,%d staff %d wave %d enemies %d keys %d\n", frame,
-            screen, int(at.room), leg, x, y, emu:read8(game + at.staff), int(at.wave_left),
+        log:write(string.format("frame %d screen %d room %d layout %d player %d,%d staffs %d wave %d enemies %d pad %d keys %d\n",
+            frame, screen, int(at.room), layout_of(int(at.room)), x, y, staffs(x, y), int(at.wave_left),
             select(3, nearest_enemy(x, y)), last_keys))
         log:flush()
     end
-    if (screen == 1 and frame > 200 and pause_frame < 5) or screen == 2 then
-        -- Pause in the start room, choose the second line, look, go back and resume
+    if (screen == 1 and pause_frame < 5 and rooms_cleared() >= 4) or screen == 2 or screen == 3 then
+        -- Pause in the middle of the run, look at the map, go back and resume
         pause_frame = pause_frame + 1
         if pause_frame < 5 then mask = 1 << START
         elseif pause_frame >= 15 and pause_frame < 18 then mask = 1 << DOWN
-        elseif pause_frame == 30 then shot("pause")
-        elseif pause_frame >= 40 and pause_frame < 43 then mask = 1 << UP
-        elseif pause_frame >= 50 and pause_frame < 53 then mask = 1 << A end
+        elseif pause_frame >= 30 and pause_frame < 33 then mask = 1 << A
+        elseif pause_frame == 45 then shot("map")
+        elseif pause_frame >= 50 and pause_frame < 53 then mask = 1 << B
+        elseif pause_frame == 65 then shot("pause")
+        elseif pause_frame >= 70 and pause_frame < 73 then mask = 1 << UP
+        elseif pause_frame >= 85 and pause_frame < 88 then mask = 1 << A end
     elseif screen == 0 then
         if frame == 100 then shot("title") end
         if frame > 110 and frame % 20 < 3 then mask = 1 << START end
-    elseif screen == 3 then
+    elseif screen == 4 then
         pressed = pressed + 1
         if pressed == 20 then
             shot("ending")
             local function value(i) return emu:read32(probe + 4 * i) end
-            log:write(string.format("playing: highest load %d %% in room %d with %d enemy shots, mean %.1f %%, missed %d of %d frames\n",
-                value(0), value(5), value(6), value(1) / value(2), value(3), value(2)))
+            log:write(string.format("playing: highest load %d %% in room %d with %d enemy shots and events %x, mean %.1f %%, missed %d of %d frames\n",
+                value(0), value(5), value(6), value(7), value(1) / value(2), value(3), value(2)))
             log:write(string.format("seen: five zombies %s, ring among four slimelets %s, pause %s\n", tostring(seen_wave),
                 tostring(seen_ring), tostring(taken["pause"])))
             log:write(string.format("hurt sound: played on %d of %d hits\n", hits_heard, hits))
@@ -167,21 +237,27 @@ callbacks:add("frame", function()
         local x, y = px(at.player)
         local room = int(at.room)
         local ex, ey, count = nearest_enemy(x, y)
-        local staff = emu:read8(game + at.staff)
-        while route[leg] and route[leg][1] ~= room and route[leg + 1] and route[leg + 1][1] == room do leg = leg + 1 end
+        local standing, near = staffs(x, y)
+        local fights_boss = room == at.boss_room
+        -- The worst case of the acceptance: three staffs with a fan of far shots
+        emu:write32(game + at.staffs_owned, 3)
+        emu:write32(game + at.items, int(at.items) | FORCED)
+        emu:write32(game + at.stats + at.fire_interval, 48)
+        emu:write32(game + at.stats + at.range, 140 * 256)
+        emu:write8(game + at.stats + at.fans, 1)
         if count >= 4 then shot("wave" .. room) end
-        if count >= 5 and room ~= 7 then seen_wave = true end
-        if room == 7 and int(at.boss_hit_points) < 400 then shot("boss") end
+        if count >= 5 and not fights_boss then seen_wave = true end
+        if fights_boss and int(at.boss_hit_points) < 800 then shot("boss") end
         if ex or int(at.wave_left) > 0 then
-            if room == 7 and not seen_ring then
+            if fights_boss and not seen_ring then
                 -- Summon until four slimelets live, then a ring among them
-                emu:write32(game + at.boss_hit_points, 500)
+                emu:write32(game + at.boss_hit_points, 1000)
                 if int(at.boss_attacking) > 17 then emu:write8(game + at.boss_attack, count >= 4 and 1 or 3) end
                 if int(at.boss_attacking) == 10 and emu:read8(game + at.boss_attack) == 1 and count >= 4 then
                     seen_ring = true
                     shot("ring")
                 end
-            elseif room == 7 then
+            elseif fights_boss then
                 -- The boss is shot by hand: turn to it, then hold the direction
                 local dx, dy = (ex or x) - x, (ey or y) - y
                 if frame % 40 < 2 then
@@ -189,11 +265,12 @@ callbacks:add("frame", function()
                 elseif frame % 40 > 3 then
                     mask = 1 << B
                 end
-            elseif staff == 0 then
-                -- Elsewhere the staff fights
-                mask = frame % 4 == 0 and 1 << A or 0
-            elseif staff == 1 then
-                shot("staff" .. room)
+            elseif standing < 3 and frame % 200 < 100 then
+                -- Elsewhere the staffs fight, each a few steps from the last
+                if near > 18 * 18 then mask = frame % 4 == 0 and 1 << A or 0
+                else mask = walk(x, y, x < 160 and x + 24 or x - 24, 90) end
+            else
+                if standing == 3 then shot("staffs" .. room) end
                 -- The sword helps: look at the nearest enemy and strike
                 if ex and frame % 91 < 2 then
                     mask = math.abs(ex - x) >= math.abs(ey - y) and 1 << (ex < x and LEFT or RIGHT) or 1 << (ey < y and UP or DOWN)
@@ -203,16 +280,12 @@ callbacks:add("frame", function()
                 end
             end
         else
-            local target = route[leg][2]
-            if target == "key" then
-                local base = at.pickups + room * at.pickup_size
-                if emu:read8(game + at.has_key) == 1 then
-                    leg = leg + 1
-                    shot("key")
-                else
-                    mask = walk(x, y, px(base + at.pickup_position))
-                end
-            else
+            local lx, ly = wanted(room)
+            local target = not lx and next_side(room)
+            if lx then
+                mask = walk(x, y, lx, ly)
+                if emu:read8(game + room_field(room, at.chest)) > 0 then shot("chest" .. room) end
+            elseif target then
                 local inner = { left = { 24, 90 }, right = { 296, 90 }, up = { 160, 26 }, down = { 160, 154 } }
                 local ix, iy = inner[target][1], inner[target][2]
                 if math.abs(x - ix) <= 4 and math.abs(y - iy) <= 4 or x < 20 or x > 300 or y < 22 or y > 158 then
@@ -232,6 +305,6 @@ callbacks:add("frame", function()
     if frame == 30000 then
         over = true
         shot("stuck")
-        finish("gave up in room " .. int(at.room) .. " on leg " .. leg)
+        finish("gave up in room " .. int(at.room))
     end
 end)

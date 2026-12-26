@@ -30,6 +30,7 @@ slimelet_dies slimelet_dies.ogg
 door door_1.ogg
 door_open door_open_1.ogg
 door_unlock door_unlock_1.ogg
+chest_open chest_open_1.ogg
 pickup pickup_1.ogg
 heal heal_1.ogg
 item_drop item_drop_1.ogg

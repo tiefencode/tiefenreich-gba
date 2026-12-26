@@ -21,6 +21,7 @@ enum class Look : unsigned char
     block_moss,
     block_overgrown,
     block_stack,
+    chest,
     column_base,
     column_stump,
     crate,
@@ -106,6 +107,7 @@ constexpr Obstacle room_03_obstacles[] = {
     { Look::tablet, { 184, 102, 32, 12 }, false },
     { Look::arch, { 184, 42, 32, 12 }, false },
     { Look::arch, { 244, 42, 32, 12 }, false },
+    { Look::chest, { 58, 22, 20, 14 }, true },
 };
 
 constexpr Obstacle room_04_obstacles[] = {
@@ -167,8 +169,8 @@ constexpr Obstacle room_07_obstacles[] = {
     { Look::column_stump, { 164, 62, 24, 12 }, false },
     { Look::crate, { 116, 126, 18, 12 }, true },
     { Look::crate, { 48, 118, 18, 12 }, true },
-    { Look::barrel, { 276, 42, 16, 12 }, false },
-    { Look::barrel, { 248, 26, 16, 12 }, false },
+    { Look::barrel, { 276, 50, 16, 12 }, false },
+    { Look::barrel, { 240, 26, 16, 12 }, false },
     { Look::crate, { 92, 122, 18, 12 }, true },
     { Look::column_base, { 72, 102, 20, 12 }, true },
     { Look::column_base, { 168, 102, 20, 12 }, true },
@@ -179,6 +181,7 @@ constexpr Obstacle room_07_obstacles[] = {
     { Look::pillar_vine, { 132, 62, 24, 12 }, false },
     { Look::pillar_vine, { 228, 62, 24, 12 }, false },
     { Look::pillar_vine, { 196, 62, 24, 12 }, false },
+    { Look::chest, { 274, 22, 20, 14 }, true },
 };
 
 struct RoomLayout
@@ -186,17 +189,19 @@ struct RoomLayout
     const Obstacle* obstacles;
     int obstacle_count;
     int enemies;
+    int chest;                                     // the obstacle that is one, -1 for none
+    bool item;
 };
 
 constexpr RoomLayout room_layouts[] = {
-    { room_01_obstacles, 20, 0 },
-    { room_02_obstacles, 19, 2 },
-    { room_03_obstacles, 15, 2 },
-    { room_04_obstacles, 15, 5 },
-    { room_05_obstacles, 15, 3 },
-    { room_06_obstacles, 15, 3 },
-    { room_07_obstacles, 16, 5 },
-    { nullptr, 0, 0 },
+    { room_01_obstacles, 20, 0, -1, false },
+    { room_02_obstacles, 19, 2, -1, false },
+    { room_03_obstacles, 16, 2, 15, false },
+    { room_04_obstacles, 15, 5, -1, false },
+    { room_05_obstacles, 15, 3, -1, true },
+    { room_06_obstacles, 15, 3, -1, true },
+    { room_07_obstacles, 17, 5, 16, false },
+    { nullptr, 0, 0, -1, false },
 };
 
 constexpr int max_obstacles = 20;

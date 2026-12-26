@@ -31,19 +31,8 @@ namespace
     constexpr int detour_frames = 60;
     constexpr int idle_max_frames = 240;
     constexpr int far_away = 1 << 30;
+    constexpr int first_staffs = 1;
     constexpr unsigned char unreachable = 255;
-
-    // The floor plan: the room behind the upper, right, lower and left door of each room, -1 for none
-    constexpr signed char neighbours[room_count][4] = {
-        { 3, 2, 5, 1 },
-        { 4, 0, -1, -1 },
-        { 6, 7, -1, 0 },
-        { -1, 6, 0, 4 },
-        { -1, 3, 1, -1 },
-        { 0, -1, -1, -1 },
-        { -1, -1, 2, 3 },
-        { -1, -1, -1, 2 },
-    };
 
     constexpr short quarter_sine[] = { 0, 25, 50, 74, 98, 121, 142, 162, 181, 198, 213, 226, 237, 245, 251, 255, 256 };
 
@@ -229,7 +218,7 @@ namespace
 
     struct WalkMaps
     {
-        Cell cells[room_count][game::cells];
+        Cell cells[layout_count][game::cells];
     };
 
     constexpr bool fits(const RoomLayout& layout, const Rect& body)
@@ -277,10 +266,10 @@ namespace
     {
         WalkMaps result = {};
 
-        for(int room = 0; room < room_count; ++room)
+        for(int index = 0; index < layout_count; ++index)
         {
-            const RoomLayout& layout = room_layouts[room];
-            Cell* map = result.cells[room];
+            const RoomLayout& layout = room_layouts[index];
+            Cell* map = result.cells[index];
             const auto link = [&](int from, int to, int way, int back)
             {
                 if(map[from].ways && map[to].ways && connects(layout, walker_at(from, map[from].x, map[from].y),
@@ -312,9 +301,9 @@ namespace
 
     constexpr WalkMaps walk_maps = make_walk_maps();
 
-    [[nodiscard]] Vec point_of(int room, int cell)
+    [[nodiscard]] Vec point_of(int layout, int cell)
     {
-        const Cell& place = walk_maps.cells[room][cell];
+        const Cell& place = walk_maps.cells[layout][cell];
         const Vec centre = centre_of(cell);
         return { centre.x + place.x * unit, centre.y + place.y * unit };
     }
@@ -341,22 +330,6 @@ namespace
     }
 }
 
-int neighbour(int room, Side side)
-{
-    return neighbours[room][int(side)];
-}
-
-Side opposite(Side side)
-{
-    return Side((int(side) + 2) % 4);
-}
-
-Vec outwards(Side side)
-{
-    constexpr Vec directions[] = { { 0, -1 }, { 1, 0 }, { 0, 1 }, { -1, 0 } };
-    return directions[int(side)];
-}
-
 Rect body_at(const Vec& position, int half_width, int half_height)
 {
     return { position.x / unit - half_width, position.y / unit - half_height, half_width * 2, half_height * 2 };
@@ -364,26 +337,48 @@ Rect body_at(const Vec& position, int half_width, int half_height)
 
 void World::start(unsigned seed)
 {
-    _random = seed ? seed : 1;
+    _random = Random(seed);
+    _drawn = 0;
+    _key_left = false;
     _frame = 0;
     _transition = 0;
     _staff_used = false;
     events = 0;
-    has_key = false;
-    boss_unlocked = false;
+    keys = 0;
+    items = 0;
+    found_left = 0;
+    stats = stats_of(items);
     finished = false;
+    lay_out(floor, _random);
 
-    for(int i = 0; i < room_count; ++i)
+    for(Room& place : floor.rooms)
     {
-        cleared[i] = ! room_layouts[i].enemies && i != boss_room;
-        pickups[i] = Pickup();
+        const RoomLayout& plan = room_layouts[place.layout];
+        place.cleared = place.layout == start_layout;
+
+        if(plan.chest >= 0)
+        {
+            place.chest = _random.draw(2) ? Chest::locked : Chest::closed;
+        }
+
+        if(plan.item)
+        {
+            place.loot[0] = { PickupKind::item, _draw_item(), { door_x * unit, door_y * unit } };
+        }
     }
 
     player = Player();
-    player.half_hearts = player_half_hearts;
-    player.since_shot = fire_interval;
+    player.half_hearts = stats.half_hearts;
+    player.since_shot = stats.fire_interval;
     player.since_swing = swing_interval;
-    staff = Staff();
+    staffs_owned = first_staffs;
+    recharge = 0;
+
+    for(Staff& staff : staffs)
+    {
+        staff = Staff();
+    }
+
     enter(start_room, Side::down);
     player.position = { 160 * unit, 98 * unit };
     player.facing = Side::down;
@@ -392,16 +387,20 @@ void World::start(unsigned seed)
 void World::enter(int new_room, Side side)
 {
     room = new_room;
+    floor.rooms[room].visited = true;
     player.position = inside_door(side);
     wave_left = 0;
     wave_side = side;
     _wave_timer = spawn_interval;
     boss = Boss();
 
-    if(staff.state == StaffState::standing)
+    for(Staff& staff : staffs)
     {
-        staff.state = StaffState::held;
-        events |= event_pickup;
+        if(staff.standing)
+        {
+            staff.standing = false;
+            events |= event_pickup;
+        }
     }
 
     for(Enemy& enemy : enemies)
@@ -421,18 +420,17 @@ void World::enter(int new_room, Side side)
 
     for(int i = 0; i < cells; ++i)
     {
-        _ways[i] = walk_maps.cells[room][i].ways;
+        _ways[i] = walk_maps.cells[floor.rooms[room].layout][i].ways;
     }
 
     _player_field.goal = -1;
-    _staff_field.goal = -1;
 
-    if(cleared[room])
+    if(floor.rooms[room].cleared)
     {
         return;
     }
 
-    if(room == boss_room)
+    if(floor.rooms[room].layout == boss_layout)
     {
         boss.state = BossState::fighting;
         boss.position = { 160 * unit, 86 * unit };
@@ -448,16 +446,16 @@ void World::enter(int new_room, Side side)
 
         for(int i = 0; i < 4; ++i)
         {
-            const bool locked = room == boss_door_room && Side(i) == Side::right && ! boss_unlocked;
+            const int next = floor.rooms[room].next[i];
 
-            if(Side(i) != side && neighbour(room, Side(i)) >= 0 && ! locked)
+            if(Side(i) != side && next >= 0 && ! floor.rooms[next].locked)
             {
                 candidates[count++] = Side(i);
             }
         }
 
-        wave_left = room_layouts[room].enemies;
-        wave_side = count ? candidates[_draw(count)] : side;
+        wave_left = layout().enemies;
+        wave_side = count ? candidates[_random.draw(count)] : side;
     }
 
     events |= event_door_closes;
@@ -483,12 +481,11 @@ bool World::combat() const
 
 DoorState World::door(Side side) const
 {
-    if(room == boss_room && side == Side::up)
-    {
-        return combat() ? DoorState::closed : DoorState::exit;
-    }
+    const Room& here = floor.rooms[room];
+    const int next = here.next[int(side)];
+    const bool exit = here.layout == boss_layout && side == floor.exit;
 
-    if(neighbour(room, side) < 0)
+    if(next < 0 && ! exit)
     {
         return DoorState::none;
     }
@@ -498,7 +495,7 @@ DoorState World::door(Side side) const
         return DoorState::closed;
     }
 
-    return room == boss_door_room && side == Side::right && ! boss_unlocked ? DoorState::locked : DoorState::open;
+    return exit ? DoorState::exit : floor.rooms[next].locked ? DoorState::locked : DoorState::open;
 }
 
 bool World::is_free(const Rect& body) const
@@ -522,7 +519,7 @@ bool World::is_free(const Rect& body) const
         }
     }
 
-    return ! hits_obstacle(room_layouts[room], body, false);
+    return ! hits_obstacle(layout(), body, false);
 }
 
 int World::slimelets() const
@@ -537,23 +534,52 @@ int World::slimelets() const
     return count;
 }
 
+int World::staffs_held() const
+{
+    int count = staffs_owned;
+
+    for(const Staff& staff : staffs)
+    {
+        count -= staff.standing;
+    }
+
+    return count;
+}
+
+bool World::on_map(int index) const
+{
+    bool shown = floor.rooms[index].visited;
+
+    for(int next : floor.rooms[index].next)
+    {
+        shown |= next >= 0 && floor.rooms[next].visited;
+    }
+
+    return shown;
+}
+
+bool World::has_loot(int index) const
+{
+    const Room& place = floor.rooms[index];
+    bool left = place.chest == Chest::closed || place.chest == Chest::locked;
+
+    for(const Pickup& pickup : place.loot)
+    {
+        left |= pickup.kind != PickupKind::none;
+    }
+
+    return left && place.visited;
+}
+
 int World::fade() const
 {
     return _transition > fade_frames ? 2 * fade_frames - _transition + 1 : _transition;
 }
 
-int World::_draw(int count)
-{
-    _random ^= _random << 13;
-    _random ^= _random >> 17;
-    _random ^= _random << 5;
-    return int((_random >> 8) % unsigned(count));
-}
-
 // Frames to an enemy's next sound
 int World::_pause(EnemyKind kind)
 {
-    const int pause = idle_min_frames + _draw(idle_max_frames - idle_min_frames + 1);
+    const int pause = idle_min_frames + _random.draw(idle_max_frames - idle_min_frames + 1);
     return kind == EnemyKind::zombie ? 2 * pause : pause;
 }
 
@@ -562,6 +588,7 @@ void World::step(const Input& input)
     ++_frame;
     events = 0;
     _field_updated = false;
+    found_left -= found_left > 0;
 
     // Directions are tracked at all times, so a held key acts at once after a pause in control
     _track_direction(Side::left, input.left);
@@ -581,14 +608,14 @@ void World::step(const Input& input)
 
         if(player.dead > death_frames)
         {
-            start(_random);
+            start(unsigned(_random.draw(1 << 24)));
         }
 
         return;
     }
 
     _step_player(input);
-    _step_staff(input);
+    _step_staffs(input);
     _step_wave();
 
     for(int i = 0; i < max_enemies; ++i)
@@ -599,7 +626,8 @@ void World::step(const Input& input)
     _step_boss();
     _step_shots();
     _step_enemy_shots();
-    _step_pickup();
+    _step_chest();
+    _step_pickups();
     _step_doors();
 }
 
@@ -667,7 +695,7 @@ void World::_slide(Vec& position, const Vec& movement, int half_width, int half_
 
 void World::_step_player(const Input& input)
 {
-    const bool armed = staff.state == StaffState::held;
+    const bool armed = staffs_owned && staffs_held() == staffs_owned;
     const bool shooting = input.shoot;
 
     // Holding B keeps the direction
@@ -678,7 +706,7 @@ void World::_step_player(const Input& input)
 
     const int x = int(input.right) - int(input.left);
     const int y = int(input.down) - int(input.up);
-    const int speed = x && y ? player_speed * diagonal / unit : player_speed;
+    const int speed = x && y ? stats.speed * diagonal / unit : stats.speed;
     _slide(player.position, { x * speed, y * speed }, player_half_width, player_half_height);
     player.walking = x || y;
     player.shooting = shooting;
@@ -693,7 +721,7 @@ void World::_step_player(const Input& input)
         --player.hurt;
     }
 
-    if(player.since_shot < fire_interval)
+    if(player.since_shot < stats.fire_interval)
     {
         ++player.since_shot;
     }
@@ -708,7 +736,7 @@ void World::_step_player(const Input& input)
         _swing();
     }
 
-    if(shooting && armed && player.since_shot >= fire_interval)
+    if(shooting && armed && player.since_shot >= stats.fire_interval)
     {
         const Vec direction = outwards(player.facing);
         Vec position = player.position;
@@ -737,7 +765,7 @@ void World::_step_player(const Input& input)
     }
 }
 
-void World::_step_staff(const Input& input)
+void World::_step_staffs(const Input& input)
 {
     const bool pressed = input.staff && ! _staff_held;
     _staff_held = input.staff;
@@ -747,77 +775,90 @@ void World::_step_staff(const Input& input)
         _staff_used = false;
     }
 
-    switch(staff.state)
+    if(recharge && ! --recharge)
     {
-    case StaffState::held:
-        if(pressed && ! _staff_used)
+        staffs_owned = 1;
+        events |= event_staff_charged;
+    }
+
+    int nearest = _nearest_staff(player.position);
+
+    if(nearest >= 0 &&
+            distance_squared(player.position, staffs[nearest].position) > take_distance * take_distance)
+    {
+        nearest = -1;
+    }
+
+    if(pressed && ! _staff_used && nearest < 0 && staffs_held())
+    {
+        _set_staff();
+    }
+
+    // Two staffs together shoot 1.25 times as often as one, three 1.5 times
+    const int standing = staffs_owned - staffs_held();
+    const int interval = stats.fire_interval * 4 * standing / (standing + 3);
+
+    for(int i = 0; i < max_staffs; ++i)
+    {
+        Staff& staff = staffs[i];
+
+        if(! staff.standing)
         {
-            staff.position = { player.position.x, player.position.y + staff_offset * unit };
-
-            if(! is_free(body_at(staff.position, staff_half_width, staff_half_height)))
-            {
-                staff.position = player.position;
-            }
-
-            staff.state = StaffState::standing;
-            staff.half_hearts = staff_half_hearts;
-            staff.invulnerable = 0;
-            staff.since_shot = 0;
-            staff.take = 0;
-            _staff_used = true;
-            _staff_field.goal = -1;
-            events |= event_staff_set;
+            continue;
         }
-        break;
 
-    case StaffState::standing:
-    {
         if(staff.invulnerable)
         {
             --staff.invulnerable;
         }
 
-        const bool near = distance_squared(player.position, staff.position) <= take_distance * take_distance;
+        staff.take = input.staff && ! _staff_used && i == nearest ? staff.take + 1 : 0;
 
-        if(input.staff && ! _staff_used && near)
+        if(staff.take >= take_frames)
         {
-            ++staff.take;
-
-            if(staff.take >= take_frames)
-            {
-                staff.state = StaffState::held;
-                events |= event_pickup;
-                return;
-            }
-        }
-        else
-        {
-            staff.take = 0;
+            staff.standing = false;
+            events |= event_pickup;
+            continue;
         }
 
-        if(staff.since_shot < fire_interval)
-        {
-            ++staff.since_shot;
-        }
-
+        ++staff.since_shot;
         Vec target;
 
-        if(staff.since_shot >= fire_interval && _nearest_enemy(staff.position, target))
+        if(staff.since_shot >= interval && _nearest_enemy(staff.position, target))
         {
             _shoot(staff.position, towards(staff.position, target, shot_speed), staff_lift);
             staff.since_shot = 0;
         }
-        break;
+    }
+}
+
+void World::_set_staff()
+{
+    Vec position = { player.position.x, player.position.y + staff_offset * unit };
+
+    if(! is_free(body_at(position, staff_half_width, staff_half_height)))
+    {
+        position = player.position;
     }
 
-    default:
-        if(--staff.recharge <= 0)
+    int free = 0;
+
+    for(int i = 0; i < max_staffs; ++i)
+    {
+        if(! staffs[i].standing)
         {
-            staff.state = StaffState::held;
-            events |= event_staff_charged;
+            free = i;
         }
-        break;
+        else if(distance_squared(position, staffs[i].position) < staff_spacing * staff_spacing)
+        {
+            return;
+        }
     }
+
+    staffs[free] = { true, position, staff_half_hearts, 0, 0, 0 };
+    _staff_fields[free].goal = -1;
+    _staff_used = true;
+    events |= event_staff_set;
 }
 
 bool World::_nearest_enemy(const Vec& from, Vec& position) const
@@ -846,13 +887,21 @@ bool World::_nearest_enemy(const Vec& from, Vec& position) const
 
 void World::_shoot(const Vec& from, const Vec& velocity, int lift)
 {
+    int left = stats.fans ? 3 : 1;
+    events |= event_shot;
+
     for(Shot& shot : shots)
     {
-        if(! shot.alive)
+        if(! shot.alive && left)
         {
-            shot = { true, from, velocity, 0, lift };
-            events |= event_shot;
-            return;
+            --left;
+            const bool harder = stats.hits_harder && ! _random.draw(harder_chance);
+            shot = Shot();
+            shot.alive = true;
+            shot.position = from;
+            shot.velocity = stats.fans ? turned(velocity, (left - 1) * fan_angle) : velocity;
+            shot.lift = lift;
+            shot.damage = harder ? harder_factor * stats.damage : stats.damage;
         }
     }
 }
@@ -865,7 +914,7 @@ bool World::_stops_shot(const Vec& position) const
 // Whether an obstacle too high to shoot over stands there
 bool World::_in_the_way(const Vec& position) const
 {
-    return hits_obstacle(room_layouts[room], body_at(position, shot_half, shot_half), true);
+    return hits_obstacle(layout(), body_at(position, shot_half, shot_half), true);
 }
 
 void World::_step_shots()
@@ -877,8 +926,18 @@ void World::_step_shots()
             continue;
         }
 
-        shot.position.x += shot.velocity.x;
-        shot.position.y += shot.velocity.y;
+        Vec moved = { shot.position.x + shot.velocity.x, shot.position.y + shot.velocity.y };
+
+        if(stats.bounces && _stops_shot(moved))
+        {
+            const bool across = _stops_shot({ moved.x, shot.position.y });
+            const bool along = _stops_shot({ shot.position.x, moved.y });
+            shot.velocity.x = across || ! along ? -shot.velocity.x : shot.velocity.x;
+            shot.velocity.y = along || ! across ? -shot.velocity.y : shot.velocity.y;
+            moved = shot.position;
+        }
+
+        shot.position = moved;
         shot.travelled += shot_speed;
 
         if(shot.lift)
@@ -886,7 +945,7 @@ void World::_step_shots()
             --shot.lift;
         }
 
-        if(shot.travelled >= shot_range || _stops_shot(shot.position))
+        if(shot.travelled >= stats.range || _stops_shot(shot.position))
         {
             shot.alive = false;
             events |= event_impact;
@@ -895,32 +954,31 @@ void World::_step_shots()
 
         const Rect orb = orb_at(shot.position);
 
-        for(Enemy& enemy : enemies)
+        for(int i = 0; i < max_enemies && shot.alive; ++i)
         {
-            if(! hits(orb, enemy))
+            if(hits(orb, enemies[i]) && ! (shot.hit & (1u << i)))
             {
-                continue;
+                shot.hit |= 1u << i;
+                shot.alive = stats.pierces;
+                events |= event_impact;
+                _hurt_enemy(enemies[i], { shot.velocity.x * knockback_speed / shot_speed,
+                                          shot.velocity.y * knockback_speed / shot_speed }, shot.damage);
             }
-
-            shot.alive = false;
-            events |= event_impact;
-            _hurt_enemy(enemy, { shot.velocity.x * knockback_speed / shot_speed,
-                                 shot.velocity.y * knockback_speed / shot_speed });
-            break;
         }
 
-        if(shot.alive && boss.state == BossState::fighting && overlaps(orb, hurtbox_of(boss)))
+        if(shot.alive && ! shot.hit_boss && boss.state == BossState::fighting && overlaps(orb, hurtbox_of(boss)))
         {
-            shot.alive = false;
+            shot.hit_boss = true;
+            shot.alive = stats.pierces;
             events |= event_impact;
-            _hurt_boss();
+            _hurt_boss(shot.damage);
         }
     }
 }
 
-void World::_hurt_enemy(Enemy& enemy, const Vec& push)
+void World::_hurt_enemy(Enemy& enemy, const Vec& push, int damage)
 {
-    enemy.hit_points -= shot_damage;
+    enemy.hit_points -= damage;
     enemy.flash = flash_frames;
     enemy.knockback = knockback_frames;
     enemy.knockback_direction = push;
@@ -937,9 +995,9 @@ void World::_hurt_enemy(Enemy& enemy, const Vec& push)
     _check_cleared();
 }
 
-void World::_hurt_boss()
+void World::_hurt_boss(int damage)
 {
-    boss.hit_points -= shot_damage;
+    boss.hit_points -= damage;
     boss.flash = flash_frames;
 
     if(boss.hit_points > 0)
@@ -978,13 +1036,14 @@ void World::_swing()
     {
         if(fights(enemy) && _strikes(hurtbox_of(enemy)))
         {
-            _hurt_enemy(enemy, towards(player.position, enemy.position, knockback_speed * sword_throw));
+            _hurt_enemy(enemy, towards(player.position, enemy.position, knockback_speed * sword_throw),
+                        stats.damage);
         }
     }
 
     if(boss.state == BossState::fighting && _strikes(hurtbox_of(boss)))
     {
-        _hurt_boss();
+        _hurt_boss(stats.damage);
     }
 }
 
@@ -1028,35 +1087,51 @@ bool World::_strikes(const Rect& hurtbox) const
 
 void World::_check_cleared()
 {
-    if(cleared[room] || combat())
+    if(floor.rooms[room].cleared || combat())
     {
         return;
     }
 
-    cleared[room] = true;
+    floor.rooms[room].cleared = true;
     events |= event_door_opens;
 
-    if(room == boss_room)
+    if(floor.rooms[room].layout == boss_layout)
     {
         events |= event_exit_appears;
         return;
     }
 
-    PickupKind kind = PickupKind::key;
+    const int drawn = _random.draw(100);
+    const PickupKind kind = ! _key_left || drawn < 20 ? PickupKind::key : drawn < 40 ? PickupKind::half_heart :
+                            drawn < 55 ? PickupKind::heart : drawn < 75 ? PickupKind::crystal : PickupKind::none;
+    _key_left = true;
 
-    if(room != key_room)
+    if(kind != PickupKind::none)
     {
-        const int drawn = _draw(100);
-        kind = drawn < 40 ? PickupKind::none : (drawn < 75 ? PickupKind::half_heart : PickupKind::heart);
+        _drop(kind, door_x, door_y);
+    }
+}
+
+// Evenly from the items not drawn yet; far fewer lie on a floor than there are
+Item World::_draw_item()
+{
+    int item = _random.draw(item_count);
+
+    while(_drawn & bit(Item(item)))
+    {
+        item = (item + 1) % item_count;
     }
 
-    if(kind == PickupKind::none)
-    {
-        return;
-    }
+    _drawn |= bit(Item(item));
+    return Item(item);
+}
 
-    // The free place nearest to the middle the player can walk to
+// Lays something on the free place nearest to a point, where the player can walk to but does not stand
+void World::_drop(PickupKind kind, int x, int y)
+{
     _update_field(_player_field, player.position);
+    const Rect body = body_at(player.position, player_half_width, player_half_height);
+    Pickup* free = nullptr;
     int nearest = far_away;
     int place = cell_of(player.position);
 
@@ -1064,11 +1139,25 @@ void World::_check_cleared()
     {
         for(int column = 0; column < columns; ++column, ++i)
         {
-            const int x = playfield.x + column * 8 + 4 - door_x;
-            const int y = playfield.y + row * 8 + 4 - door_y;
-            const int distance = x * x + y * y;
+            const int dx = playfield.x + column * 8 + 4 - x;
+            const int dy = playfield.y + row * 8 + 4 - y;
+            const int distance = dx * dx + dy * dy;
 
-            if(distance < nearest && _ways[i] && _player_field.distance[i] != unreachable)
+            // The nearest first, as the rest costs more
+            if(distance >= nearest || ! _ways[i] || _player_field.distance[i] == unreachable)
+            {
+                continue;
+            }
+
+            const Vec centre = centre_of(i);
+            bool taken = overlaps(body_at(centre, 6, 5), body);
+
+            for(const Pickup& other : floor.rooms[room].loot)
+            {
+                taken = taken || (other.kind != PickupKind::none && distance_squared(centre, other.position) < 14 * 14);
+            }
+
+            if(! taken)
             {
                 nearest = distance;
                 place = i;
@@ -1076,7 +1165,12 @@ void World::_check_cleared()
         }
     }
 
-    pickups[room] = { kind, centre_of(place) };
+    for(Pickup& pickup : floor.rooms[room].loot)
+    {
+        free = pickup.kind == PickupKind::none ? &pickup : free;
+    }
+
+    *free = { kind, kind == PickupKind::item ? _draw_item() : Item(), centre_of(place) };
     events |= event_item_drops;
 }
 
@@ -1116,10 +1210,30 @@ void World::_spawn(EnemyKind kind, const Vec& position)
     }
 }
 
-bool World::_staff_is_nearer(const Vec& position) const
+// The standing staff nearest to a place, -1 for none
+int World::_nearest_staff(const Vec& position) const
 {
-    return staff.state == StaffState::standing &&
-            distance_squared(position, staff.position) < distance_squared(position, player.position);
+    int nearest = -1;
+
+    for(int i = 0; i < max_staffs; ++i)
+    {
+        if(staffs[i].standing && (nearest < 0 || distance_squared(position, staffs[i].position) <
+                                                 distance_squared(position, staffs[nearest].position)))
+        {
+            nearest = i;
+        }
+    }
+
+    return nearest;
+}
+
+// Which staff is nearer than the player, -1 for none
+int World::_target_of(const Vec& position) const
+{
+    const int staff = _nearest_staff(position);
+    const bool nearer = staff >= 0 &&
+            distance_squared(position, staffs[staff].position) < distance_squared(position, player.position);
+    return nearer ? staff : -1;
 }
 
 void World::_step_enemy(int index)
@@ -1181,25 +1295,29 @@ void World::_step_enemy(int index)
     }
 }
 
-// Hurts the player and the standing staff if a body touches them
+// Hurts the player and the standing staffs a body touches
 bool World::_touch(const Rect& body)
 {
     const bool player_hit = ! player.invulnerable &&
             overlaps(body, body_at(player.position, player_half_width, player_half_height));
-    const bool staff_hit = staff.state == StaffState::standing && ! staff.invulnerable &&
-            overlaps(body, body_at(staff.position, staff_half_width, staff_half_height));
+    bool hit = player_hit;
 
     if(player_hit)
     {
         _hurt_player();
     }
 
-    if(staff_hit)
+    for(Staff& staff : staffs)
     {
-        _hurt_staff();
+        if(staff.standing && ! staff.invulnerable &&
+                overlaps(body, body_at(staff.position, staff_half_width, staff_half_height)))
+        {
+            hit = true;
+            _hurt_staff(staff);
+        }
     }
 
-    return player_hit || staff_hit;
+    return hit;
 }
 
 void World::_hurt_player()
@@ -1226,7 +1344,7 @@ void World::_hurt_player()
     }
 }
 
-void World::_hurt_staff()
+void World::_hurt_staff(Staff& staff)
 {
     --staff.half_hearts;
     staff.invulnerable = invulnerable_frames;
@@ -1237,9 +1355,14 @@ void World::_hurt_staff()
         return;
     }
 
-    staff.state = StaffState::broken;
-    staff.recharge = recharge_frames;
+    staff.standing = false;
     events |= event_staff_breaks;
+
+    if(! --staffs_owned)
+    {
+        recharge = recharge_frames;
+        events |= event_staffs_gone;
+    }
 }
 
 void World::_chase(int index)
@@ -1268,8 +1391,8 @@ void World::_chase(int index)
         }
     }
 
-    const bool at_staff = _staff_is_nearer(enemy.position);
-    const Vec goal = at_staff ? staff.position : player.position;
+    const int staff = _target_of(enemy.position);
+    const Vec goal = staff >= 0 ? staffs[staff].position : player.position;
     const Rect body = body_at(enemy.position, enemy_half_width, enemy_half_height);
 
     if(overlaps(body, body_at(goal, staff_half_width, staff_half_height)))
@@ -1290,7 +1413,7 @@ void World::_chase(int index)
 
     if(! enemy.direct)
     {
-        Field& field = at_staff ? _staff_field : _player_field;
+        Field& field = staff >= 0 ? _staff_fields[staff] : _player_field;
         _update_field(field, goal);
 
         const int from = cell_of(enemy.position);
@@ -1311,7 +1434,7 @@ void World::_chase(int index)
 
         if(best != from)
         {
-            target = point_of(room, best);
+            target = point_of(floor.rooms[room].layout, best);
         }
     }
 
@@ -1349,9 +1472,9 @@ void World::_update_field(Field& field, const Vec& goal)
 
         for(int cell : around)
         {
-            if(cell >= 0 && cell < cells && _ways[cell] && distance_squared(point_of(room, cell), goal) < nearest)
+            if(cell >= 0 && cell < cells && _ways[cell] && distance_squared(point_of(floor.rooms[room].layout, cell), goal) < nearest)
             {
-                nearest = distance_squared(point_of(room, cell), goal);
+                nearest = distance_squared(point_of(floor.rooms[room].layout, cell), goal);
                 goal_cell = cell;
             }
         }
@@ -1445,7 +1568,8 @@ void World::_step_boss()
         return;
     }
 
-    const Vec goal = _staff_is_nearer(boss.position) ? staff.position : player.position;
+    const int staff = _target_of(boss.position);
+    const Vec goal = staff >= 0 ? staffs[staff].position : player.position;
     boss.faces_left = goal.x < boss.position.x;
 
     if(--boss.idle <= 0)
@@ -1477,7 +1601,7 @@ void World::_step_boss()
         {
             boss.clock = boss_attack_interval;
             boss.attacking = boss_attack_frames;
-            boss.attack = BossAttack(_draw(slimelets() < max_slimelets ? 4 : 3));
+            boss.attack = BossAttack(_random.draw(slimelets() < max_slimelets ? 4 : 3));
         }
     }
 
@@ -1486,7 +1610,8 @@ void World::_step_boss()
 
 void World::_boss_attack()
 {
-    const Vec goal = _staff_is_nearer(boss.position) ? staff.position : player.position;
+    const int staff = _target_of(boss.position);
+    const Vec goal = staff >= 0 ? staffs[staff].position : player.position;
     Vec aim = towards(boss.position, goal, boss_shot_speed);
 
     if(! aim.x && ! aim.y)
@@ -1499,12 +1624,12 @@ void World::_boss_attack()
     case BossAttack::burst:
     {
         constexpr int cone = full_turn * 50 / 360;
-        const int count = 6 + _draw(3);
+        const int count = 6 + _random.draw(3);
 
         for(int i = 0; i < count; ++i)
         {
-            const int angle = (2 * i + 1) * cone / (2 * count) - cone / 2 + _draw(35) - 17;
-            const int percent = 80 + _draw(41);
+            const int angle = (2 * i + 1) * cone / (2 * count) - cone / 2 + _random.draw(35) - 17;
+            const int percent = 80 + _random.draw(41);
             const Vec velocity = turned(aim, angle);
             _shoot_enemy(boss.position, { velocity.x * percent / 100, velocity.y * percent / 100 }, boss_shot_range);
         }
@@ -1522,8 +1647,8 @@ void World::_boss_attack()
     case BossAttack::globs:
         for(int i = 0; i < boss_glob_count; ++i)
         {
-            const Vec spread = { (_draw(2 * glob_spread + 1) - glob_spread) * unit,
-                                 (_draw(2 * glob_spread + 1) - glob_spread) * unit };
+            const Vec spread = { (_random.draw(2 * glob_spread + 1) - glob_spread) * unit,
+                                 (_random.draw(2 * glob_spread + 1) - glob_spread) * unit };
             _throw_glob(boss.position,
                         { limited(goal.x + spread.x, (playfield.x + 8) * unit, (playfield.x + playfield.w - 8) * unit),
                           limited(goal.y + spread.y, (playfield.y + 8) * unit, (playfield.y + playfield.h - 8) * unit) });
@@ -1533,7 +1658,7 @@ void World::_boss_attack()
     default:
     {
         constexpr Vec spots[] = { { -28, 0 }, { 28, 0 }, { 0, 20 } };
-        const int count = 1 + _draw(3);
+        const int count = 1 + _random.draw(3);
 
         for(int i = 0; i < count && slimelets() < max_slimelets; ++i)
         {
@@ -1576,7 +1701,6 @@ void World::_add(const EnemyShot& added)
 void World::_step_enemy_shots()
 {
     const Rect hurtbox = { player.position.x / unit - 5, player.position.y / unit - 16, 10, 19 };
-    const Rect staff_box = { staff.position.x / unit - 4, staff.position.y / unit - 24, 8, 26 };
 
     for(EnemyShot& shot : enemy_shots)
     {
@@ -1595,7 +1719,7 @@ void World::_step_enemy_shots()
             {
                 shot.alive = false;
                 events |= event_glob_lands;
-                const int turn = _draw(full_turn);
+                const int turn = _random.draw(full_turn);
 
                 for(int i = 0; i < glob_drops; ++i)
                 {
@@ -1614,16 +1738,22 @@ void World::_step_enemy_shots()
 
         const Rect orb = orb_at(shot.position);
 
-        if(staff.state == StaffState::standing && overlaps(orb, staff_box))
+        for(Staff& staff : staffs)
         {
-            shot.alive = false;
+            const Rect box = { staff.position.x / unit - 4, staff.position.y / unit - 24, 8, 26 };
 
-            if(! staff.invulnerable)
+            if(shot.alive && staff.standing && overlaps(orb, box))
             {
-                _hurt_staff();
+                shot.alive = false;
+
+                if(! staff.invulnerable)
+                {
+                    _hurt_staff(staff);
+                }
             }
         }
-        else if(! player.invulnerable && overlaps(orb, hurtbox))
+
+        if(shot.alive && ! player.invulnerable && overlaps(orb, hurtbox))
         {
             shot.alive = false;
             _hurt_player();
@@ -1631,34 +1761,92 @@ void World::_step_enemy_shots()
     }
 }
 
-void World::_step_pickup()
+void World::_step_pickups()
 {
-    Pickup& pickup = pickups[room];
+    const Rect body = body_at(player.position, player_half_width, player_half_height);
 
-    if(pickup.kind == PickupKind::none || player.dead ||
-            ! overlaps(body_at(pickup.position, 6, 5), body_at(player.position, player_half_width, player_half_height)))
+    for(Pickup& pickup : floor.rooms[room].loot)
+    {
+        if(pickup.kind == PickupKind::none || player.dead || ! overlaps(body_at(pickup.position, 6, 5), body))
+        {
+            continue;
+        }
+
+        int healed = 0;
+
+        switch(pickup.kind)
+        {
+        case PickupKind::key:
+            ++keys;
+            break;
+
+        case PickupKind::crystal:
+            if(staffs_owned == max_staffs)
+            {
+                continue;
+            }
+
+            // During the recharge its own staff comes on top of the one coming back
+            staffs_owned += recharge ? 2 : 1;
+            recharge = 0;
+            break;
+
+        case PickupKind::item:
+            items |= bit(pickup.item);
+            found = pickup.item;
+            found_left = found_frames;
+            player.half_hearts -= stats.half_hearts;
+            stats = stats_of(items);
+            player.half_hearts += stats.half_hearts;
+            break;
+
+        default:
+            if(player.half_hearts >= stats.half_hearts)
+            {
+                continue;
+            }
+
+            healed = pickup.kind == PickupKind::heart ? 2 : 1;
+            player.half_hearts = limited(player.half_hearts + healed, 0, stats.half_hearts);
+            break;
+        }
+
+        pickup.kind = PickupKind::none;
+        events |= healed ? event_heal : event_pickup;
+    }
+}
+
+void World::_step_chest()
+{
+    Chest& chest = floor.rooms[room].chest;
+
+    if((chest != Chest::closed && chest != Chest::locked) || player.dead)
     {
         return;
     }
 
-    if(pickup.kind == PickupKind::key)
-    {
-        has_key = true;
-        events |= event_pickup;
-    }
-    else
-    {
-        if(player.half_hearts >= player_half_hearts)
-        {
-            return;
-        }
+    const Rect& box = layout().obstacles[layout().chest].footprint;
+    const bool locked = chest == Chest::locked;
 
-        const int healed = player.half_hearts + (pickup.kind == PickupKind::heart ? 2 : 1);
-        player.half_hearts = healed > player_half_hearts ? player_half_hearts : healed;
-        events |= event_heal;
+    if(! overlaps(body_at(player.position, player_half_width + 1, player_half_height + 1), box) || (locked && ! keys))
+    {
+        return;
     }
 
-    pickup.kind = PickupKind::none;
+    keys -= locked;
+    chest = locked ? Chest::locked_open : Chest::open;
+    events |= locked ? event_chest_opens | event_unlock : event_chest_opens;
+
+    const int drawn = _random.draw(100);
+    const bool item = locked ? drawn < 33 : drawn >= 20 && drawn < 25;
+    const int count = item || (! locked && drawn >= 25) ? 1 : locked ? 1 + _random.draw(2) : 0;
+
+    for(int i = 0; i < count; ++i)
+    {
+        const int kind = _random.draw(100);
+        _drop(item ? PickupKind::item : kind < 46 ? PickupKind::key : kind < 72 ? PickupKind::half_heart :
+              PickupKind::heart, box.x + box.w / 2, box.y + box.h + 8);
+    }
 }
 
 void World::_step_doors()
@@ -1671,12 +1859,19 @@ void World::_step_doors()
     const int x = player.position.x / unit;
     const int y = player.position.y / unit;
 
-    if(has_key && door(Side::right) == DoorState::locked && absolute(y - door_y) < door_half_width &&
-            x + player_half_width >= playfield.x + playfield.w - 2)
+    for(int i = 0; i < 4; ++i)
     {
-        has_key = false;
-        boss_unlocked = true;
-        events |= event_unlock;
+        const Vec out = outwards(Side(i));
+        Rect body = body_at(player.position, player_half_width, player_half_height);
+        body.x += 2 * out.x;
+        body.y += 2 * out.y;
+
+        if(keys && door(Side(i)) == DoorState::locked && ! inside(body, playfield) && overlaps(body, corridor(Side(i))))
+        {
+            --keys;
+            floor.rooms[floor.rooms[room].next[i]].locked = false;
+            events |= event_unlock;
+        }
     }
 
     Side side;
@@ -1708,7 +1903,7 @@ void World::_step_doors()
         return;
     }
 
-    _next_room = neighbour(room, side);
+    _next_room = floor.rooms[room].next[int(side)];
     _next_side = opposite(side);
     _transition = 2 * fade_frames;
 }
@@ -1745,7 +1940,7 @@ void Game::step(const Input& input)
     case Screen::paused:
         if((input.up && ! _last.up) || (input.down && ! _last.down))
         {
-            choice = 1 - choice;
+            choice = (choice + (input.up ? 2 : 1)) % 3;
             events = event_menu;
         }
 
@@ -1757,7 +1952,16 @@ void Game::step(const Input& input)
         }
         else if(confirm)
         {
-            screen = Screen::title;
+            screen = choice == 1 ? Screen::map : Screen::title;
+            events = event_menu;
+        }
+        break;
+
+    case Screen::map:
+        if(confirm || (input.shoot && ! _last.shoot) || (input.left && ! _last.left) ||
+                (input.right && ! _last.right) || (input.up && ! _last.up) || (input.down && ! _last.down))
+        {
+            screen = Screen::paused;
             events = event_menu;
         }
         break;

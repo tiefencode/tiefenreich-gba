@@ -1,0 +1,48 @@
+#pragma once
+
+namespace game
+{
+
+enum class Item : unsigned char
+{
+    feather,
+    sneakers,
+    dried_meat,
+    stew,
+    bread,
+    bean,
+    needle,
+    box,
+    rate_book,
+    range_book,
+    snake,
+    ball,
+    arrow,
+    chestnut,
+};
+
+constexpr int item_count = int(Item::chestnut) + 1;
+
+// What the items found in a run make of the player and the staffs
+struct Stats
+{
+    int speed;                                     // in 1/256 px per frame
+    int damage;                                    // in quarters of the original's
+    int fire_interval;                             // frames
+    int range;                                     // in 1/256 px
+    int half_hearts;
+    bool fans;
+    bool bounces;
+    bool pierces;
+    bool hits_harder;
+};
+
+[[nodiscard]] constexpr unsigned bit(Item item)
+{
+    return 1u << int(item);
+}
+
+// Takes the found items as bits
+[[nodiscard]] Stats stats_of(unsigned items);
+
+}

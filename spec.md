@@ -40,16 +40,10 @@ A native GBA demake for a physical small run of 10 to 25 cartridges.
 
 ## Stage 1
 
-### Floor and rooms
+### Rooms
 
-The numbers are the original's room files in `levels/depths/`. Neighbouring
-rooms are connected by a door.
-
-| | Column 1 | Column 2 | Column 3 | Column 4 |
-|---|---|---|---|---|
-| Row 1 | Room 05 (key) | Room 04 | Room 07 | |
-| Row 2 | Room 02 | Room 01 (start) | Room 03 | Boss |
-| Row 3 | | Room 06 | | |
+The rooms are the original's room files in `levels/depths/`; how they lie on
+the floor is said in stage 2, Random floor.
 
 - **ROOM-1** A run shall start in room 01, which has no enemies.
 - **ROOM-2** WHEN the player walks through an open door, the screen shall fade
@@ -58,8 +52,8 @@ rooms are connected by a door.
 - **ROOM-3** A wall without a neighbouring room shall show no door.
 - **ROOM-4** WHILE enemies are alive or still to come, all doors of the room
   shall be closed for the player.
-- **ROOM-5** A cleared room shall stay cleared for the run, and an uncollected
-  heart or key shall stay where it lies.
+- **ROOM-5** A cleared room shall stay cleared for the run, and what was not
+  taken up shall stay where it lies.
 - **ROOM-6** Enemies shall walk only through gaps at least 14 px wide and 10 px
   high; the player, as in the original, fits through narrower ones, 12 px wide
   or 6 px high. Enemies do not follow there. Two barrels in room 02 stand 8 px
@@ -81,24 +75,20 @@ rooms are connected by a door.
 
 - **STAFF-1** WHEN the player presses A while holding the staff, the staff
   shall stand at the player's feet.
-- **STAFF-2** WHILE the staff is not in the player's hands, the player shall
-  carry the sword.
 - **STAFF-3** WHILE the staff stands and an enemy is in the room, it shall
   shoot at the nearest enemy in any direction, with the player's damage and
   fire rate.
 - **STAFF-4** WHEN the player holds A next to the staff for the take-back
   time, the player shall hold it again. Letting go or walking away cancels
   this.
-- **STAFF-5** WHEN the player leaves the room, the staff shall return to the
-  player.
-- **STAFF-6** Enemies shall chase whichever is nearer, the player or the
-  staff, and damage the staff by touch.
-- **STAFF-7** WHEN the staff has lost its hit points, it shall break. The
-  player gets it back after the recharge time.
+- **STAFF-5** WHEN the player leaves the room, all standing staffs shall return
+  to the player.
+- **STAFF-6** Enemies shall damage a staff by touch.
 - **STAFF-8** The staff shall block neither the player nor enemies. Enemy
   shots hit it.
-- **STAFF-9** The staff icon below the hearts shall show whether the staff is
-  held, standing or recharging.
+- **STAFF-9** Below the hearts, one crystal for each owned staff shall show side
+  by side: bright while held, dim while standing. While the last staff
+  recharges, one crystal shall blink.
 
 ### Sword
 
@@ -109,15 +99,10 @@ rooms are connected by a door.
   arc is seen for 6 frames, 4 in the original.
 - **SWORD-3** Obstacles that stop shots shall also stop a strike.
 
-### Hearts and key
+### Hearts
 
-- **PICK-1** A cleared room shall leave a half heart, a full heart or nothing,
-  drawn at random.
+- **PICK-1** A cleared room shall leave a reward or nothing, drawn at random.
 - **PICK-2** A heart shall only be collected while health is missing.
-- **PICK-3** Room 05 shall always leave the key when it is cleared.
-- **PICK-4** The door to the boss shall be locked. Touching it with the key
-  opens it for the rest of the run.
-- **PICK-5** The key shall show next to the hearts while the player holds it.
 
 ### Slime boss
 
@@ -135,8 +120,8 @@ rooms are connected by a door.
 ### Screens
 
 - **SCREEN-1** The game shall start with the title picture. Start begins a run.
-- **SCREEN-2** Start shall pause and resume the game. The pause offers continue
-  and back to the title.
+- **SCREEN-2** Start shall pause and resume the game. The pause offers continue,
+  the map and back to the title.
 - **SCREEN-3** WHEN the player dies, a new run shall start in room 01 after the
   death animation.
 - **SCREEN-4** WHEN the player leaves through the exit, one closing picture
@@ -147,7 +132,7 @@ rooms are connected by a door.
 
 - **SOUND-1** These events shall play the original's sound, converted for the
   GBA: shot, shot impact, player hurt, enemy hurt and death, slimelet death,
-  doors closing and opening, unlocking, a sword strike, a drop, pickup,
+  doors closing and opening, unlocking, opening a chest, a sword strike, a drop, pickup,
   healing, staff set, hit, broken (with the original's alarm) and charged again, a landing glob,
   the boss appearing, shooting and dying, the exit appearing. Zombies groan
   every 4 to 8 s, the boss and slimelets every 2 to 4 s.
@@ -169,7 +154,6 @@ Lengths and speeds are GBA pixels. "New" has no counterpart in the original.
 | Take-back time, distance | 2 s, 10 px | original |
 | Staff hit points | 3 half hearts | original |
 | Staff recharge after breaking | 10 s | original |
-| Room reward: nothing, half heart, heart | 40 %, 35 %, 25 % | new |
 | Boss hit points, walking speed | 250, 15 px per s | original |
 | Boss attack interval | 4 s, the first after a full interval | slower than the original's 3.2 s |
 | Boss burst | 6 to 8 shots in a 50° cone | original |
@@ -184,8 +168,6 @@ Lengths and speeds are GBA pixels. "New" has no counterpart in the original.
 
 - The rules run without Butano, and every rule requirement has a host test that
   was red first.
-- A scripted run in mGBA goes from the title through the key and the boss to
-  the ending.
 - No frame is dropped in room 04 with five zombies and the standing staff, nor
   in the boss fight with four slimelets and a ring of shots.
 - The ROM stays below 16 MB and uses neither save memory nor a clock.
@@ -246,7 +228,9 @@ effects; enemy sizes.
   standing staff.
 - **ITEM-5** Shot items shall work together: a fan of bouncing, piercing shots
   is possible.
-- **ITEM-6** A death shall take all items.
+- **ITEM-6** The sword shall strike with the player's damage. Shots keep their
+  speed whatever the fire rate; the original's fly faster with it.
+- **ITEM-7** A death shall take all items.
 
 ### 2a: Chests and keys
 
@@ -256,23 +240,25 @@ effects; enemy sizes.
   key, which is spent.
 - **CHEST-3** The contents shall land in front of the chest, and an opened
   chest shall stay open.
+- **CHEST-4** Shots shall fly over a chest. Two barrels in room 07 stand 8 px
+  farther from the chest than in the original, whose player pushes them away.
 - **KEY-1** Keys shall be counted, and the count shall show next to the hearts.
   One key opens one item room or one locked chest.
 - **KEY-2** The first cleared room of a run shall always leave a key. Later
   rooms and chests can leave more.
 - **KEY-3** The door to the boss shall be open from the start, as in the
-  original. This replaces PICK-3 and PICK-4.
+  original.
 
 ### 2a: Several staffs
 
-The rules are the original's. They extend STAFF-1 to STAFF-9.
+The rules are the original's. They extend the rules for the staff in stage 1.
 
 - **STAFF-10** A run shall start with one staff. WHEN the player touches a
   crystal, the player shall own one more, up to three. With three, the crystal
   stays where it lies.
 - **STAFF-11** WHEN a staff breaks, it shall be lost for the run. Only the last
   one comes back after the recharge time. A crystal ends the recharge and adds
-  its own staff on top. This replaces STAFF-7.
+  its own staff on top.
 - **STAFF-12** WHEN the player presses A while holding a staff, the next one
   shall stand at the player's feet, but not within 16 px of a standing one.
 - **STAFF-13** Holding A shall take back the nearest standing staff within
@@ -283,7 +269,6 @@ The rules are the original's. They extend STAFF-1 to STAFF-9.
   together shall shoot 1.25 times as often as one, three 1.5 times.
 - **STAFF-16** Enemies shall chase whichever is nearest, the player or any
   standing staff.
-- **STAFF-17** The number of held staffs shall show at the staff icon.
 
 ### 2b: Enemies
 

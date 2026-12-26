@@ -22,8 +22,8 @@ namespace
 
 #ifdef PROBE
 // Read by tools/play.lua: highest and summed load in percent, frames counted and missed while playing,
-// frames missed while the picture is black or changes, room and enemy shots of the highest load
-extern "C" { volatile int probe[7]; }
+// frames missed while the picture is black or changes, room, enemy shots and events of the highest load
+extern "C" { volatile int probe[8]; }
 
 static void measure(const game::Game& game)
 {
@@ -51,6 +51,7 @@ static void measure(const game::Game& game)
         probe[0] = load;
         probe[5] = game.world.room;
         probe[6] = shots;
+        probe[7] = int(game.events);
     }
 
     probe[1] = probe[1] + load;

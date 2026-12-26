@@ -315,6 +315,39 @@ def bar(width, share, colour, left=1, right=1):
     return result
 
 
+def font(path):
+    """Butano's variable 8 x 16 font with the German letters it lacks."""
+    data = path.read_bytes()
+    start, height = struct.unpack("<I", data[10:14])[0], struct.unpack("<i", data[22:26])[0]
+    palette = [(data[i + 2], data[i + 1], data[i]) for i in range(54, 54 + 64, 4)]
+    lines = [data[start + 4 * y:start + 4 * y + 4] for y in reversed(range(height))]
+    rows = [[v for byte in line for v in (byte >> 4, byte & 15)] for line in lines]
+    glyphs = {c: rows[(ord(c) - 33) * 16:(ord(c) - 32) * 16] for c in "ao"}
+    bright, dark = 14, 12
+    dots = [[{"e": bright, "c": dark}.get(c, 0) for c in row] for row in ("eec.eec.", "ccc.ccc.")]
+    sharp = [".eeeec..", "eecceec.", "eec.eec.", "eeceecc.", "eec.eec.", "eec.eec.", "eeceecc.", "cccccc.."]
+    for c in "ao":
+        rows += glyphs[c][:4] + dots + glyphs[c][6:]
+    blank = [[0] * 8]
+    rows += blank * 5 + [[{"e": bright, "c": dark}.get(c, 0) for c in row] for row in sharp] + blank * 3
+    write_bmp(OUT / "font.bmp", rows, palette)
+    (OUT / "font.json").write_text(json.dumps({"type": "sprite", "height": 16}, indent=4) + "\n")
+
+
+def tinted(image, tint):
+    """A spell book in its colour, its pages as they are, as the original does."""
+    return [[p if 7 <= x < 32 and 24 <= y < 32 else (*(round(v * t) for v, t in zip(p, tint)), p[3])
+             for x, p in enumerate(row)] for y, row in enumerate(image)]
+
+
+def map_cell(fill, rim):
+    result = [[None] * 32 for _ in range(32)]
+    for y in range(6, 26):
+        for x in range(2, 30):
+            result[y][x] = rim if x in (2, 29) or y in (6, 25) else fill
+    return result
+
+
 def main():
     source = Path(sys.argv[1])
     assets = source / "assets"
@@ -341,7 +374,7 @@ def main():
     write_sprite("glob", glob, (16, 16), palette)
 
     hearts = [place(half(f"ui/heart_{state}.png"), 16, 16, bottom=False) for state in ("empty", "half", "full")]
-    drops = [place(half(f"pickups/{name}.png"), 16, 16, bottom=False) for name in ("heart_half", "heart", "key")]
+    drops = [place(half(f"pickups/{name}.png"), 16, 16, bottom=False) for name in ("heart_half", "heart", "key", "crystal")]
     key = [place(half("ui/key.png"), 16, 16, bottom=False)]
     crystal = place(half("ui/crystal.png"), 16, 16, bottom=False)
     dim = [[tuple(c // 3 for c in p) if p else None for p in row] for row in crystal]
@@ -373,9 +406,15 @@ def main():
                "statue_niche", "tablet", "wall_broken", "wall_niche", "column_base", "column_stump"),
               ("rock_spire", "rocks_pile", "rocks_small", "ruin_fern"),
               ("banner", "barrel", "crate", "pots"))
+    chests = [place(half(f"pickups/chest_{state}.png"), 32, 64) for state in ("closed", "locked", "open", "locked_open")]
+    # The few golden pixels of the lock count more, or the browns take all colours
+    gold = [[[p for p in row if p and p[0] > p[2] + 90] for row in chest] for chest in chests]
     for group in groups:
         pictures = {name: half(f"rooms/obstacles/{name}.png") for name in group}
-        palette = shared_palette([list(pictures.values())])
+        with_chests = "crate" in group
+        palette = shared_palette([list(pictures.values())] + ([chests] + [gold] * 6 if with_chests else []))
+        if with_chests:
+            write_sprite("chest", chests, (32, 64), palette)
         for name, picture in pictures.items():
             width = 32 if len(picture[0]) <= 32 else 64
             write_sprite(name, [place(picture, width, 64)], (width, 64), palette)
@@ -384,6 +423,25 @@ def main():
     palette = shared_palette([doors])
     write_sprite("door", [place(d, 64, 32, bottom=False) for d in doors], (64, 32), palette)
     write_sprite("door_side", [place(turn(d), 32, 64, bottom=False) for d in doors], (32, 64), palette)
+
+    # In the order of game::Item
+    items = {"feather": "wind_feather", "sneakers": "sneaker", "dried_meat": "dried_meat", "stew": "broth", "bread": "bread",
+             "bean": "magic_bean", "needle": "needle", "box": "tv", "rate_book": "book_2", "range_book": "book_2",
+             "snake": "three_tounged_snake", "ball": "bouncy_ball_2", "arrow": "ghost_arrow", "chestnut": "chestnut"}
+    tints = {"rate_book": (1, 0.7, 0.4), "range_book": (0.59, 0.7, 1)}
+    for name, file in items.items():
+        picture = read_png(assets / f"items/{file}.png")
+        write_sprite(f"item_{name}", [halve_figure(tinted(picture, tints[name]) if name in tints else picture)], (16, 16))
+
+    # The map's rooms: unknown, visited, the player's, and the mark for something left behind
+    mark = [[None] * 32 for _ in range(32)]
+    for y in range(32):
+        for x in range(32):
+            if abs(x - 15.5) + abs(y - 15.5) < 6:
+                mark[y][x] = (255, 200, 60) if abs(x - 15.5) + abs(y - 15.5) < 5 else (16, 12, 20)
+    write_sprite("map", [map_cell((36, 32, 44), (72, 66, 84)), map_cell((96, 104, 84), (150, 160, 130)),
+                         map_cell((214, 214, 190), (255, 255, 255)), mark], (32, 32))
+    font(OUT.parent / "third_party/butano/common/graphics/common_variable_8x16_font.bmp")
 
     def solid(picture):
         return [[p or (0, 0, 0) for p in row] for row in picture]

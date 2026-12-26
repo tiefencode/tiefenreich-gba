@@ -49,7 +49,7 @@ DMGAUDIO    	:=  dmg_audio
 DMGAUDIOBACKEND	:=  default
 ROMTITLE    	:=  TIEFENREICH
 ROMCODE     	:=  STFP
-USERFLAGS   	:=  -DBN_CFG_SPRITES_MAX_SORT_LAYERS=128 -DBN_CFG_AUDIO_MAX_SOUND_CHANNELS=8
+USERFLAGS   	:=  -DBN_CFG_SPRITES_MAX_SORT_LAYERS=128 -DBN_CFG_SPRITES_MAX_ITEMS=208 -DBN_CFG_AUDIO_MAX_SOUND_CHANNELS=8 $(EXTRAFLAGS)
 USERCXXFLAGS	:=  -fconstexpr-ops-limit=100000000
 USERASFLAGS 	:=  
 USERLDFLAGS 	:=  
@@ -71,3 +71,11 @@ endif
 # Include main makefile:
 #---------------------------------------------------------------------------------------------------------------------
 include $(LIBBUTANOABS)/butano.mak
+
+#---------------------------------------------------------------------------------------------------------------------
+# Changed flags rebuild everything: objects of the engine kept from before would keep its old limits.
+#---------------------------------------------------------------------------------------------------------------------
+ifeq ($(BUILD),$(notdir $(CURDIR)))
+$(shell echo '$(USERFLAGS)' | cmp -s - flags || echo '$(USERFLAGS)' > flags)
+$(OFILES)	:	flags
+endif

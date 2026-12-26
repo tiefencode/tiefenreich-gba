@@ -1,111 +1,4 @@
-#include "world.h"
-
-#include <cmath>
-#include <cstdio>
-#include <cstdlib>
-#include <cstring>
-#include <initializer_list>
-
-using namespace game;
-
-static int failures = 0;
-
-#define CHECK(condition) \
-    do { if(!(condition)) { ++failures; std::printf("%s:%d: %s\n", __FILE__, __LINE__, #condition); } } while(false)
-
-static Input pad(const char* keys)
-{
-    Input input;
-    input.left = std::strchr(keys, 'l');
-    input.right = std::strchr(keys, 'r');
-    input.up = std::strchr(keys, 'u');
-    input.down = std::strchr(keys, 'd');
-    input.shoot = std::strchr(keys, 'b');
-    input.staff = std::strchr(keys, 'a');
-    input.start = std::strchr(keys, 's');
-    return input;
-}
-
-template<class Stepped>
-static void run(Stepped& stepped, int frames, const char* keys = "")
-{
-    for(int i = 0; i < frames; ++i) stepped.step(pad(keys));
-}
-
-template<class Condition>
-static bool run_until(World& world, int frames, const char* keys, Condition condition)
-{
-    for(int i = 0; i < frames; ++i)
-    {
-        if(condition()) return true;
-        world.step(pad(keys));
-    }
-    return condition();
-}
-
-template<class Items>
-static int alive(const Items& items)
-{
-    int count = 0;
-    for(const auto& item : items) count += item.alive;
-    return count;
-}
-
-static int living(const World& world)
-{
-    int count = 0;
-    for(const Enemy& enemy : world.enemies) count += enemy.state == EnemyState::entering || enemy.state == EnemyState::chasing;
-    return count;
-}
-
-static constexpr Vec at(int x, int y)
-{
-    return { x * unit, y * unit };
-}
-
-static constexpr Side sides[] = { Side::up, Side::right, Side::down, Side::left };
-
-// The empty boss room without its boss: a plain floor to test on
-static World arena()
-{
-    World world;
-    world.enter(boss_room, Side::left);
-    world.boss = Boss();
-    world.cleared[boss_room] = true;
-    world.player.position = at(100, 90);
-    return world;
-}
-
-static Enemy& put_zombie(World& world, const Vec& position)
-{
-    Enemy& enemy = world.enemies[0];
-    enemy = Enemy();
-    enemy.kind = EnemyKind::zombie;
-    enemy.state = EnemyState::chasing;
-    enemy.position = position;
-    enemy.hit_points = zombie_hit_points;
-    return enemy;
-}
-
-static void kill_all(World& world)
-{
-    int guard = 0;
-    while(world.combat() && ++guard < 5000)
-    {
-        world.player.half_hearts = player_half_hearts;
-        for(Enemy& enemy : world.enemies)
-        {
-            if(enemy.state != EnemyState::chasing) continue;
-            enemy.hit_points = 1;
-            Shot& shot = world.shots[0];
-            shot = Shot();
-            shot.alive = true;
-            shot.position = enemy.position;
-        }
-        world.step(Input());
-    }
-    CHECK(! world.combat());
-}
+#include "support.h"
 
 // --- walking and shooting
 
@@ -127,14 +20,14 @@ static void test_player_walks_and_faces_the_last_pressed_direction()
 
 static void test_player_stays_inside_every_room()
 {
-    for(int room = 0; room < room_count; ++room)
+    for(int layout = 0; layout < layout_count; ++layout)
     {
         for(const char* keys : { "l", "r", "u", "d", "lu", "ru", "ld", "rd" })
         {
-            World world;
-            world.enter(room, Side::left);
+            World world = around(layout);
+            world.enter(0, Side::left);
             world.player.half_hearts = 1000;
-            for(int i = 0; i < 300 && world.room == room; ++i)
+            for(int i = 0; i < 300 && world.room == 0; ++i)
             {
                 world.step(pad(keys));
                 CHECK(world.fade() || world.is_free(body_at(world.player.position, player_half_width, player_half_height)));
@@ -171,38 +64,15 @@ static void test_shots_fly_along_a_wall_the_player_stands_at()
 
 // --- rooms and doors
 
-static void test_the_run_starts_in_a_quiet_room_with_doors_to_its_neighbours()
-{
-    World world;
-    CHECK(world.room == start_room);
-    run(world, 200);
-    CHECK(! world.combat());
-    for(Side side : sides) CHECK(world.door(side) == DoorState::open);
-}
-
-static void test_doors_exist_on_both_sides_or_not_at_all()
-{
-    for(int room = 0; room < room_count; ++room)
-    {
-        World world;
-        world.enter(room, Side::left);
-        for(Side side : sides)
-        {
-            const int next = neighbour(room, side);
-            if(next >= 0) CHECK(neighbour(next, opposite(side)) == room);
-            const bool exit = room == boss_room && side == Side::up;
-            CHECK((world.door(side) != DoorState::none) == (next >= 0 || exit));
-        }
-    }
-}
-
 static void test_walking_through_a_door_leads_to_the_next_room()
 {
-    World world;
+    World world = around(start_layout);
+    world.enter(0, Side::down);
+    world.floor.rooms[0].cleared = true;
     world.player.position = at(160, 30);
     bool black = false;
-    for(int i = 0; i < 80 && world.room == start_room; ++i) { world.step(pad("u")); }
-    CHECK(world.room == neighbour(start_room, Side::up));
+    for(int i = 0; i < 80 && world.room == 0; ++i) { world.step(pad("u")); }
+    CHECK(world.room == world.floor.rooms[0].next[int(Side::up)]);
     for(int i = 0; i < 40; ++i) { black |= world.fade() > 0; world.step(Input()); }
     CHECK(black);
     CHECK(world.fade() == 0);
@@ -212,17 +82,17 @@ static void test_walking_through_a_door_leads_to_the_next_room()
 static void test_every_door_and_middle_can_be_reached()
 {
     // A zombie put at each door must reach a player standing at each other door
-    for(int room = 0; room < room_count; ++room)
+    for(int layout = 0; layout < layout_count; ++layout)
     {
         for(Side from : sides)
         {
             for(Side to : sides)
             {
-                World world;
-                world.enter(room, from);
+                World world = around(layout);
+                world.enter(0, from);
                 if(from == to || world.door(from) == DoorState::none || world.door(to) == DoorState::none) continue;
                 const Vec start = world.player.position;
-                world.enter(room, to);
+                world.enter(0, to);
                 world.boss = Boss();
                 world.wave_left = 0;
                 put_zombie(world, start);
@@ -231,73 +101,44 @@ static void test_every_door_and_middle_can_be_reached()
                     CHECK(world.is_free(body_at(world.enemies[0].position, enemy_walk_half_width, enemy_walk_half_height)));
                     return world.player.half_hearts < player_half_hearts;
                 });
-                if(! reached) std::printf("room %d from %d to %d\n", room, int(from), int(to));
+                if(! reached) std::printf("layout %d from %d to %d\n", layout, int(from), int(to));
                 CHECK(reached);
             }
         }
     }
 }
 
-// Every place in the room a body gets to from the door, on a grid of 2 px
-static constexpr int grid_wide = 320 / 2;
-static constexpr int grid_high = 180 / 2;
-static int walkable[grid_high * grid_wide];
-
-static int find_walkable(const World& world, const Vec& start, int half_width, int half_height)
+static void check_catches(int layout, const Vec& from, const Vec& goal)
 {
-    static bool seen[grid_high * grid_wide];
-    std::memset(seen, 0, sizeof(seen));
-    int head = 0;
-    int tail = 0;
-    walkable[tail++] = start.y / unit / 2 * grid_wide + start.x / unit / 2;
-    seen[walkable[0]] = true;
-    while(head < tail)
-    {
-        const int from = walkable[head++];
-        for(int next : { from - 1, from + 1, from - grid_wide, from + grid_wide })
-        {
-            const Rect body = body_at(at(next % grid_wide * 2, next / grid_wide * 2), half_width, half_height);
-            const bool in_room = body.x >= playfield.x && body.x + body.w <= playfield.x + playfield.w &&
-                                 body.y >= playfield.y && body.y + body.h <= playfield.y + playfield.h;
-            if(! in_room || seen[next] || ! world.is_free(body)) continue;
-            seen[next] = true;
-            walkable[tail++] = next;
-        }
-    }
-    return tail;
-}
-
-static void check_catches(int room, const Vec& from, const Vec& goal)
-{
-    World world;
-    world.enter(room, Side::down);
+    World world = around(layout);
+    world.enter(0, Side::down);
     world.wave_left = 0;
     world.player.half_hearts = player_half_hearts;
     world.player.position = goal;
     put_zombie(world, from);
     const bool caught = run_until(world, 1500, "", [&]{ return world.player.half_hearts < player_half_hearts; });
-    if(! caught) std::printf("room %d from %d %d to %d %d: at %d %d\n", room, from.x / unit, from.y / unit, goal.x / unit, goal.y / unit,
+    if(! caught) std::printf("room %d from %d %d to %d %d: at %d %d\n", layout, from.x / unit, from.y / unit, goal.x / unit, goal.y / unit,
                              world.enemies[0].position.x / unit, world.enemies[0].position.y / unit);
     CHECK(caught);
 }
 
 static void test_enemies_get_from_anywhere_to_anywhere()
 {
-    for(int room = 0; room < boss_room; ++room)
+    for(int layout = 0; layout < boss_layout; ++layout)
     {
-        World world;
-        world.enter(room, Side::up);
+        World world = around(layout);
+        world.enter(0, Side::up);
         const Vec door = world.player.position;
         const int count = find_walkable(world, door, enemy_walk_half_width, enemy_walk_half_height);
         CHECK(count > 3000);
         const auto place = [](int cell) { return at(cell % grid_wide * 2, cell / grid_wide * 2); };
         // No place is safe
-        for(int i = 0; i < count; i += 37) { check_catches(room, door, place(walkable[i])); }
+        for(int i = 0; i < count; i += 37) { check_catches(layout, door, place(walkable[i])); }
         // Pushed and thrown back, an enemy can stand anywhere, also between two pixels
         for(int i = 0; i < count; i += 11)
         {
             const Vec from = { place(walkable[i]).x + 251, place(walkable[i]).y + 34 };
-            check_catches(room, from, place(walkable[(i * 7919) % count]));
+            check_catches(layout, from, place(walkable[(i * 7919) % count]));
         }
     }
 }
@@ -305,10 +146,10 @@ static void test_enemies_get_from_anywhere_to_anywhere()
 static void test_only_the_player_fits_through_narrow_gaps()
 {
     int gaps = 0;
-    for(int room = 0; room < boss_room; ++room)
+    for(int layout = 0; layout < boss_layout; ++layout)
     {
-        World world;
-        world.enter(room, Side::up);
+        World world = around(layout);
+        world.enter(0, Side::up);
         const Vec door = world.player.position;
         static int enemy_walkable[grid_high * grid_wide];
         const int enemy_count = find_walkable(world, door, enemy_walk_half_width, enemy_walk_half_height);
@@ -322,8 +163,8 @@ static void test_only_the_player_fits_through_narrow_gaps()
             bool walks = false;
             for(const char* keys : { "l", "r", "u", "d" })
             {
-                World walk;
-                walk.enter(room, Side::up);
+                World walk = around(layout);
+                walk.enter(0, Side::up);
                 for(int step = 0; step < 100 && walk.fade(); ++step) { walk.step(Input()); }
                 walk.player.position = goal;
                 for(int step = 0; step < 4; ++step) { walk.step(pad(keys)); }
@@ -338,9 +179,9 @@ static void test_only_the_player_fits_through_narrow_gaps()
                 const int y = enemy_walkable[j] / grid_wide * 2 - goal.y / unit;
                 in_reach |= std::abs(x) <= 12 && std::abs(y) <= 7;
             }
-            if(in_reach) check_catches(room, door, goal);
-            World chase;
-            chase.enter(room, Side::up);
+            if(in_reach) check_catches(layout, door, goal);
+            World chase = around(layout);
+            chase.enter(0, Side::up);
             chase.wave_left = 0;
             Enemy& zombie = put_zombie(chase, door);
             chase.player.position = goal;
@@ -378,8 +219,8 @@ static void test_a_shot_pushes_and_a_strike_throws_an_enemy_away()
     World other = arena();
     other.player.position = at(110, 90);
     other.player.facing = Side::right;
-    other.staff.state = StaffState::broken;
-    other.staff.recharge = 600;
+    other.staffs_owned = 0;
+    other.recharge = 600;
     Enemy& struck = put_zombie(other, at(124, 98));
     const Vec before = struck.position;
     other.step(pad("b"));
@@ -392,8 +233,8 @@ static void test_a_zombie_groans_after_four_seconds_at_the_earliest()
 {
     for(unsigned seed = 1; seed < 20; ++seed)
     {
-        World world(seed);
-        world.enter(neighbour(start_room, Side::up), Side::down);
+        World world = around(3, seed);
+        world.enter(0, Side::down);
         bool early = false;
         for(int i = 0; i < 240; ++i)
         {
@@ -409,9 +250,7 @@ static void test_the_ending_starts_without_a_sound()
 {
     Game game;
     game.screen = Screen::playing;
-    game.world.enter(boss_room, Side::left);
-    game.world.boss = Boss();
-    game.world.cleared[boss_room] = true;
+    game.world = arena();
     game.world.player.position = at(160, 30);
     unsigned last = 0;
     for(int i = 0; i < 200 && game.screen == Screen::playing; ++i)
@@ -428,9 +267,8 @@ static void test_the_ending_starts_without_a_sound()
 
 static void test_a_wave_closes_the_doors_until_its_last_enemy_dies()
 {
-    World world;
-    const int room = neighbour(start_room, Side::up);
-    world.enter(room, Side::down);
+    World world = around(3);
+    world.enter(0, Side::down);
     world.player.half_hearts = 1000;
     CHECK(world.combat());
     int most = 0;
@@ -445,22 +283,22 @@ static void test_a_wave_closes_the_doors_until_its_last_enemy_dies()
         CHECK(world.door(Side::down) == DoorState::closed);
         CHECK(world.wave_side != Side::down);
     }
-    CHECK(most == room_layouts[room].enemies);
-    CHECK(entered == room_layouts[room].enemies);
+    CHECK(most == world.layout().enemies);
+    CHECK(entered == world.layout().enemies);
     kill_all(world);
     CHECK(world.events & event_door_opens);
     CHECK(world.door(Side::down) == DoorState::open);
-    CHECK(world.cleared[room]);
-    world.enter(start_room, Side::up);
-    world.enter(room, Side::down);
+    CHECK(world.floor.rooms[0].cleared);
+    world.enter(1, Side::down);
+    world.enter(0, Side::up);
     CHECK(! world.combat());
 }
 
 static void test_a_room_with_one_door_sends_its_wave_through_it()
 {
-    World world;
-    const int room = neighbour(start_room, Side::down);
-    world.enter(room, Side::up);
+    World world = around(3);
+    for(Side side : { Side::right, Side::down, Side::left }) world.floor.rooms[0].next[int(side)] = -1;
+    world.enter(0, Side::up);
     CHECK(world.combat());
     CHECK(world.wave_side == Side::up);
 }
@@ -469,9 +307,10 @@ static void test_no_wave_comes_through_the_locked_door()
 {
     for(unsigned seed = 1; seed < 40; ++seed)
     {
-        World world(seed);
-        world.enter(boss_door_room, Side::left);
-        CHECK(world.wave_side == Side::up);
+        World world = around(3, seed);
+        world.floor.rooms[world.floor.rooms[0].next[int(Side::right)]].locked = true;
+        world.enter(0, Side::left);
+        CHECK(world.wave_side == Side::up || world.wave_side == Side::down);
     }
 }
 
@@ -519,7 +358,7 @@ static void test_the_player_does_not_shoot_while_the_staff_stands()
 {
     World world = arena();
     run(world, 1, "a");
-    CHECK(world.staff.state == StaffState::standing);
+    CHECK(world.staffs_held() == 0);
     run(world, 1);
     CHECK(! run_until(world, 2 * fire_interval, "b", [&]{ return alive(world.shots) > 0; }));
 }
@@ -543,19 +382,19 @@ static void test_holding_the_button_takes_the_staff_back()
 {
     World world = arena();
     run(world, take_frames * 2, "a");
-    CHECK(world.staff.state == StaffState::standing);
+    CHECK(world.staffs_held() == 0);
     run(world, 1);
     run(world, take_frames - 1, "a");
-    CHECK(world.staff.state == StaffState::standing);
+    CHECK(world.staffs_held() == 0);
     run(world, 1);
     run(world, take_frames, "a");
-    CHECK(world.staff.state == StaffState::held);
+    CHECK(world.staffs_held() == 1);
     run(world, 1);
     run(world, 1, "a");
     run(world, 1);
     world.player.position.x += (take_distance + 6) * unit;
     run(world, take_frames * 2, "a");
-    CHECK(world.staff.state == StaffState::standing);
+    CHECK(world.staffs_held() == 0);
 }
 
 static void test_walking_away_cancels_taking_the_staff_back()
@@ -564,10 +403,10 @@ static void test_walking_away_cancels_taking_the_staff_back()
     run(world, 1, "a");
     run(world, 1);
     run(world, take_frames / 2, "a");
-    CHECK(world.staff.take > 0);
+    CHECK(staff_of(world).take > 0);
     run(world, take_frames, "ar");
-    CHECK(world.staff.take == 0);
-    CHECK(world.staff.state == StaffState::standing);
+    CHECK(staff_of(world).take == 0);
+    CHECK(world.staffs_held() == 0);
 }
 
 static void test_the_staff_shoots_at_the_players_rate()
@@ -592,26 +431,29 @@ static void test_the_staff_blocks_nobody()
     World world = arena();
     run(world, 1, "a");
     run(world, 1);
-    world.player.position = { world.staff.position.x - 20 * unit, world.staff.position.y };
-    CHECK(run_until(world, 60, "r", [&]{ return world.player.position.x > world.staff.position.x + 10 * unit; }));
-    CHECK(world.is_free(body_at(world.staff.position, enemy_half_width, enemy_half_height)));
+    world.player.position = { staff_of(world).position.x - 20 * unit, staff_of(world).position.y };
+    CHECK(run_until(world, 60, "r", [&]{ return world.player.position.x > staff_of(world).position.x + 10 * unit; }));
+    CHECK(world.is_free(body_at(staff_of(world).position, enemy_half_width, enemy_half_height)));
 }
 
 static void test_the_player_does_not_shoot_while_the_staff_is_broken()
 {
     World world = arena();
-    world.staff.state = StaffState::broken;
-    world.staff.recharge = recharge_frames;
+    world.staffs_owned = 0;
+    world.recharge = recharge_frames;
     CHECK(! run_until(world, 2 * fire_interval, "b", [&]{ return alive(world.shots) > 0; }));
 }
 
 static void test_leaving_the_room_brings_the_staff_back()
 {
-    World world;
+    World world = around(start_layout);
+    world.enter(0, Side::down);
+    world.floor.rooms[0].cleared = true;
     run(world, 1, "a");
+    CHECK(world.staffs_held() == 0);
     world.player.position = at(160, 30);
-    CHECK(run_until(world, 200, "u", [&]{ return world.room != start_room; }));
-    CHECK(world.staff.state == StaffState::held);
+    CHECK(run_until(world, 200, "u", [&]{ return world.room; }));
+    CHECK(world.staffs_held() == 1);
 }
 
 static void test_enemies_attack_the_nearer_staff_until_it_breaks()
@@ -621,16 +463,16 @@ static void test_enemies_attack_the_nearer_staff_until_it_breaks()
     world.player.position = at(280, 150);
     Enemy& zombie = put_zombie(world, at(60, 90));
     zombie.hit_points = 100000;
-    CHECK(run_until(world, 1200, "", [&]{ return world.staff.state == StaffState::broken; }));
+    CHECK(run_until(world, 1200, "", [&]{ return ! world.staffs_owned; }));
     CHECK(world.player.half_hearts == player_half_hearts);
     world.enemies[0] = Enemy();
     run(world, recharge_frames - 2);
-    CHECK(world.staff.state == StaffState::broken);
+    CHECK(! world.staffs_owned);
     run(world, 1, "a");
     run(world, 2);
-    CHECK(world.staff.state == StaffState::held);
+    CHECK(world.staffs_held() == 1);
     run(world, 1, "a");
-    CHECK(world.staff.half_hearts == staff_half_hearts);
+    CHECK(staff_of(world).half_hearts == staff_half_hearts);
 }
 
 static void test_enemy_shots_hit_the_staff()
@@ -640,11 +482,11 @@ static void test_enemy_shots_hit_the_staff()
     world.player.position = at(280, 150);
     EnemyShot& shot = world.enemy_shots[0];
     shot.alive = true;
-    shot.position = { world.staff.position.x - 10 * unit, world.staff.position.y };
+    shot.position = { staff_of(world).position.x - 10 * unit, staff_of(world).position.y };
     shot.velocity = { boss_shot_speed, 0 };
     shot.left = 60;
     run(world, 20);
-    CHECK(world.staff.half_hearts == staff_half_hearts - 1);
+    CHECK(staff_of(world).half_hearts == staff_half_hearts - 1);
     CHECK(! shot.alive);
 }
 
@@ -653,8 +495,8 @@ static void test_enemy_shots_hit_the_staff()
 static World with_sword()
 {
     World world = arena();
-    world.staff.state = StaffState::broken;
-    world.staff.recharge = 100000;
+    world.staffs_owned = 0;
+    world.recharge = 100000;
     return world;
 }
 
@@ -712,7 +554,7 @@ static void test_the_sword_hits_everyone_and_throws_them_back()
 static void test_the_sword_hurts_the_boss_and_can_beat_it()
 {
     World world = with_sword();
-    world.cleared[boss_room] = false;
+    world.floor.rooms[0].cleared = false;
     world.boss.state = BossState::fighting;
     world.boss.hit_points = shot_damage;
     world.boss.clock = 100000;
@@ -725,18 +567,18 @@ static void test_the_sword_hurts_the_boss_and_can_beat_it()
 
 static void test_an_obstacle_stops_the_sword()
 {
-    World world;
-    world.staff.state = StaffState::broken;
-    world.staff.recharge = 100000;
     int tried = 0;
-    for(int room = 0; room < boss_room; ++room)
+    for(int layout = 0; layout < boss_layout; ++layout)
     {
-        world.enter(room, Side::down);
+        World world = around(layout);
+        world.staffs_owned = 0;
+        world.recharge = 100000;
+        world.enter(0, Side::down);
         world.wave_left = 0;
-        world.cleared[room] = true;
-        for(int i = 0; i < room_layouts[room].obstacle_count; ++i)
+        world.floor.rooms[0].cleared = true;
+        for(int i = 0; i < world.layout().obstacle_count; ++i)
         {
-            const Obstacle& obstacle = room_layouts[room].obstacles[i];
+            const Obstacle& obstacle = world.layout().obstacles[i];
             const Rect& box = obstacle.footprint;
             const Vec left = at(box.x - 6, box.y + box.h / 2);
             const Vec right = at(box.x + box.w + 6, box.y + box.h / 2);
@@ -763,8 +605,8 @@ static void test_an_obstacle_stops_the_sword()
 static void test_hearts_heal_only_the_wounded()
 {
     World world = arena();
-    Pickup& pickup = world.pickups[boss_room];
-    pickup = { PickupKind::heart, world.player.position };
+    Pickup& pickup = world.floor.rooms[0].loot[0];
+    pickup = { PickupKind::heart, Item(), world.player.position };
     run(world, 5);
     CHECK(pickup.kind == PickupKind::heart);
     world.player.half_hearts = player_half_hearts - 1;
@@ -773,64 +615,12 @@ static void test_hearts_heal_only_the_wounded()
     CHECK(world.player.half_hearts == player_half_hearts);
 }
 
-static void test_rewards_vary_and_stay_where_they_lie()
-{
-    int seen[4] = {};
-    for(unsigned seed = 1; seed <= 60; ++seed)
-    {
-        World world(seed);
-        const int room = neighbour(start_room, Side::left);
-        world.enter(room, Side::right);
-        kill_all(world);
-        const PickupKind kind = world.pickups[room].kind;
-        ++seen[int(kind)];
-        world.enter(start_room, Side::left);
-        CHECK(world.pickups[room].kind == kind);
-    }
-    CHECK(seen[int(PickupKind::none)] && seen[int(PickupKind::half_heart)] && seen[int(PickupKind::heart)]);
-    CHECK(! seen[int(PickupKind::key)]);
-}
-
-static void test_the_key_opens_the_boss_door_for_good()
-{
-    World world;
-    world.enter(key_room, Side::right);
-    kill_all(world);
-    CHECK(world.pickups[key_room].kind == PickupKind::key);
-    world.player.position = world.pickups[key_room].position;
-    run(world, 1);
-    CHECK(world.has_key);
-
-    world.enter(boss_door_room, Side::up);
-    CHECK(world.door(Side::right) == DoorState::closed);
-    world.wave_left = 0;
-    for(Enemy& enemy : world.enemies) enemy = Enemy();
-    world.cleared[boss_door_room] = true;
-    CHECK(world.door(Side::right) == DoorState::locked);
-    world.player.position = at(292, 90);
-    CHECK(run_until(world, 200, "r", [&]{ return world.room == boss_room; }));
-    CHECK(! world.has_key);
-    world.enter(boss_door_room, Side::right);
-    CHECK(world.door(Side::right) == DoorState::open);
-}
-
-static void test_the_boss_door_stays_shut_without_the_key()
-{
-    World world;
-    world.enter(boss_door_room, Side::up);
-    world.wave_left = 0;
-    world.cleared[boss_door_room] = true;
-    world.player.position = at(292, 90);
-    run(world, 100, "r");
-    CHECK(world.room == boss_door_room);
-}
-
 // --- boss
 
 static World boss_fight(unsigned seed = 1)
 {
-    World world(seed);
-    world.enter(boss_room, Side::left);
+    World world = around(boss_layout, seed);
+    world.enter(0, Side::left);
     world.player.half_hearts = 100000;
     return world;
 }
@@ -976,10 +766,7 @@ static void test_the_boss_takes_its_slimelets_and_shots_along()
     CHECK(run_until(world, 60 * boss_attack_interval, "", [&]{ return world.slimelets() > 0; }));
     world.enemy_shots[0].alive = true;
     world.enemy_shots[0].left = 100;
-    world.boss.hit_points = 1;
-    world.shots[0] = Shot();
-    world.shots[0].alive = true;
-    world.shots[0].position = world.boss.position;
+    put_deadly_shot(world, world.boss.position);
     world.step(Input());
     CHECK(world.boss.state == BossState::dying);
     CHECK(world.events & event_boss_dies);
@@ -996,7 +783,9 @@ static void test_death_starts_a_new_run()
 {
     World world = arena();
     world.player.half_hearts = 1;
-    world.has_key = true;
+    world.keys = 2;
+    world.items = bit(Item::snake);
+    world.staffs_owned = 3;
     put_zombie(world, world.player.position);
     world.step(Input());
     CHECK(world.player.dead);
@@ -1006,8 +795,9 @@ static void test_death_starts_a_new_run()
     run(world, death_frames);
     CHECK(! world.player.dead);
     CHECK(world.room == start_room);
-    CHECK(! world.has_key);
-    CHECK(! world.cleared[boss_room]);
+    CHECK(! world.keys && ! world.items && ! world.stats.fans);
+    CHECK(world.staffs_owned == 1);
+    CHECK(! world.floor.rooms[boss_room].cleared);
     CHECK(world.player.half_hearts == player_half_hearts);
 }
 
@@ -1030,7 +820,15 @@ static void test_the_screens_follow_the_start_button()
     run(game, 1, "s");
     run(game, 1);
     run(game, 1, "d");
-    CHECK(game.choice == 1);
+    run(game, 1);
+    run(game, 1, "a");
+    CHECK(game.screen == Screen::map);
+    run(game, 1);
+    run(game, 1, "b");
+    CHECK(game.screen == Screen::paused);
+    run(game, 1);
+    run(game, 1, "d");
+    run(game, 1);
     run(game, 1, "a");
     CHECK(game.screen == Screen::title);
     run(game, 1);
@@ -1052,10 +850,10 @@ static void test_confirming_the_pause_does_not_set_the_staff()
     CHECK(game.screen == Screen::paused);
     run(game, 5, "a");
     CHECK(game.screen == Screen::playing);
-    CHECK(game.world.staff.state == StaffState::held);
+    CHECK(game.world.staffs_held() == 1);
     run(game, 1);
     run(game, 1, "a");
-    CHECK(game.world.staff.state == StaffState::standing);
+    CHECK(game.world.staffs_held() == 0);
 }
 
 // --- sounds
@@ -1105,21 +903,18 @@ static void test_every_hit_on_the_player_is_heard()
 
 static void test_a_drop_the_exit_and_the_charged_staff_are_heard()
 {
-    World world;
-    world.enter(key_room, Side::down);
+    World world = around(3);
+    world.enter(0, Side::down);
     kill_all(world);
     CHECK(world.events & event_item_drops);
     World fight = boss_fight();
     fight.step(Input());
-    fight.boss.hit_points = 1;
-    fight.shots[0] = Shot();
-    fight.shots[0].alive = true;
-    fight.shots[0].position = fight.boss.position;
+    put_deadly_shot(fight, fight.boss.position);
     fight.step(Input());
     CHECK(fight.events & event_exit_appears);
     World alone = arena();
-    alone.staff.state = StaffState::broken;
-    alone.staff.recharge = 5;
+    alone.staffs_owned = 0;
+    alone.recharge = 5;
     CHECK(heard(alone, 10, event_staff_charged) == 1);
 }
 
@@ -1127,7 +922,7 @@ static void test_the_boss_and_the_returning_staff_are_heard_on_the_way_in()
 {
     World world;
     world.step(Input());
-    world.staff.state = StaffState::standing;
+    world.staffs[0].standing = true;
     world.events = 0;
     world.enter(boss_room, Side::left);
     CHECK(world.events & event_boss_appears);
@@ -1140,8 +935,6 @@ int main()
     test_player_stays_inside_every_room();
     test_holding_shoot_fixes_the_direction_and_keeps_the_rate();
     test_shots_fly_along_a_wall_the_player_stands_at();
-    test_the_run_starts_in_a_quiet_room_with_doors_to_its_neighbours();
-    test_doors_exist_on_both_sides_or_not_at_all();
     test_walking_through_a_door_leads_to_the_next_room();
     test_every_door_and_middle_can_be_reached();
     test_enemies_get_from_anywhere_to_anywhere();
@@ -1171,9 +964,6 @@ int main()
     test_the_sword_hurts_the_boss_and_can_beat_it();
     test_an_obstacle_stops_the_sword();
     test_hearts_heal_only_the_wounded();
-    test_rewards_vary_and_stay_where_they_lie();
-    test_the_key_opens_the_boss_door_for_good();
-    test_the_boss_door_stays_shut_without_the_key();
     test_the_boss_closes_the_door_and_fights();
     test_the_boss_attacks_at_a_fixed_interval();
     test_every_boss_attack_has_its_size();
@@ -1189,6 +979,5 @@ int main()
     test_every_hit_on_the_player_is_heard();
     test_a_drop_the_exit_and_the_charged_staff_are_heard();
     test_the_boss_and_the_returning_staff_are_heard_on_the_way_in();
-    std::printf(failures ? "%d checks failed\n" : "all tests passed\n", failures);
-    return failures ? EXIT_FAILURE : EXIT_SUCCESS;
+    return report();
 }
