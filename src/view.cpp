@@ -518,7 +518,8 @@ void View::update(const game::Game& game)
     {
         ++_stillness;
         const bn::fixed share = bn::fixed(_stillness) / still_frames;
-        _dim(share * pause_fade, share);
+        // Paused while the room fades in or out, it stays that dark
+        _dim(bn::max(share * pause_fade, bn::fixed(game.world.fade()) / game::fade_frames), share);
     }
 
     _play(game.events);
