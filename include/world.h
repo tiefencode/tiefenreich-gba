@@ -428,9 +428,9 @@ constexpr bool debug_menu = false;
 constexpr bool debug_menu = true;
 #endif
 
-// What the pause offers, in its order; the last ones are the floors
-enum PauseChoice { choice_continue, choice_map, choice_reset, choice_title, choice_boss, choice_kill, choice_floor };
-constexpr int pause_choices = debug_menu ? choice_floor + level_count : choice_boss;
+// What the pause offers, in its order, then the debug menu behind its last entry with one choice for each floor
+enum PauseChoice { choice_continue, choice_map, choice_reset, choice_title, choice_debug,
+                   choice_boss, choice_kill, choice_floor, choice_back = choice_floor + level_count };
 
 enum class Screen : unsigned char { title, playing, paused, map, ending, story };
 

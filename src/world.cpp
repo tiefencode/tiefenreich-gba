@@ -2787,8 +2787,18 @@ void Game::step(const Input& input)
     case Screen::paused:
         if((input.up && ! _last.up) || (input.down && ! _last.down))
         {
-            choice = (choice + (input.up ? pause_choices - 1 : 1)) % pause_choices;
+            const bool in_debug = choice >= choice_boss;
+            const int first = in_debug ? choice_boss : choice_continue;
+            const int last = in_debug ? choice_back : debug_menu ? choice_debug : choice_title;
+            choice = input.up ? (choice == first ? last : choice - 1) : choice == last ? first : choice + 1;
             events = event_menu;
+        }
+
+        if(choice >= choice_boss && ((input.shoot && ! _last.shoot) || (choice == choice_back && confirm && ! start)))
+        {
+            choice = choice_debug;
+            events = event_menu;
+            break;
         }
 
         if(! confirm)
@@ -2801,6 +2811,12 @@ void Game::step(const Input& input)
         if(! start && (choice == choice_map || choice == choice_title))
         {
             screen = choice == choice_map ? Screen::map : Screen::title;
+            break;
+        }
+
+        if(! start && choice == choice_debug)
+        {
+            choice = choice_boss;
             break;
         }
 
