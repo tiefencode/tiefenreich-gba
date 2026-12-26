@@ -511,7 +511,7 @@ bool World::combat() const
 
     for(const Enemy& enemy : enemies)
     {
-        if(fights(enemy))
+        if(fights(enemy) || (enemy.state == EnemyState::dying && enemy.colour == EnemyColour::blue))
         {
             return true;
         }
@@ -1033,34 +1033,9 @@ void World::_hurt_enemy(Enemy& enemy, const Vec& push, int damage)
 
     events |= is_skeleton(enemy) ? event_skeleton_dies : enemy.kind == EnemyKind::zombie ? event_enemy_dies : event_slimelet_dies;
 
-    if(enemy.colour == EnemyColour::blue)
-    {
-        _split(enemy);
-        return;
-    }
-
     enemy.state = EnemyState::dying;
     enemy.timer = dying_frames;
     _check_cleared();
-}
-
-// It lives on as the first of the two, both without the colour, so they do not split again
-void World::_split(Enemy& enemy)
-{
-    enemy.colour = EnemyColour::none;
-    enemy.hit_points = enemy_types[int(enemy.kind)].hit_points / 3;
-    enemy.knockback = split_frames;
-    enemy.knockback_direction = { -knockback_speed, 0 };
-
-    for(Enemy& copy : enemies)
-    {
-        if(copy.state == EnemyState::none)
-        {
-            copy = enemy;
-            copy.knockback_direction = { knockback_speed, 0 };
-            return;
-        }
-    }
 }
 
 void World::_hurt_boss(int damage)
@@ -1399,6 +1374,11 @@ void World::_step_enemy(int index)
         if(--enemy.timer <= 0)
         {
             enemy.state = EnemyState::none;
+
+            if(enemy.colour == EnemyColour::blue)
+            {
+                _stand_up(enemy);
+            }
         }
         return;
 
@@ -1416,6 +1396,17 @@ void World::_step_enemy(int index)
     {
         enemy.attack = attack_frames;
     }
+}
+
+// The one that comes after a blue enemy, on its spot
+void World::_stand_up(Enemy& enemy)
+{
+    const Rect body = body_at(enemy.position, enemy_walk_half_width, enemy_walk_half_height);
+    enemy.state = inside(body, playfield) ? EnemyState::chasing : EnemyState::entering;
+    enemy.colour = _random.draw(100) < blue_again ? EnemyColour::blue : EnemyColour::none;
+    enemy.hit_points = enemy_types[int(enemy.kind)].hit_points / 3;
+    enemy.knockback = 0;
+    enemy.way = {};
 }
 
 void World::_cast(Enemy& enemy)

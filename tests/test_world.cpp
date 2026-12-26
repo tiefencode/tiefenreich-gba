@@ -452,11 +452,6 @@ static void test_an_enemy_right_at_the_player_can_be_shot()
 
 // --- kinds and colours of enemies
 
-static int distance_between(const Enemy& a, const Enemy& b)
-{
-    return std::abs(a.position.x - b.position.x) / unit + std::abs(a.position.y - b.position.y) / unit;
-}
-
 struct Wave
 {
     int kinds[4] = {};
@@ -549,50 +544,48 @@ static void test_a_red_enemy_costs_a_full_heart()
     CHECK(shot_at.player.half_hearts == player_half_hearts - 2);
 }
 
-static void test_a_blue_enemy_splits_once_into_two()
+static void test_another_one_stands_up_where_a_blue_enemy_died()
 {
-    World world = arena();
-    world.floor.rooms[0].cleared = false;
-    world.player.position = at(280, 150);
-    put_enemy(world, EnemyKind::warrior, at(100, 60), EnemyColour::blue);
-    put_deadly_shot(world, at(100, 60));
-    world.step(Input());
-    CHECK(living(world) == 2);
-    CHECK(world.combat());
-    for(int i = 0; i < 2; ++i)
+    int blue = 0;
+    for(unsigned seed = 1; seed <= 200; ++seed)
     {
-        CHECK(world.enemies[i].kind == EnemyKind::warrior);
-        CHECK(world.enemies[i].hit_points == enemy_types[int(EnemyKind::warrior)].hit_points / 3);
+        World world = around(boss_layout, seed);
+        world.enter(0, Side::left);
+        world.boss = Boss();
+        world.player.position = at(280, 150);
+        const Enemy& enemy = put_enemy(world, EnemyKind::warrior, at(100, 60), EnemyColour::blue);
+        put_deadly_shot(world, at(100, 60));
+        world.step(Input());
+        const Vec place = enemy.position;
+        CHECK(enemy.state == EnemyState::dying);
+        CHECK(world.combat());
+        CHECK(run_until(world, dying_frames + 1, "", [&]{ return living(world) == 1; }));
+        CHECK(enemy.position.x == place.x && enemy.position.y == place.y);
+        CHECK(enemy.kind == EnemyKind::warrior);
+        CHECK(enemy.hit_points == skeleton_hit_points / 3);
+        blue += enemy.colour == EnemyColour::blue;
+        CHECK(enemy.colour == EnemyColour::blue || enemy.colour == EnemyColour::none);
+        world.enemies[0].colour = EnemyColour::none;
+        put_deadly_shot(world, enemy.position);
+        world.step(Input());
+        CHECK(world.floor.rooms[0].cleared);
     }
-    run(world, 30);
-    CHECK(distance_between(world.enemies[0], world.enemies[1]) >= 8);
-    put_deadly_shot(world, world.enemies[0].position);
-    world.step(Input());
-    CHECK(living(world) == 1);
-    put_deadly_shot(world, world.enemies[1].position);
-    world.step(Input());
-    CHECK(living(world) == 0);
-    CHECK(world.floor.rooms[0].cleared);
+    CHECK(blue > 200 * blue_again / 100 / 2 && blue < 200 * blue_again / 100 * 3 / 2);
 }
 
-static void test_a_whole_blue_wave_finds_room_to_split()
+static void test_one_that_stands_up_in_the_door_still_comes_in()
 {
-    World world = arena();
-    world.player.position = at(280, 150);
-    for(int i = 4; i >= 0; --i)
-    {
-        const Enemy enemy = put_enemy(world, EnemyKind::zombie, at(60 + 30 * i, 50), EnemyColour::blue);
-        world.enemies[i] = enemy;
-    }
-    for(int i = 0; i < 5; ++i)
-    {
-        world.shots[i] = Shot();
-        world.shots[i].alive = true;
-        world.shots[i].position = world.enemies[i].position;
-        world.shots[i].damage = zombie_hit_points;
-    }
+    World world = around(3);
+    world.enter(0, Side::right);
+    world.wave_left = 0;
+    world.wave_side = Side::left;
+    Enemy& enemy = put_enemy(world, EnemyKind::zombie, at(14, 90), EnemyColour::blue);
+    enemy.state = EnemyState::entering;
+    put_deadly_shot(world, at(23, 90));
     world.step(Input());
-    CHECK(living(world) == 10);
+    CHECK(enemy.state == EnemyState::dying);
+    CHECK(run_until(world, 200, "", [&]{ return enemy.state == EnemyState::chasing; }));
+    CHECK(world.is_free(body_at(enemy.position, enemy_walk_half_width, enemy_walk_half_height)));
 }
 
 static void test_a_mage_shoots_at_the_player_or_the_nearer_staff()
@@ -1276,8 +1269,8 @@ int main()
     test_half_of_the_waves_wear_one_colour();
     test_warriors_are_faster_and_yellow_more_than_doubles_the_speed();
     test_a_red_enemy_costs_a_full_heart();
-    test_a_blue_enemy_splits_once_into_two();
-    test_a_whole_blue_wave_finds_room_to_split();
+    test_another_one_stands_up_where_a_blue_enemy_died();
+    test_one_that_stands_up_in_the_door_still_comes_in();
     test_a_mage_shoots_at_the_player_or_the_nearer_staff();
     test_the_shots_of_a_beaten_wave_vanish();
     test_skeletons_have_their_own_voice();

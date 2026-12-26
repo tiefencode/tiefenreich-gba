@@ -46,7 +46,7 @@ constexpr int mage_interval = 120;
 constexpr int mage_jitter = 18;
 constexpr int mage_shot_speed = 384;               // 180 px/s in the original
 constexpr int mage_shot_range = 120 * unit;
-constexpr int split_frames = 6;                    // for which the copies of a blue one part
+constexpr int blue_again = 30;                     // percent of those after a blue one
 constexpr int flash_frames = 6;
 constexpr int knockback_frames = 3;
 constexpr int knockback_speed = 341;
@@ -75,7 +75,7 @@ constexpr int max_slimelets = 4;
 constexpr int fade_frames = 10;
 constexpr int found_frames = 180;
 
-constexpr int max_enemies = 10;                    // a wave of five, all split
+constexpr int max_enemies = 8;
 constexpr int max_shots = 12;
 constexpr int max_enemy_shots = 48;
 
@@ -176,7 +176,7 @@ struct EnemyShot
 };
 
 enum class EnemyKind : unsigned char { zombie, warrior, mage, slimelet };
-// Yellow is fast, red hits hard, blue splits
+// Yellow is fast, red hits hard, another one stands up after blue
 enum class EnemyColour : unsigned char { none, yellow, red, blue };
 enum class EnemyState : unsigned char { none, entering, chasing, dying };
 
@@ -325,13 +325,13 @@ private:
     void _swing();
     [[nodiscard]] bool _strikes(const Rect& hurtbox) const;
     void _hurt_enemy(Enemy& enemy, const Vec& push, int damage);
-    void _split(Enemy& enemy);
     void _hurt_boss(int damage);
     void _shoot_enemy(const Vec& from, const Vec& velocity, int range, int damage = 1);
     void _throw_glob(const Vec& from, const Vec& to);
     void _add(const EnemyShot& added);
     void _spawn(EnemyKind kind, const Vec& position, EnemyColour colour = EnemyColour::none);
     void _cast(Enemy& enemy);
+    void _stand_up(Enemy& enemy);
     void _hurt_player(int damage);
     void _hurt_staff(Staff& staff, int damage);
     bool _touch(const Rect& body, int damage);

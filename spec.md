@@ -288,8 +288,9 @@ The rules are the original's. They extend the rules for the staff in stage 1.
   enemy:
   - Yellow: more than twice as fast.
   - Red: a hit costs a full heart.
-  - Blue: splits into two smaller-lived copies when it dies. They are plain,
-    so a blue enemy splits once; the original's stay blue and may split again.
+  - Blue: WHEN it has died, one more of its kind shall stand up on its spot
+    with fewer hit points, by chance blue again, otherwise plain. The original
+    splits it into two or three.
 - **ENEMY-6** Skeletons shall have the original's voice of their own: now and
   then, when hurt and when dying.
 - **ENEMY-7** WHEN the last enemy of a wave dies, all enemy shots shall vanish.
@@ -361,7 +362,7 @@ comes filled.
 | Enemies of a coloured wave that wear the colour | 60 % each, at least one | original |
 | Yellow | speed x 2.2 | original |
 | Red | damage x 2 | original |
-| Blue | two copies with a third of the hit points | original |
+| The one after a blue enemy | a third of the hit points; blue again 30 % | original; new |
 
 ### Stage 2 acceptance
 
@@ -370,7 +371,6 @@ comes filled.
 - A scripted run in mGBA goes from the title through a shuffled floor to the
   ending.
 - No frame is dropped in the fullest room with the snake, range and fire rate
-  items, three standing staffs and a mage, nor with a blue wave of five all
-  split.
+  items, three standing staffs and a mage.
 - The code stays small: a rule that needs a special case is simplified first.
 - The developer plays a run after each part.

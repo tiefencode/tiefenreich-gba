@@ -101,20 +101,6 @@ local function nearest_enemy(x, y)
     return bx, by, count
 end
 
--- Holds the blue wave of five alive until all have entered, then splits them and holds the copies for 15 s
-local split_left = 0
-local function force_split()
-    local wave = int(at.wave_left)
-    if wave == 5 then split_left = 900 end
-    if split_left == 0 or wave == 5 then return end
-    if wave == 0 then split_left = split_left - 1 end
-    for i = 0, at.max_enemies - 1 do
-        local base = game + at.enemies + i * at.enemy_size
-        local blue = emu:read8(base + at.enemy_colour) == 3
-        emu:write32(base + at.enemy_hit_points, wave == 0 and blue and 1 or split_left == 0 and 28 or 1000)
-    end
-end
-
 local function staffs(x, y)
     local standing, near = 0, 1 << 30
     for i = 0, 2 do
@@ -195,7 +181,7 @@ end
 
 local over, last_keys = false, 0
 local last_missed, last_events = 0, 0
--- The worst cases of the acceptance, forced or waited for: a blue wave of five with a mage and all split, four slimelets with a ring, the fullest pause
+-- The worst cases of the acceptance, forced or waited for: a blue wave of five with a mage, four slimelets with a ring, the fullest pause
 local FORCED = 1 << 8 | 1 << 9 | 1 << 10
 local most_enemies, seen_ring, pause_frame = 0, false, 0
 local function on_frame()
@@ -277,8 +263,6 @@ local function on_frame()
             emu:write8(game + at.colour, 3)
             emu:write32(game + at.carriers, 31)
         end
-        force_split()
-        if count >= 10 then shot("split") end
         if fights_boss and int(at.boss_hit_points) < 800 then shot("boss") end
         if ex or int(at.wave_left) > 0 then
             if fights_boss and not seen_ring then
