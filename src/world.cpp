@@ -41,9 +41,11 @@ namespace
     constexpr int reward_half_heart = 40;
     constexpr int reward_heart = 55;
     constexpr int reward_crystal = 75;
+    constexpr int reward_use = 85;
     constexpr int locked_chest_item = 33;
     constexpr int chest_item = 5;
-    constexpr int chest_empty = 25;
+    constexpr int chest_use = 25;                  // after the item
+    constexpr int chest_empty = 50;
     constexpr int chest_key = 46;
     constexpr int chest_half_heart = 72;
     constexpr int carrier = 60;                    // of a wave's colour
@@ -490,6 +492,8 @@ void World::start(unsigned seed)
     keys = first_keys;
     items = 0;
     found_left = 0;
+    found_kind = PickupKind::item;
+    carried = PickupKind::none;
     stats = stats_of(items);
     finished = false;
     lay_out(floor, _random);
@@ -799,6 +803,8 @@ void World::step(const Input& input)
     _track_direction(Side::right, input.right);
     _track_direction(Side::up, input.up);
     _track_direction(Side::down, input.down);
+    const bool use = input.use && ! _use_held;
+    _use_held = input.use;
 
     if(_transition)
     {
@@ -831,6 +837,11 @@ void World::step(const Input& input)
         return;
     }
 
+    if(use)
+    {
+        _use();
+    }
+
     _step_staffs(input);
     _step_waiting();
     _step_plan();
@@ -849,9 +860,10 @@ void World::step(const Input& input)
     _step_doors();
 }
 
-void World::release_staff_button()
+void World::release_buttons()
 {
     _staff_used = true;
+    _use_held = true;
 }
 
 void World::_step_transition()
@@ -1423,12 +1435,18 @@ void World::_check_cleared()
     const PickupKind kind = drawn < reward_key ? PickupKind::key :
                             drawn < reward_half_heart ? PickupKind::half_heart :
                             drawn < reward_heart ? PickupKind::heart :
-                            drawn < reward_crystal ? PickupKind::crystal : PickupKind::none;
+                            drawn < reward_crystal ? PickupKind::crystal :
+                            drawn < reward_use ? _draw_use() : PickupKind::none;
 
     if(kind != PickupKind::none)
     {
         _drop(kind, door_x, door_y);
     }
+}
+
+PickupKind World::_draw_use()
+{
+    return PickupKind(int(PickupKind::herbs) + _random.draw(use_count));
 }
 
 // Evenly from the items not drawn yet; far fewer lie on a floor than there are
@@ -1719,6 +1737,18 @@ void World::_step_enemy(int index)
         --enemy.flash;
     }
 
+    if(enemy.stunned && enemy.state != EnemyState::dying)
+    {
+        --enemy.stunned;
+
+        if(enemy.knockback && enemy.state == EnemyState::chasing)
+        {
+            --enemy.knockback;
+            _slide(enemy.position, enemy.knockback_direction, enemy_walk_half_width, enemy_walk_half_height);
+        }
+        return;
+    }
+
     if(enemy.attack)
     {
         --enemy.attack;
@@ -1811,6 +1841,7 @@ void World::_stand_up(Enemy& enemy)
     enemy.colour = _random.draw(100) < blue_again ? EnemyColour::blue : EnemyColour::none;
     enemy.hit_points = zombie_hit_points;
     enemy.knockback = 0;
+    enemy.stunned = 0;
     enemy.reload = mage_interval;
     enemy.way = {};
 }
@@ -2212,6 +2243,12 @@ void World::_step_boss()
         return;
     }
 
+    if(boss.stunned)
+    {
+        --boss.stunned;
+        return;
+    }
+
     const int staff = _target_of(boss.position);
     const Vec goal = staff >= 0 ? staffs[staff].position : player.position;
     boss.faces_left = goal.x < boss.position.x;
@@ -2438,10 +2475,23 @@ void World::_step_pickups()
         case PickupKind::item:
             items |= bit(pickup.item);
             found = pickup.item;
+            found_kind = PickupKind::item;
             found_left = found_frames;
             player.half_hearts -= stats.half_hearts;
             stats = stats_of(items);
             player.half_hearts += stats.half_hearts;
+            break;
+
+        case PickupKind::herbs:
+        case PickupKind::incense:
+        case PickupKind::bell:
+            if(carried != PickupKind::none)
+            {
+                continue;
+            }
+
+            carried = found_kind = pickup.kind;
+            found_left = found_frames;
             break;
 
         default:
@@ -2483,14 +2533,64 @@ void World::_step_chest()
 
     const int drawn = _random.draw(100);
     const bool item = drawn < (locked ? locked_chest_item : chest_item);
-    const int count = item ? 1 : locked ? 1 + _random.draw(2) : drawn < chest_empty ? 0 : 1;
+    const bool use = ! item && drawn < (locked ? locked_chest_item : chest_item) + chest_use;
+    const int count = item || use ? 1 : locked ? 1 + _random.draw(2) : drawn < chest_empty ? 0 : 1;
 
     for(int i = 0; i < count; ++i)
     {
         const int kind = _random.draw(100);
-        _drop(item ? PickupKind::item : kind < chest_key ? PickupKind::key : kind < chest_half_heart ? PickupKind::half_heart :
+        _drop(item ? PickupKind::item : use ? _draw_use() : kind < chest_key ? PickupKind::key : kind < chest_half_heart ? PickupKind::half_heart :
               PickupKind::heart, box.x + box.w / 2, box.y + box.h + 8);
     }
+}
+
+void World::_use()
+{
+    switch(carried)
+    {
+    case PickupKind::herbs:
+        if(player.half_hearts >= stats.half_hearts)
+        {
+            return;
+        }
+
+        player.half_hearts = stats.half_hearts;
+        events |= event_heal;
+        break;
+
+    case PickupKind::incense:
+        for(Enemy& enemy : enemies)
+        {
+            enemy.stunned = fights(enemy) ? incense_frames : 0;
+        }
+
+        boss.stunned = boss.state == BossState::fighting ? incense_frames : 0;
+        events |= event_staff_charged;
+        break;
+
+    case PickupKind::bell:
+        for(Enemy& enemy : enemies)
+        {
+            if(enemy.state == EnemyState::chasing && distance_squared(player.position, enemy.position) <= bell_reach * bell_reach)
+            {
+                enemy.knockback = bell_throw_frames;
+                enemy.knockback_direction = towards(player.position, enemy.position, bell_throw * unit / bell_throw_frames);
+            }
+        }
+
+        for(EnemyShot& shot : enemy_shots)
+        {
+            shot.alive = shot.alive && distance_squared(player.position, shot.position) > bell_reach * bell_reach;
+        }
+
+        events |= event_staff_hit;
+        break;
+
+    default:
+        return;
+    }
+
+    carried = PickupKind::none;
 }
 
 void World::_step_doors()
@@ -2613,7 +2713,7 @@ void Game::step(const Input& input)
                 world.reset_room();
             }
 
-            world.release_staff_button();
+            world.release_buttons();
             screen = Screen::playing;
             events = event_menu;
         }

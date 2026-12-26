@@ -1,5 +1,6 @@
 -- Plays the ROM from the title and its story to the ending in mGBA. tools/play.sh sets `dir`, `game`, `probe` and `at`.
-local A, B, START, RIGHT, LEFT, UP, DOWN = 0, 1, 3, 4, 5, 6, 7
+local uses, fighting = 0, false
+local A, B, START, RIGHT, LEFT, UP, DOWN, R = 0, 1, 3, 4, 5, 6, 7, 8
 local COLUMNS, ROWS = 35, 17
 local SIDES = { [0] = "up", "right", "down", "left" }
 local frame, pressed = 0, 0
@@ -326,6 +327,7 @@ local function on_frame()
                 tostring(seen_ring), tostring(taken["pause"])))
             log:write(string.format("crates: pushed in %d frames, %d broken, boxed in %s, at most %d frames from the door to the first enemy, jammed ones removed %d times\n",
                 pushed, broken, tostring(boxed), longest_delay, helped))
+            log:write(string.format("one-use items: %d used\n", uses - 1))
             log:write(string.format("hurt sound: played on %d of %d hits\n", hits_heard, hits))
             log:write(string.format("changing rooms or screens: missed %d frames\n", value(4)))
             log:write(string.format("most in use: %d of 240 sprites, %d of 1024 sprite tiles, %d of 16 sprite palettes\n",
@@ -358,6 +360,7 @@ local function on_frame()
         emu:write32(game + at.stats + at.range, 140 * 256)
         emu:write8(game + at.stats + at.fans, 1)
         if count >= 3 then shot("wave" .. room) end
+        fighting = count > 0
         if count > most_enemies then most_enemies = count end
         if int(at.wave_left) == 3 then
             emu:write32(game + at.mage, 2)
@@ -458,6 +461,18 @@ local function on_frame()
         over = true
         shot("stuck")
         finish("stuck in room " .. int(at.room))
+    end
+    if screen == 1 and int(at.transition) == 0 and fighting then
+        -- A one-use item is always carried, and used now and then in the fight: the bell, every third time the incense
+        local carried = emu:read8(game + at.carried)
+        if carried == 0 then
+            uses = uses + 1
+            emu:write8(game + at.carried, uses % 3 == 2 and 7 or 8)
+        elseif frame % 300 == 0 then
+            mask = mask | 1 << R
+        elseif frame % 300 == 8 then
+            shot("use" .. uses)
+        end
     end
     emu:setKeys(mask)
     last_keys = mask

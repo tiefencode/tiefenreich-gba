@@ -51,11 +51,14 @@
 #include "bn_sprite_items_item_arrow.h"
 #include "bn_sprite_items_item_ball.h"
 #include "bn_sprite_items_item_bean.h"
+#include "bn_sprite_items_item_bell.h"
 #include "bn_sprite_items_item_box.h"
 #include "bn_sprite_items_item_bread.h"
 #include "bn_sprite_items_item_chestnut.h"
 #include "bn_sprite_items_item_dried_meat.h"
 #include "bn_sprite_items_item_feather.h"
+#include "bn_sprite_items_item_herbs.h"
+#include "bn_sprite_items_item_incense.h"
 #include "bn_sprite_items_item_needle.h"
 #include "bn_sprite_items_item_range_book.h"
 #include "bn_sprite_items_item_rate_book.h"
@@ -178,8 +181,18 @@ namespace
         { bn::sprite_items::item_ball, "Hüpfball", "Schüsse prallen von Wänden ab" },
         { bn::sprite_items::item_arrow, "Geisterpfeil", "Schüsse durchdringen Gegner" },
         { bn::sprite_items::item_chestnut, "Kastanie", "Manche Schüsse treffen härter" },
+        { bn::sprite_items::item_herbs, "Heilkräuter", "R: Füllt alle Herzen" },
+        { bn::sprite_items::item_incense, "Räucherwerk", "R: Lähmt alle Gegner" },
+        { bn::sprite_items::item_bell, "Schädelglocke", "R: Stößt Gegner und Schüsse weg" },
     };
-    static_assert(sizeof(item_looks) / sizeof(item_looks[0]) == game::item_count);
+    static_assert(sizeof(item_looks) / sizeof(item_looks[0]) == game::item_count + game::use_count);
+
+    // The place in item_looks, or -1
+    [[nodiscard]] int look_of(game::PickupKind kind, game::Item item)
+    {
+        return kind == game::PickupKind::item ? int(item) :
+               kind >= game::PickupKind::herbs ? game::item_count + int(kind) - int(game::PickupKind::herbs) : -1;
+    }
 
     [[nodiscard]] bn::fixed_point screen(const game::Vec& position, int lift = 0)
     {
@@ -349,6 +362,7 @@ View::Stage::Stage(const bn::camera_ptr& camera) :
     boss(placed(bn::sprite_items::boss, camera)),
     boss_shadow(shadow(bn::sprite_items::boss_shadow, camera)),
     key(fixed_icon(bn::sprite_items::key, -68, -71)),
+    carried(fixed_icon(bn::sprite_items::item_herbs, 0, -71)),
     number(fixed_icon(bn::sprite_items::countdown, 0, 0))
 {
     for(int i = 0; i < max_hearts; ++i)
@@ -414,7 +428,7 @@ void View::Stage::fade(bn::fixed intensity)
         palette.set_fade(bn::color(0, 0, 0), intensity);
     };
 
-    for(const bn::sprite_ptr* sprite : { &player, &player_shadow, &slash, &take_bar, &boss, &boss_shadow, &key })
+    for(const bn::sprite_ptr* sprite : { &player, &player_shadow, &slash, &take_bar, &boss, &boss_shadow, &key, &carried })
     {
         fade_one(*sprite);
     }
@@ -856,10 +870,10 @@ void View::_draw_room(const game::World& world)
 
         if(pickup.kind != game::PickupKind::none)
         {
-            const bool item = pickup.kind == game::PickupKind::item;
-            const bn::sprite_item& look = item ? item_looks[int(pickup.item)].picture : bn::sprite_items::pickup;
+            const int item = look_of(pickup.kind, pickup.item);
+            const bn::sprite_item& look = item >= 0 ? item_looks[item].picture : bn::sprite_items::pickup;
             sprite.set_position(screen(pickup.position, 4));
-            show_frame(sprite, look, item ? 0 : int(pickup.kind) - 1);
+            show_frame(sprite, look, item >= 0 ? 0 : int(pickup.kind) - 1);
             sprite.set_palette(look.palette_item());
             sprite.set_z_order(depth_order(pickup.position, 3));
         }
@@ -1050,7 +1064,7 @@ void View::_draw_enemies(const game::World& world)
 
         const bool slimelet = enemy.kind == game::EnemyKind::slimelet;
         sprite.set_position(screen(enemy.position, 12));
-        show_frame(sprite, item_of(enemy.kind), enemy_frame(enemy, _clock + i * 7));
+        show_frame(sprite, item_of(enemy.kind), enemy_frame(enemy, enemy.stunned ? 0 : _clock + i * 7));
         sprite.set_palette(palette_of(enemy));
         sprite.set_horizontal_flip(slimelet != (enemy.facing == game::Side::left));
         sprite.set_z_order(depth_order(enemy.position, game::enemy_half_height));
@@ -1076,7 +1090,7 @@ void View::_draw_boss(const game::World& world)
     if(shown)
     {
         stage.boss.set_position(screen(boss.position, 25));
-        show_frame(stage.boss, bn::sprite_items::boss, boss_frame(boss, _clock));
+        show_frame(stage.boss, bn::sprite_items::boss, boss_frame(boss, boss.stunned ? 0 : _clock));
         stage.boss.set_palette(boss.flash ? white_palette : bn::sprite_items::boss.palette_item());
         stage.boss.set_horizontal_flip(boss.faces_left);
         stage.boss.set_z_order(depth_order(boss.position, game::boss_half_height));
@@ -1177,7 +1191,8 @@ void View::_draw_status(const game::World& world)
         stage.number.set_scale(age < 8 ? 2 - bn::fixed(age) / 8 : bn::fixed(1));
     }
 
-    const int counts = world.keys * 16 + hearts;
+    const int carried = look_of(world.carried, game::Item());
+    const int counts = (world.keys * 16 + hearts) * 32 + carried + 1;
 
     if(counts != stage.counts)
     {
@@ -1186,9 +1201,18 @@ void View::_draw_status(const game::World& world)
         stage.key.set_x(key_x);
         stage.keys.clear();
         _text.generate(key_x + 12, -71, bn::to_string<4>(world.keys), stage.keys);
+        stage.carried.set_visible(carried >= 0);
+
+        if(carried >= 0)
+        {
+            const bn::sprite_item& look = item_looks[carried].picture;
+            stage.carried.set_x(key_x + (world.keys > 9 ? 34 : 28));
+            show_frame(stage.carried, look, 0);
+            stage.carried.set_palette(look.palette_item());
+        }
     }
 
-    const int named = world.found_left ? int(world.found) : -1;
+    const int named = world.found_left ? look_of(world.found_kind, world.found) : -1;
 
     if(named != stage.named)
     {

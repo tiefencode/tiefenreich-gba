@@ -89,6 +89,11 @@ constexpr Rect well_blocks[] = { { 143, 28, 5, 25 }, { 172, 28, 6, 25 } };   // 
 constexpr int story_fade_frames = 30;
 constexpr int story_fall_fade_frames = 3 * 60;     // out of the fall
 constexpr int found_frames = 180;
+constexpr int use_count = 3;
+constexpr int incense_frames = 4 * 60;
+constexpr int bell_reach = 48;
+constexpr int bell_throw = 32;
+constexpr int bell_throw_frames = 12;              // 320 px/s in the original
 
 constexpr int max_enemies = 8;
 constexpr int max_shots = 12;
@@ -102,6 +107,7 @@ struct Input
     bool down = false;
     bool shoot = false;
     bool staff = false;
+    bool use = false;
     bool start = false;
     bool any = false;                              // also a button the game has no use for
 };
@@ -209,6 +215,7 @@ struct Enemy
     int hit_points;
     int timer;
     int flash;
+    int stunned;                                   // frames left of the incense
     int knockback;
     Vec knockback_direction;
     int attack;
@@ -251,6 +258,7 @@ struct Boss
     BossAttack attack;
     int timer;
     int flash;
+    int stunned;
     bool faces_left;
 };
 
@@ -272,8 +280,8 @@ public:
     // Puts the room and the player back to how it was entered, behind a fade
     void reset_room();
 
-    // The staff button counts again only after it was let go
-    void release_staff_button();
+    // The staff button and the one for the one-use item count again only after they were let go
+    void release_buttons();
 
     [[nodiscard]] bool combat() const;
     [[nodiscard]] DoorState door(Side side) const;
@@ -295,7 +303,9 @@ public:
     Stats stats;
     unsigned items;                                // found in this run, as bits
     Item found;                                    // the last one, named for a while
+    PickupKind found_kind;                         // an item or a one-use item
     int found_left;
+    PickupKind carried;                            // the one-use item, or none
     int keys;
     Floor floor;
     Boss boss;
@@ -331,6 +341,7 @@ private:
     int _order_size = 0;
     bool _staff_held = false;
     bool _staff_used;
+    bool _use_held = false;
     int _frame;
     int _wave_timer;
     int _mage;                                     // which enemy of the wave is one, counted down, or none of them
@@ -373,8 +384,10 @@ private:
     void _boss_attack();
     void _step_pickups();
     void _step_chest();
+    void _use();
     void _step_doors();
     [[nodiscard]] Item _draw_item();
+    [[nodiscard]] PickupKind _draw_use();
     void _drop(PickupKind kind, int x, int y);
     void _shoot(const Vec& from, const Vec& velocity, int lift);
     void _swing();

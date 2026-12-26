@@ -18,6 +18,7 @@ namespace
         input.down = bn::keypad::down_held();
         input.shoot = bn::keypad::b_held();
         input.staff = bn::keypad::a_held();
+        input.use = bn::keypad::r_held();
         input.start = bn::keypad::start_held();
         input.any = bn::keypad::any_held();
         return input;

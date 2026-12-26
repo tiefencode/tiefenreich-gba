@@ -29,7 +29,8 @@ enum class Side : unsigned char { up, right, down, left };
 [[nodiscard]] Side opposite(Side side);
 [[nodiscard]] Vec outwards(Side side);
 
-enum class PickupKind : unsigned char { none, half_heart, heart, key, crystal, item };
+// The last three are the one-use items
+enum class PickupKind : unsigned char { none, half_heart, heart, key, crystal, item, herbs, incense, bell };
 
 struct Pickup
 {

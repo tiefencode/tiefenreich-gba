@@ -37,6 +37,7 @@ private:
         bn::sprite_ptr boss;
         bn::sprite_ptr boss_shadow;
         bn::sprite_ptr key;
+        bn::sprite_ptr carried;                    // the one-use item
         bn::sprite_ptr number;                     // of the countdown before a wave
         bn::vector<bn::sprite_ptr, max_hearts> hearts;
         bn::vector<bn::sprite_ptr, game::max_staffs> staffs;
@@ -56,7 +57,7 @@ private:
         int named = -1;                            // the item whose text shows
         int icons = -1;                            // the hearts and crystals that show
         int bursts = 0;
-        int counts = -1;                           // the keys and hearts that show
+        int counts = -1;                           // the keys, hearts and one-use item that show
         bn::vector<bn::sprite_ptr, 24> name;
         bn::vector<bn::sprite_ptr, 2> keys;
     };

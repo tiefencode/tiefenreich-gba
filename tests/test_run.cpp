@@ -25,6 +25,8 @@ static Pickup& lay(World& world, PickupKind kind, Item item = Item())
     return pickup;
 }
 
+static constexpr PickupKind one_use[] = { PickupKind::herbs, PickupKind::incense, PickupKind::bell };
+
 static int count_loot(const World& world, PickupKind kind)
 {
     int count = 0;
@@ -193,7 +195,7 @@ static void test_the_map_shows_visited_rooms_and_those_beside_them()
 
 static void test_the_map_marks_what_was_left_in_a_visited_room()
 {
-    for(PickupKind kind : { PickupKind::half_heart, PickupKind::heart, PickupKind::key, PickupKind::crystal, PickupKind::item })
+    for(PickupKind kind : { PickupKind::half_heart, PickupKind::heart, PickupKind::key, PickupKind::crystal, PickupKind::item, PickupKind::bell })
     {
         World world = arena();
         CHECK(! world.has_loot(0));
@@ -229,7 +231,7 @@ static void test_a_run_starts_with_one_key_and_rooms_leave_some_by_chance()
 
 static void test_rewards_vary_and_stay_where_they_lie()
 {
-    int seen[int(PickupKind::item) + 1] = {};
+    int seen[int(PickupKind::bell) + 1] = {};
     for(unsigned seed = 1; seed <= 100; ++seed)
     {
         World world = around(3, seed);
@@ -248,6 +250,9 @@ static void test_rewards_vary_and_stay_where_they_lie()
     }
     for(int kind = 0; kind < int(PickupKind::item); ++kind) CHECK(seen[kind]);
     CHECK(! seen[int(PickupKind::item)]);
+    int uses = 0;
+    for(PickupKind kind : one_use) uses += seen[int(kind)];
+    CHECK(uses > 2 && uses < 25);
 }
 
 static void test_a_key_opens_one_item_room_for_good()
@@ -350,7 +355,7 @@ static void test_chests_and_locked_doors_open_at_any_speed()
 
 static void test_chests_hold_what_their_kind_promises()
 {
-    int empty = 0, items[2] = {}, pairs = 0;
+    int empty = 0, items[2] = {}, pairs = 0, uses[2] = {}, each[use_count] = {};
     for(unsigned seed = 1; seed <= 300; ++seed)
     {
         for(Chest chest : { Chest::closed, Chest::locked })
@@ -361,6 +366,15 @@ static void test_chests_hold_what_their_kind_promises()
             run(world, 1);
             const int found = 3 - count_loot(world, PickupKind::none);
             const int item = count_loot(world, PickupKind::item);
+            int use = 0;
+            for(int i = 0; i < use_count; ++i)
+            {
+                const int count = count_loot(world, one_use[i]);
+                use += count;
+                each[i] += count;
+            }
+            uses[locked] += use;
+            CHECK(use <= 1 && (! use || found == 1));
             CHECK(! locked || found);
             CHECK(item <= 1 && (! item || found == 1));
             CHECK(found <= (locked ? 2 : 1));
@@ -373,6 +387,8 @@ static void test_chests_hold_what_their_kind_promises()
     CHECK(pairs > 30);
     CHECK(items[0] > 3 && items[0] < 40);
     CHECK(items[1] > 60 && items[1] < 140);
+    CHECK(uses[0] > 45 && uses[0] < 105 && uses[1] > 45 && uses[1] < 105);
+    for(int count : each) CHECK(count > 30 && count < 75);
 }
 
 static void test_chests_and_their_contents_can_be_reached()
@@ -804,6 +820,129 @@ static void test_all_staffs_come_along_to_the_next_room()
     CHECK(world.staffs_held() == 3);
 }
 
+// --- one-use items
+
+static World carrying(PickupKind kind)
+{
+    World world = arena();
+    world.carried = kind;
+    return world;
+}
+
+static void test_the_player_carries_one_one_use_item()
+{
+    World world = arena();
+    lay(world, PickupKind::bell);
+    run(world, 1);
+    CHECK(world.carried == PickupKind::bell && ! count_loot(world, PickupKind::bell) && ! world.items);
+    CHECK(world.found_kind == PickupKind::bell && world.found_left > 0 && (world.events & event_pickup));
+    lay(world, PickupKind::herbs);
+    run(world, 5);
+    CHECK(world.carried == PickupKind::bell && count_loot(world, PickupKind::herbs) == 1);
+    world.enter(1, Side::down);
+    CHECK(world.carried == PickupKind::bell);
+    lay(world, PickupKind::item, Item::feather);
+    run(world, 1);
+    CHECK(world.found_kind == PickupKind::item);
+    world.player.half_hearts = 1;
+    world.player.invulnerable = 0;
+    world.player.dead = 1;
+    run(world, death_frames);
+    CHECK(! world.player.dead && world.carried == PickupKind::none);
+}
+
+static void test_herbs_fill_all_hearts_but_not_full_ones()
+{
+    World world = carrying(PickupKind::herbs);
+    run(world, 1, "x");
+    CHECK(world.carried == PickupKind::herbs);
+    world.player.half_hearts = 1;
+    run(world, 5, "x");
+    CHECK(world.player.half_hearts == 1);
+    run(world, 1);
+    run(world, 1, "x");
+    CHECK(world.player.half_hearts == world.stats.half_hearts && world.carried == PickupKind::none);
+    CHECK(world.events & event_heal);
+}
+
+static void test_a_held_button_does_not_use_an_item_after_a_pause()
+{
+    World world = carrying(PickupKind::incense);
+    world.release_buttons();
+    run(world, 5, "x");
+    CHECK(world.carried == PickupKind::incense);
+    run(world, 1);
+    run(world, 1, "x");
+    CHECK(world.carried == PickupKind::none);
+}
+
+static void test_incense_stops_all_enemies_and_the_boss_for_a_while()
+{
+    for(EnemyKind kind : { EnemyKind::zombie, EnemyKind::mage })
+    {
+        World world = carrying(PickupKind::incense);
+        Enemy& enemy = put_enemy(world, kind, at(140, 90));
+        enemy.reload = 30;
+        const Vec stood = enemy.position;
+        run(world, 1, "x");
+        CHECK(world.carried == PickupKind::none);
+        run(world, incense_frames - 2);
+        CHECK(enemy.position.x == stood.x && enemy.position.y == stood.y && ! alive(world.enemy_shots));
+        world.player.position = stood;
+        const int hearts = world.player.half_hearts;
+        world.enemies[0].stunned = 10;
+        run(world, 5);
+        CHECK(world.player.half_hearts == hearts);
+        world.player.position = at(60, 90);
+        run(world, 60);
+        CHECK(enemy.position.x != stood.x);
+    }
+
+    World world = carrying(PickupKind::incense);
+    world.boss.state = BossState::fighting;
+    world.boss.position = at(200, 90);
+    world.boss.hit_points = 500;
+    world.boss.clock = 20;
+    run(world, 1, "x");
+    const Vec stood = world.boss.position;
+    run(world, incense_frames - 2);
+    CHECK(world.boss.position.x == stood.x && ! world.boss.attacking && ! alive(world.enemy_shots));
+    run(world, 60);
+    CHECK(world.boss.position.x != stood.x);
+}
+
+static void test_a_stopped_enemy_can_be_hit_and_dies()
+{
+    World world = carrying(PickupKind::incense);
+    Enemy& enemy = put_zombie(world, at(140, 90));
+    enemy.hit_points = 1;
+    run(world, 1, "xr");
+    CHECK(run_until(world, 100, "b", [&]{ return enemy.state == EnemyState::none; }));
+}
+
+static void test_the_bell_throws_near_enemies_and_clears_near_shots()
+{
+    World world = carrying(PickupKind::bell);
+    Enemy& near = put_zombie(world, at(130, 90));
+    world.enemies[1] = near;
+    world.enemies[1].position = at(160, 90);
+    world.boss.state = BossState::fighting;
+    world.boss.position = at(100, 60);
+    world.boss.hit_points = 500;
+    world.boss.clock = 100;
+    world.enemy_shots[0].alive = world.enemy_shots[1].alive = true;
+    world.enemy_shots[0].left = world.enemy_shots[1].left = 100;
+    world.enemy_shots[0].position = at(100, 130);
+    world.enemy_shots[1].position = at(200, 130);
+    run(world, 1, "x");
+    CHECK(world.carried == PickupKind::none);
+    CHECK(! world.enemy_shots[0].alive && world.enemy_shots[1].alive);
+    run(world, bell_throw_frames - 1);
+    CHECK(near.position.x > at(158, 0).x && near.position.x < at(164, 0).x);
+    CHECK(world.enemies[1].position.x < at(160, 0).x);
+    CHECK(std::abs(world.boss.position.y - at(0, 60).y) < 20 * unit && world.boss.hit_points == 500);
+}
+
 int main()
 {
     test_every_floor_holds_the_originals_rooms();
@@ -845,5 +984,11 @@ int main()
     test_more_staffs_shoot_more_often_but_not_as_often_as_that();
     test_enemies_chase_the_nearest_of_several_staffs();
     test_all_staffs_come_along_to_the_next_room();
+    test_the_player_carries_one_one_use_item();
+    test_herbs_fill_all_hearts_but_not_full_ones();
+    test_a_held_button_does_not_use_an_item_after_a_pause();
+    test_incense_stops_all_enemies_and_the_boss_for_a_while();
+    test_a_stopped_enemy_can_be_hit_and_dies();
+    test_the_bell_throws_near_enemies_and_clears_near_shots();
     return report();
 }

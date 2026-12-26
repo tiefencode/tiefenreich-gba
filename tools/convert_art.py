@@ -471,7 +471,12 @@ def main():
     dim = [[tuple(c // 3 for c in p) if p else None for p in row] for row in crystal]
     takes = [bar(16, n * 14 / 8, (200, 120, 255)) for n in range(9)]
     icons = hearts + drops + key + [crystal, dim]
-    palette = shared_palette([icons, takes])
+    # The one-use items, in the order of game::PickupKind, share it, as fights leave none to spare; the herbs count more to keep their colours
+    uses = {name: [halve_figure(read_png(assets / f"items/{file}.png"))]
+            for name, file in (("herbs", "glas_herbs"), ("incense", "smoking"), ("bell", "skull_bell"))}
+    palette = shared_palette([icons, takes, *uses.values(), uses["herbs"] * 8])
+    for name, picture in uses.items():
+        write_sprite(f"item_{name}", picture, (16, 16), palette)
     write_sprite("heart", hearts, (16, 16), palette)
     write_sprite("pickup", drops, (16, 16), palette)
     write_sprite("key", key, (16, 16), palette)
