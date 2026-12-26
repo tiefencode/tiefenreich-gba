@@ -293,7 +293,8 @@ The rules are the original's. They extend the rules for the staff in stage 1.
   - Red: a hit costs a full heart.
   - Blue: WHEN it has died, one more of its kind shall stand up on its spot
     with full hit points, by chance blue again, otherwise plain. The original
-    splits it into two or three weaker ones.
+    splits it into two or three weaker ones. Blue enemies are hard on purpose,
+    as in the original, and are not weakened to make the game easier.
 - **ENEMY-6** Skeletons shall have the original's voice of their own: now and
   then, when hurt and when dying.
 - **ENEMY-7** WHEN the last enemy of a wave dies, all enemy shots shall vanish.
