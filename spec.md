@@ -411,7 +411,7 @@ comes filled.
 | Open chest | empty 20 %, else 60 % a one-use item, else 5 % an item, else one pickup | original |
 | Locked chest | 60 % a one-use item, else 33 % an item, else one or two pickups | original |
 | Pickup in a chest: key, half heart, heart | 46 %, 26 %, 28 % | original, without coins |
-| Room reward: crystal | 20 % | new; about 1.8 crystals a run, about as many as in a run over the original's four floors |
+| Room reward: crystal | 20 % | new; about 1.8 crystals a run, about as many as in a run over the original's four floors. To be set anew with stage 4's floors, towards the original's 6 % |
 | Room reward: nothing, key, half heart, heart, one-use item | 18 %, 21 %, 21 %, 13 %, 7 % | the original's shares of what the crystals leave, without coins |
 | Zombie, skeleton warrior, skeleton mage: hit points, speed | 21, 30 px per s | the original's zombie |
 | Mage shot: pace, speed, range, damage | every 2 s give or take 0.3 s, 90 px per s, 120 px, half a heart | original |
