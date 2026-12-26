@@ -36,8 +36,7 @@ A native GBA demake for a physical small run of 10 to 25 cartridges.
   player invulnerable for one second.
 - A zombie finds its way around obstacles and hurts by touch. Close behind
   another enemy it falls back instead of pushing. Shots push it back.
-- Crates and barrels are fixed obstacles. The original's can be pushed, which
-  serves preparing for a wave; here a wave starts at once.
+- Crates and barrels are fixed obstacles until stage 2c.
 
 ## Stage 1
 
@@ -179,12 +178,15 @@ Lengths and speeds are GBA pixels. "New" has no counterpart in the original.
 
 Every run is different: a floor shuffled anew, items that change the player,
 chests, new enemies and music. Stage 1 stays valid unless a line here changes
-it. Built in two parts, each playable and accepted on its own:
+it. Built in three parts, each playable and accepted on its own:
 
 - **2a, a new run every time:** random floor, floor map in the pause, items
   with the four shot items, chests, keys, up to three staffs.
 - **2b, more variety in the rooms:** skeleton warrior, skeleton mage, coloured
   enemies and music.
+- **2c, time to prepare:** the player starts each wave and can push crates and
+  barrels before it. The two come together or not at all, since pushing is
+  worth it only with time to prepare. Last, so the new enemies' ways are known.
 
 Left out on purpose: Luck, Madness, coins, consumables and rusty or white
 chests of the original; green, purple and black enemies, which need status
@@ -298,6 +300,25 @@ The rules are the original's. They extend the rules for the staff in stage 1.
 - **MUSIC-4** The pieces shall be loops of up to 65 s cut from the original's
   recordings, 8 bit at 16 kHz, about 1 MB each. They get a listening test on
   the GBA sound before the rest is built.
+
+### 2c: Time to prepare
+
+Agreed so far, except where a point says proposed. Not approved for building;
+the requirements follow before 2c.
+
+- A room not cleared yet has its doors closed, but no enemy comes until the
+  player starts the wave. Closed says enough, so no door glows red as in the
+  original.
+- Proposed: the wave starts when the player walks up to any closed door, and
+  enters through that one. The door the player came through counts only once the player has walked away
+  from it and back. A locked item room's door does not count.
+- After the wave the doors are open, as WAVE-3 says.
+- Crates and barrels are pushed alike, as simply as possible: they move while
+  the player walks against them and stop at once. The original's barrel rolls.
+- Players may wall themselves in; no enemy breaks a crate, unlike in the
+  original. Pushing is slow, so whoever wants to may.
+- The enemies' walk map is worked out anew around a moved crate, spread over
+  several frames (4.6 frames of computing time, unoptimised).
 
 ### Stage 2 values
 
