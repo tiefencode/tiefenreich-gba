@@ -453,7 +453,8 @@ items charged by staffs, the stat books as one-use items.
 - **STORY-5** WHEN the player presses Start during the story, a run shall start
   in the well at once.
 - **STORY-6** The music shall play through the story and on into the run. The
-  title stays quiet, as SOUND-2 says. The story has no text.
+  title stays quiet, as SOUND-2 says. The story has no text. After an untouched
+  title the first piece is always the same.
 
 ### 3a: Well
 

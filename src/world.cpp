@@ -881,6 +881,7 @@ void World::reset_room()
     if(in_well)
     {
         player.position = { well_x * unit, well_y * unit };
+        _transition = fade_frames;
         return;
     }
 

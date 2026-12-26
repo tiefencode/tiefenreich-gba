@@ -1238,13 +1238,30 @@ static void test_the_well_holds_the_player_until_the_door()
         CHECK(! world.on_map(i));
     }
 
+    // The blocks beside the stairs stand in the way
+    CHECK(world.is_free(body_at({ well_x * unit, 45 * unit }, player_half_width, player_half_height)));
+    CHECK(! world.is_free(body_at({ 145 * unit, 45 * unit }, player_half_width, player_half_height)));
+    CHECK(! world.is_free(body_at({ 175 * unit, 45 * unit }, player_half_width, player_half_height)));
+
+    // Also when the reset comes while the picture already fades out
+    world.player.position = { well_x * unit, (well_door + 1) * unit };
+    run(world, 2, "u");
+    CHECK(world.fade());
+    world.reset_room();
+    run(world, 2 * fade_frames);
+    CHECK(world.in_well && ! world.fade());
+
     world.reset_room();
     CHECK(world.in_well && world.player.position.x == well_x * unit && world.player.position.y == well_y * unit);
-    run(world, 300, "u");
-    CHECK(! world.in_well && ! world.fade());
+    for(int i = 0; i < 300 && (world.in_well || world.fade()); ++i)
+    {
+        run(world, 1, "u");
+    }
+
+    CHECK(! world.in_well && ! world.fade() && world.player.position.y > 145 * unit);
     CHECK(world.room == start_room && world.waiting);
     CHECK(world.staffs[0].standing && world.staffs_owned == 1 && ! world.armed());
-    CHECK(world.staffs[0].position.x == 160 * unit);
+    CHECK(world.staffs[0].position.x == 160 * unit && world.staffs[0].position.y == 82 * unit);
     CHECK(world.is_free(body_at(world.player.position, player_half_width, player_half_height)));
 }
 
