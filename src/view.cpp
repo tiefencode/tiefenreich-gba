@@ -29,7 +29,6 @@
 #include "bn_regular_bg_items_well.h"
 #include "bn_regular_bg_items_well_water.h"
 #include "bn_sprite_items_arch.h"
-#include "bn_sprite_items_ball.h"
 #include "bn_sprite_items_banner.h"
 #include "bn_sprite_items_barrel.h"
 #include "bn_sprite_items_block_moss.h"
@@ -321,7 +320,7 @@ namespace
             return 1;
         }
 
-        constexpr bn::fixed grown = 0.5;
+        constexpr bn::fixed grown = 0.25;
         const int age = game::found_frames - world.found_left;
 
         if(! world.found_left || world.found != game::Item::bean || age >= growing_frames)
@@ -376,7 +375,6 @@ View::Stage::Stage(const bn::camera_ptr& camera) :
     boss_shadow(shadow(bn::sprite_items::boss_shadow, camera)),
     key(fixed_icon(bn::sprite_items::key, -68, -71)),
     number(fixed_icon(bn::sprite_items::countdown, 0, 0)),
-    turning(bn::sprite_affine_mat_ptr::create()),
     pressed_beside(bn::sprite_affine_mat_ptr::create()),
     pressed_above(bn::sprite_affine_mat_ptr::create())
 {
@@ -1213,23 +1211,6 @@ void View::_draw_boss(const game::World& world)
 void View::_draw_shots(const game::World& world)
 {
     Stage& stage = *_stage;
-    const bool balls = world.items & game::bit(game::Item::ball);
-
-    if(balls != stage.balls)
-    {
-        stage.balls = balls;
-
-        for(bn::sprite_ptr& sprite : stage.shots)
-        {
-            sprite.remove_affine_mat();
-            sprite.set_item(balls ? bn::sprite_items::ball : bn::sprite_items::shot);
-        }
-    }
-
-    if(balls)
-    {
-        stage.turning.set_rotation_angle(_clock * 9 % 360);
-    }
 
     for(int i = 0; i < game::max_shots; ++i)
     {
@@ -1241,9 +1222,13 @@ void View::_draw_shots(const game::World& world)
             stage.shots[i].set_position(screen(shot.position, game::shot_height + 3 + shot.lift));
             stage.shots[i].set_z_order(depth_order(shot.position, 6));
 
-            if(balls)
+            if(shot.pressed)
             {
-                stage.shots[i].set_affine_mat(! shot.pressed ? stage.turning : shot.pressed_upright ? stage.pressed_beside : stage.pressed_above);
+                stage.shots[i].set_affine_mat(shot.pressed_upright ? stage.pressed_beside : stage.pressed_above);
+            }
+            else if(stage.shots[i].affine_mat())
+            {
+                stage.shots[i].remove_affine_mat();
             }
         }
     }

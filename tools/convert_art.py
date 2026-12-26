@@ -491,7 +491,6 @@ def main():
     write_sprite("shot", purple, (8, 8), palette)
     write_sprite("enemy_shot", slime + red, (8, 8), palette)
     write_sprite("health_bar", health, (8, 8), palette)
-    write_sprite("ball", [halve_figure(read_png(assets / "items/bouncy_ball_2.png"))], (16, 16), palette)
     write_sprite("shadow", [ellipse(17, 6, 32, 16), ellipse(23, 8, 32, 16)], (32, 16))
     write_sprite("boss_shadow", [ellipse(56, 14, 64, 32)], (64, 32))
 

@@ -399,13 +399,13 @@ comes filled.
 | Dörrfleisch | one more heart | original |
 | Eintopf mit Allem | damage +0.5, one more heart | original |
 | Power Brot | damage +0.5, one more heart | original |
-| Zauberbohne | damage +1, one more heart | original; the player looks 1.5 times as large, but is hit and walks as before |
+| Zauberbohne | damage +1, one more heart | original; the player looks 1.25 times as large, less than the original's 1.5, but is hit and walks as before and fits through the same gaps |
 | Blutnadel | damage x 1.5 | original, without Madness |
 | Zauberkasten | speed +10 %, damage +1, range +20 px, 0.5 shots per s more, one more heart | original, without Luck |
 | Zauberbuch: Schneller Zaubern | 0.5 shots per s more | original, there a consumable |
 | Zauberbuch: Auf Distanz schießen | range +20 px | original, there a consumable |
 | Dreizüngige Schlange | a fan of three shots 45° apart, half the fire rate | original |
-| Hüpfball | shots bounce off walls and high obstacles until their range ends; they look like a turning rubber ball that is pressed flat for a moment at each bounce | original, without the random angle; the look is new |
+| Hüpfball | shots bounce off walls and high obstacles until their range ends; the orb is pressed flat for a moment at each bounce | original, without the random angle; the flattening is new |
 | Geisterpfeil | shots pass through enemies and hit each once | original |
 | Kastanie | every sixth shot by chance does double damage | original, without Luck |
 

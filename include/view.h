@@ -52,10 +52,8 @@ private:
         bn::vector<bn::sprite_ptr, game::max_obstacles> obstacles;
         bn::vector<bn::sprite_ptr, max_bursts> dust;
         bn::vector<bn::sprite_ptr, max_bursts * burst_splinters> splinters;
-        bn::sprite_affine_mat_ptr turning;         // all balls share these: in flight, pressed from beside and from above
-        bn::sprite_affine_mat_ptr pressed_beside;
+        bn::sprite_affine_mat_ptr pressed_beside;  // shared by all shots that have just bounced
         bn::sprite_affine_mat_ptr pressed_above;
-        bool balls = false;
         bool globs[game::max_enemy_shots] = {};
         int room = -1;
         int named = -1;                            // the item whose text shows
