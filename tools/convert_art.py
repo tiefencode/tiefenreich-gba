@@ -545,9 +545,12 @@ def main():
     title = [row[22:262] for row in title]
     paste(title, resize(read_png(assets / "ui/title.png"), 216, 72), 12, 2)
     write_background("title", title, 256)
-    for name, file in (("forest", "ui/story/forest"), ("ruins", "ui/story/ruins"), ("collapse", "ui/story/collapse")):
-        picture = solid(resize(read_png(assets / f"{file}.png"), 284, 160))
+    for name in ("forest", "ruins"):
+        picture = solid(resize(read_png(assets / f"ui/story/{name}.png"), 284, 160))
         write_background(f"story_{name}", [row[22:262] for row in picture], 256)
+    # Larger than the screen, so its shaking shows no edge
+    picture = solid(resize(read_png(assets / "ui/story/collapse.png"), 302, 170))
+    write_background("story_collapse", [row[23:279] for row in picture], 256)
     write_background("well", solid(halve(read_png(assets / "rooms/well/background.png"))), 512)
     write_water("well_water", lambda x, y: (x - 160) ** 2 + (y - 90) ** 2 < 71 ** 2 and not (143 <= x < 178 and y < 47))
     # The shaft falls on as long as wanted: below row 304 it repeats the 96 rows above, where its stones fit best

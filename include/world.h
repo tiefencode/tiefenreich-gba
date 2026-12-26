@@ -87,6 +87,9 @@ constexpr int well_radius = 62;
 constexpr int well_door = 36;
 constexpr Rect well_blocks[] = { { 143, 28, 5, 25 }, { 172, 28, 6, 25 } };   // beside its stairs
 constexpr int story_fade_frames = 30;
+constexpr int story_dusk_frames = story_fall_frames / 2;      // of the fall, at its end
+constexpr int story_break = 2;                     // the picture in which the ground breaks
+constexpr int story_shake_frames = 48;
 constexpr int found_frames = 180;
 
 constexpr int max_enemies = 8;
@@ -428,6 +431,7 @@ public:
     [[nodiscard]] int story_picture() const;
     [[nodiscard]] int story_shown() const;         // frames since the picture came
     [[nodiscard]] int story_fade() const;          // 0 clear to story_fade_frames black
+    [[nodiscard]] int story_shake() const;         // frames left of it, 0 when the picture is still
 
     Screen screen = Screen::title;
     int choice = 0;                                // in the pause, a PauseChoice

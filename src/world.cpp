@@ -2673,9 +2673,16 @@ int Game::story_shown() const
 
 int Game::story_fade() const
 {
-    // The fall stays bright until the well
-    const int left = story_picture() == story_fall ? story_fade_frames : story_picture_frames - 1 - story_shown();
-    return std::max(0, story_fade_frames - std::min(story_shown(), left));
+    const bool falls = story_picture() == story_fall;
+    const int left = (falls ? story_fall_frames : story_picture_frames) - 1 - story_shown();
+    const int clear = falls ? left * story_fade_frames / story_dusk_frames : left;
+    return std::max(0, story_fade_frames - std::min(story_shown(), clear));
+}
+
+int Game::story_shake() const
+{
+    const int left = story_fade_frames + story_shake_frames - story_shown();
+    return story_picture() == story_break && left <= story_shake_frames ? std::max(0, left) : 0;
 }
 
 void Game::step(const Input& input)

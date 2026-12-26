@@ -551,6 +551,8 @@ void View::_change_screen(const game::Game& game)
     }
 
     bn::sprite_palettes::set_fade_intensity(0);
+    bn::blending::set_fade_alpha(0);
+    bn::blending::set_transparency_alpha(0.5);
     constexpr bn::fixed clear = 0;
     constexpr bn::fixed dimmed = 0.6;
     const bool dim = game.screen == game::Screen::paused || game.screen == game::Screen::ending;
@@ -600,13 +602,15 @@ void View::_draw_story(const game::Game& game)
         {
             bn::sound_items::story_fall.play();
             _falling = bn::sprite_items::falling_figure.create_sprite(0, 0);
+            // The brightness of the hardware, which allows no half transparency meanwhile
+            bn::blending::set_transparency_alpha(1);
+            _background->set_blending_enabled(true);
         }
     }
 
     const bn::fixed black = bn::fixed(game.story_fade()) / game::story_fade_frames;
 
-    bn::bg_palettes::set_fade_intensity(black);
-    bn::sprite_palettes::set_fade(bn::color(0, 0, 0), black);
+    bn::bg_palettes::set_fade_intensity(_falling ? bn::fixed(0) : black);
 
     if(_falling)
     {
@@ -619,6 +623,14 @@ void View::_draw_story(const game::Game& game)
 
         _background->set_y(256 - bn::display::height() / 2 - row);
         _falling->set_y(-30 + share * share * 140);
+        bn::blending::set_fade_alpha(black);
+        bn::sprite_palettes::set_fade(bn::color(0, 0, 0), black);
+    }
+    else
+    {
+        const int shown = game.story_shown();
+        const int strength = game.story_shake() / 2;
+        _background->set_position((shown % 4 < 2 ? strength : -strength) / 3, (shown % 3 - 1) * strength / 5);
     }
 }
 
