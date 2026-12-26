@@ -11,10 +11,18 @@ address() { /opt/devkitpro/devkitARM/bin/arm-none-eabi-nm effects-probe.elf | aw
     echo "local dir, probe, wanted, clock = \"$out\", $(address probe), $(address probe_effect), $(address probe_t)"
     cat "${1:-measure.lua}"
 } > "$out/run.lua"
-if pgrep -x mGBA > /dev/null; then echo "another mGBA is running"; exit 1; fi
+# An emulator of its own: macOS would open the developer's ROM in a running mGBA of the same identity
+player="$PWD/build-probe/effects-probe.app"
+if [ ! -d "$player" ]; then
+    cp -Rc /Applications/mGBA.app "$player"
+    plutil -replace CFBundleIdentifier -string local.tiefenreich.effects "$player/Contents/Info.plist"
+    plutil -remove CFBundleDocumentTypes "$player/Contents/Info.plist" || true
+    codesign --force --deep --sign - "$player" 2> /dev/null
+fi
+if pgrep -f "mGBA .*--script" > /dev/null; then echo "another test emulator is running"; exit 1; fi
 trap 'pkill -f "$out/run.gba" || true' EXIT
 trap 'exit 1' INT TERM
-open -g -n -a mGBA --args -C mute=1 -C volume=0 -C videoSync=0 -C audioSync=0 --script "$out/run.lua" "$out/run.gba"
+open -g -n "$player" --args -C mute=1 -C volume=0 -C videoSync=0 -C audioSync=0 --script "$out/run.lua" "$out/run.gba"
 i=0
 while [ ! -f "$out/done" ] && [ $i -lt 90 ]; do sleep 1; i=$((i + 1)); done
 cat "$out/log.txt"

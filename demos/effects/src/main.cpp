@@ -1,8 +1,11 @@
-// Shows cheap effects of the GBA one by one, to choose which one suits which item. Not part of the game.
+// Shows what the GBA's picture hardware can do, one technique after the other with variants. Not part of the game.
 #include "bn_bg_palettes.h"
+#include "bn_bg_palette_color_hbe_ptr.h"
 #include "bn_bg_palette_ptr.h"
 #include "bn_bgs_mosaic.h"
 #include "bn_blending.h"
+#include "bn_blending_fade_alpha.h"
+#include "bn_blending_fade_alpha_hbe_ptr.h"
 #include "bn_camera_ptr.h"
 #include "bn_core.h"
 #include "bn_keypad.h"
@@ -34,7 +37,6 @@
 #include "bn_sprite_items_crate.h"
 #include "bn_sprite_items_font.h"
 #include "bn_sprite_items_item_ball.h"
-#include "bn_sprite_items_pickup.h"
 #include "bn_sprite_items_player.h"
 #include "bn_sprite_items_pots.h"
 #include "bn_sprite_items_shadow.h"
@@ -42,15 +44,15 @@
 #include "bn_sprite_items_zombie.h"
 
 #ifdef PROBE
-// Read by measure.lua, for every effect and last for none: highest and mean load in 1/100 percent, missed frames,
-// line interrupts in 1/100 percent of a frame, sprites, sprite tiles, sprite palettes
-extern "C" { volatile int probe[8 * 16]; volatile int probe_effect = -1; volatile int probe_t; }
+// Read by measure.lua, eight numbers for every technique and variant, the last eight for none: highest and mean load
+// in 1/100 percent, missed frames, ticks of a loop that line interrupts slow down, sprites, sprite tiles and palettes
+extern "C" { volatile int probe[8 * 73]; volatile int probe_effect = -1; volatile int probe_t; }
 #endif
 
 namespace
 {
     constexpr int zombie_count = 3;
-    constexpr int spare_count = 10;
+    constexpr int spare_count = 3;
     constexpr int lines = 160;
     constexpr int past = 32;
     constexpr int right_wall = 104;
@@ -60,7 +62,8 @@ namespace
     constexpr bn::color white(31, 31, 31);
     constexpr bn::color red(31, 0, 2);
     constexpr bn::color lilac(26, 20, 31);
-    constexpr bn::color healing(24, 31, 14);
+    constexpr bn::color green(20, 31, 14);
+    constexpr bn::color blue(4, 10, 31);
 
     // Palettes run from dark to bright: one for figures that flash, one for the images a runner leaves behind
     struct Colors
@@ -85,32 +88,57 @@ namespace
     constexpr bn::sprite_palette_item white_palette(white_colors.values, bn::bpp_mode::BPP_4);
     constexpr bn::sprite_palette_item ghost_palette(ghost_colors.values, bn::bpp_mode::BPP_4);
 
-    enum Effect { time_stop, shock_wave, light_pillar, after_images, ghost_shots, rainbow, growing, heavy_hit,
-                  blood_pulse, bouncing, light_cone, shimmer, mosaic, effect_count };
+    constexpr int most_variants = 6;
 
-    struct Entry
+    struct Technique
     {
         const char* name;
-        const char* item;
-        int frames;
+        const char* hint;
+        const char* variants[most_variants];
     };
 
-    constexpr Entry entries[] = {
-        { "Zeit steht still", "Räucherwerk", 240 },
-        { "Druckwelle", "Schädelglocke", 110 },
-        { "Lichtsäule", "Heilkräuter", 130 },
-        { "Nachbilder", "Siebenmeilen-Sneaker", 100000 },
-        { "Geisterspur", "Geisterpfeil", 80 },
-        { "Regenbogen", "Zauberkasten", 100000 },
-        { "Wachsen", "Zauberbohne", 200 },
-        { "Wuchttreffer", "Kastanie", 110 },
-        { "Blutpuls", "Blutnadel", 64 },
-        { "Gummiball", "Hüpfball", 100000 },
-        { "Lichtkegel", "kein Item: Bosse, Schwelle", 100000 },
-        { "Flimmern", "kein Item: Zisterne", 100000 },
-        { "Mosaik", "kein Item: Etagenwechsel", 110 },
+    enum { palettes, transparency, windows, turning, line_shift, line_colour, mosaic, brightness, camera_and_time,
+           technique_count };
+
+    constexpr Technique techniques[] = {
+        { "Farbpalette", "Nur die Farbtabelle ändert sich",
+          { "Grau", "Umgekehrt", "Farbkreis, alles", "Farbkreis, nur Spieler", "Rot einfärben", "Weißer Blitz" } },
+        { "Halbtransparenz", "Eine Stärke für das ganze Bild",
+          { "Nachbilder", "Spieler als Geist", "Farbige Folie", "Stärke 25 %", "Stärke wechselt" } },
+        { "Fenster", "Eine Form schneidet Ebenen aus",
+          { "Lichtkreis", "Lichtkegel nach vorn", "Ring", "Säule", "Schwarze Blende" } },
+        { "Drehen und Skalieren", "Nur Figuren, nicht der Raum",
+          { "Wachsen", "Drehen", "Quetschen", "Umklappen", "Schräg ziehen" } },
+        { "Zeilen verschieben", "Nur der Raum, Figuren stehen fest",
+          { "Sanfte Welle", "Starke Welle", "Hitze, senkrecht", "Zittern", "Riss" } },
+        { "Farbe pro Zeile", "160 Farben mit einer Palettenfarbe",
+          { "Abendlicht", "Glut von unten", "Regenbogen", "Bunter Lichtkreis" } },
+        { "Mosaik", "Raum und Figuren getrennt regelbar",
+          { "Alles", "Nur der Raum", "Nur Figuren", "Nur waagrecht" } },
+        { "Hell und dunkel", "Schließt Halbtransparenz aus",
+          { "Abdunkeln", "Aufhellen", "Verlauf pro Zeile", "Lichtband" } },
+        { "Kamera und Zeit", "Fast ohne Rechenzeit",
+          { "Wackeln", "Treffer mit Stopp", "Zeitlupe" } },
     };
-    static_assert(sizeof(entries) / sizeof(entries[0]) == effect_count);
+    static_assert(sizeof(techniques) / sizeof(techniques[0]) == technique_count);
+
+    [[nodiscard]] int variants_of(int technique)
+    {
+        int count = 0;
+
+        while(count < most_variants && techniques[technique].variants[count])
+        {
+            ++count;
+        }
+
+        return count;
+    }
+
+    // The variant shown, as one number
+    [[nodiscard]] constexpr int show(int technique, int variant)
+    {
+        return technique * 8 + variant;
+    }
 
     // As in the game: Butano's font with the German letters it lacks
     constexpr bn::utf8_character letters[] = {
@@ -183,6 +211,8 @@ namespace
     BN_DATA_EWRAM Line outer_ends[lines];
     BN_DATA_EWRAM Line inner_ends[lines];
     BN_DATA_EWRAM bn::fixed shifts[lines];
+    BN_DATA_EWRAM bn::color colors[lines];
+    BN_DATA_EWRAM bn::blending_fade_alpha alphas[lines];
 
     struct Zombie
     {
@@ -248,12 +278,14 @@ namespace
                 _spare.push_back(make(bn::sprite_items::shot));
             }
 
-            start(0);
+            start(0, 0);
         }
 
-        void start(int effect)
+        void start(int technique, int variant)
         {
-            _effect = effect;
+            _technique = technique;
+            _shown = technique < 0 ? -1 : show(technique, variant);
+            _variant = variant;
             _t = 0;
             clean();
             _x = -60;
@@ -263,36 +295,42 @@ namespace
 
             for(int i = 0; i < past; ++i)
             {
-                _past[i] = { _x, _y, 0, false };
+                _past[i] = { _x, _y, 12, false };
             }
 
             _label.clear();
 
-            if(effect >= 0)
+            if(technique >= 0)
             {
-                const Entry& entry = entries[effect];
-                bn::string<48> title = bn::to_string<48>(effect + 1);
+                const Technique& entry = techniques[technique];
+                bn::string<64> title("< L   ");
+                title += bn::to_string<4>(technique + 1);
                 title += "/";
-                title += bn::to_string<4>(int(effect_count));
+                title += bn::to_string<4>(int(technique_count));
                 title += "  ";
                 title += entry.name;
+                title += "   R >";
                 _text.generate(0, -70, title, _label);
-                _text.generate(0, 56, entry.item, _label);
+                title = "A: ";
+                title += bn::to_string<4>(variant + 1);
+                title += "/";
+                title += bn::to_string<4>(variants_of(technique));
+                title += "  ";
+                title += entry.variants[variant];
+                _text.generate(0, 55, title, _label);
+                _text.generate(0, 71, entry.hint, _label);
             }
-
-            _text.generate(0, 71, "L/R: Effekt   A: nochmal   B: ohne", _label);
         }
 
         void update()
         {
             if(bn::keypad::r_pressed() || bn::keypad::l_pressed())
             {
-                start((_effect + (bn::keypad::r_pressed() ? 1 : effect_count - 1)) % effect_count);
+                start((_technique + (bn::keypad::r_pressed() ? 1 : technique_count - 1)) % technique_count, 0);
             }
-            else if(bn::keypad::a_pressed() || ( _effect >= 0 && _t >= entries[_effect].frames))
+            else if(bn::keypad::a_pressed())
             {
-                _t = 0;
-                clean();
+                start(_technique, (_variant + 1) % variants_of(_technique));
             }
 
             ++_clock;
@@ -304,19 +342,20 @@ namespace
                 _t = 0;
             }
 
-            const bool frozen = ! _off && ((_effect == time_stop && _t < 190) ||
-                                           (_effect == heavy_hit && _t >= 30 && _t < 36));
-            move_player(frozen && _effect == heavy_hit);
+            const int hit = _t % 120;
+            const bool frozen = ! _off && ((_shown == show(camera_and_time, 1) && hit >= 30 && hit < 40) ||
+                                           (_shown == show(camera_and_time, 2) && _t % 180 < 120 && _t % 4));
+            move_player(frozen);
             move_zombies(frozen);
 
-            if(! _off)
+            if(! _off && _shown >= 0)
             {
                 play();
                 ++_t;
             }
         }
 
-        [[nodiscard]] int effect() const { return _effect; }
+        [[nodiscard]] int shown() const { return _shown; }
         [[nodiscard]] int time() const { return _t; }
 
     private:
@@ -334,23 +373,21 @@ namespace
         bn::sprite_ptr _player;
         bn::sprite_ptr _shadow;
         bn::sprite_text_generator _text;
-        bn::vector<bn::sprite_ptr, 80> _label;
+        bn::vector<bn::sprite_ptr, 90> _label;
         bn::vector<Zombie, zombie_count> _zombies;
         bn::vector<bn::sprite_ptr, 5> _things;
         bn::vector<bn::sprite_ptr, spare_count> _spare;
         bn::optional<bn::rect_window_boundaries_hbe_ptr> _outer;
         bn::optional<bn::rect_window_boundaries_hbe_ptr> _inner;
         bn::optional<bn::regular_bg_position_hbe_ptr> _waves;
+        bn::optional<bn::bg_palette_color_hbe_ptr> _line_colors;
+        bn::optional<bn::blending_fade_alpha_hbe_ptr> _line_alphas;
         Moment _past[past];
         bn::fixed _x;
         bn::fixed _y;
-        bn::fixed _ball_x;
-        bn::fixed _ball_y;
-        bn::fixed _ball_dx;
-        bn::fixed _ball_dy;
-        int _squash = 0;
-        bool _squash_wide = false;
-        int _effect = 0;
+        int _technique = 0;
+        int _variant = 0;
+        int _shown = 0;
         int _t = 0;
         int _clock = 0;
         int _idle = 0;
@@ -369,6 +406,11 @@ namespace
             _outer.reset();
             _inner.reset();
             _waves.reset();
+            _line_colors.reset();
+            _line_alphas.reset();
+            bn::blending::set_fade_alpha(0);
+            bn::blending::set_transparency_alpha(0.5);
+            _room.set_blending_enabled(false);
             _overlay.set_visible(false);
             _camera.set_position(0, 0);
             bn::bgs_mosaic::set_stretch(0);
@@ -381,64 +423,66 @@ namespace
                 window.set_boundaries(0, 0, 0, 0);
             }
 
-            grey(0);
-            bn::bg_palette_ptr room = _room.palette();
-            room.set_fade(white, 0);
-            bn::sprite_palette_ptr palette = bn::sprite_items::player.palette_item().create_palette();
-            _player.set_palette(palette);
-            palette.set_hue_shift_intensity(0);
-            palette.set_fade(red, 0);
-            _player.set_bg_priority(3);
+            const auto plain = [](auto palette)
+            {
+                palette.set_grayscale_intensity(0);
+                palette.set_hue_shift_intensity(0);
+                palette.set_inverted(false);
+                palette.set_fade(white, 0);
+            };
+            all_palettes(plain);
+            _player.set_blending_enabled(false);
+            _player.set_shear(0);
             _player.set_scale(1);
+            _player.set_rotation_angle(0);
             _shadow.set_scale(1);
+
+            for(Zombie& zombie : _zombies)
+            {
+                zombie.sprite.set_shear(0);
+                zombie.sprite.set_scale(1);
+                zombie.sprite.set_rotation_angle(0);
+            }
 
             for(bn::sprite_ptr& sprite : _spare)
             {
                 sprite.set_item(bn::sprite_items::shot);
                 sprite.set_visible(false);
-                sprite.set_bg_priority(3);
                 sprite.set_blending_enabled(false);
                 sprite.set_scale(1);
-                sprite.set_rotation_angle(0);
                 sprite.set_z_order(-100);
             }
-
-            _ball_x = -40;
-            _ball_y = 20;
-            _ball_dx = 2.2;
-            _ball_dy = -1.6;
-            _squash = 0;
         }
 
-        // All but the player and the text
-        void grey(bn::fixed intensity)
+        // The room's palette and those of the figures and things, not the text's
+        template<typename Change>
+        void all_palettes(const Change& change)
         {
-            bn::bg_palette_ptr room = _room.palette();
-            room.set_grayscale_intensity(intensity);
+            change(_room.palette());
+            change(_player.palette());
 
             for(Zombie& zombie : _zombies)
             {
-                bn::sprite_palette_ptr palette = zombie.sprite.palette();
-                palette.set_grayscale_intensity(intensity);
+                change(zombie.sprite.palette());
             }
 
             for(bn::sprite_ptr& thing : _things)
             {
-                bn::sprite_palette_ptr palette = thing.palette();
-                palette.set_grayscale_intensity(intensity);
+                change(thing.palette());
             }
         }
 
         void move_player(bool frozen)
         {
-            const bool fast = _effect == after_images && ! _off;
+            const bool fast = _shown == show(transparency, 0) && ! _off;
             const bn::fixed speed = fast ? 2.4 : 1.2;
             bn::fixed dx = bn::keypad::right_held() - bn::keypad::left_held();
             bn::fixed dy = bn::keypad::down_held() - bn::keypad::up_held();
             _idle = dx != 0 || dy != 0 ? 0 : _idle + 1;
 
             // Without a direction the player walks alone where the effect needs it
-            if(_idle > 60 && (_effect == after_images || _effect == light_cone))
+            if(_idle > 60 && ! frozen && (_technique == transparency || _technique == windows ||
+                                             _shown == show(line_colour, 3) || _shown == show(camera_and_time, 2)))
             {
                 dx = _left ? -1 : 1;
                 dy = (8 + wave(_clock, 180) * 20 - _y) / 16;
@@ -519,103 +563,131 @@ namespace
             _overlay.set_visible(true);
         }
 
+        // Lets both windows follow the given circles
+        void follow(bool two)
+        {
+            if(_t)
+            {
+                _inner->reload_deltas_ref();
+
+                if(two)
+                {
+                    _outer->reload_deltas_ref();
+                }
+
+                return;
+            }
+
+            bn::rect_window inside = bn::rect_window::internal();
+            inside.set_boundaries(-80, 0, 80, 0);
+            _inner = bn::rect_window_boundaries_hbe_ptr::create_horizontal(inside, inner_ends);
+
+            if(two)
+            {
+                bn::rect_window around = bn::rect_window::external();
+                around.set_boundaries(-80, 0, 80, 0);
+                _outer = bn::rect_window_boundaries_hbe_ptr::create_horizontal(around, outer_ends);
+            }
+        }
+
+        void shift_lines(bool upright)
+        {
+            if(_t)
+            {
+                _waves->reload_deltas_ref();
+            }
+            else
+            {
+                _waves = upright ? bn::regular_bg_position_hbe_ptr::create_vertical(_room, shifts) :
+                                   bn::regular_bg_position_hbe_ptr::create_horizontal(_room, shifts);
+            }
+        }
+
+        void color_lines()
+        {
+            if(_t)
+            {
+                _line_colors->reload_colors_ref();
+            }
+            else
+            {
+                light(black);
+                _line_colors = bn::bg_palette_color_hbe_ptr::create(_overlay.palette(), 1, colors);
+            }
+        }
+
+        // Darkens or lightens the room; half transparent things cannot be shown meanwhile
+        void fade_room(bool to_black, bn::fixed alpha)
+        {
+            if(! _t)
+            {
+                bn::blending::set_transparency_alpha(1);
+                bn::blending::set_fade_color(to_black ? bn::blending::fade_color_type::BLACK :
+                                                        bn::blending::fade_color_type::WHITE);
+                _room.set_blending_enabled(true);
+            }
+
+            bn::blending::set_fade_alpha(alpha);
+        }
+
+        void fade_lines()
+        {
+            if(_t)
+            {
+                _line_alphas->reload_alphas_ref();
+            }
+            else
+            {
+                _line_alphas = bn::blending_fade_alpha_hbe_ptr::create(alphas);
+            }
+        }
+
+        [[nodiscard]] static bn::color rainbow(int step)
+        {
+            const int part = step % 96;
+            const int up = part % 32;
+            return part < 32 ? bn::color(31 - up, up, 0) : part < 64 ? bn::color(0, 31 - up, up) : bn::color(up, 0, 31 - up);
+        }
+
         void play()
         {
             bn::rect_window inside = bn::rect_window::internal();
             bn::rect_window around = bn::rect_window::external();
             bn::window outside = bn::window::outside();
-            bn::bg_palette_ptr room = _room.palette();
-            bn::sprite_palette_ptr palette = _player.palette();
             const bn::fixed_point middle(_x, _y - 8);
+            const bn::fixed swing = (1 - bn::degrees_lut_cos(bn::fixed(_t % 120 * 3))) / 2;     // 0 to 1 and back in 2 s
 
-            switch(_effect)
+            switch(_shown)
             {
-            case time_stop:
-                if(_t <= 20)
-                {
-                    grey(bn::fixed(_t) / 20);
-                }
-                else if(_t >= 190 && _t <= 210)
-                {
-                    grey(bn::fixed(210 - _t) / 20);
-                }
+            case show(palettes, 0):
+                all_palettes([&](auto palette) { palette.set_grayscale_intensity(swing); });
                 break;
 
-            case shock_wave:
-                if(_t == 0)
-                {
-                    light(lilac);
-                    outside.set_show_bg(_overlay, false);
-                    inside.set_show_bg(_overlay, false);
-                    inside.set_boundaries(-80, 0, 80, 0);
-                    around.set_boundaries(-80, 0, 80, 0);
-                    circle(outer_ends, middle, 1);
-                    circle(inner_ends, middle, 1);
-                    _outer = bn::rect_window_boundaries_hbe_ptr::create_horizontal(around, outer_ends);
-                    _inner = bn::rect_window_boundaries_hbe_ptr::create_horizontal(inside, inner_ends);
-                }
-                else if(_t < 44)
-                {
-                    const int radius = _t * 5;
-                    circle(outer_ends, middle, radius);
-                    circle(inner_ends, middle, bn::max(radius - 6 - _t / 3, 1));
-                    _outer->reload_deltas_ref();
-                    _inner->reload_deltas_ref();
-
-                    for(Zombie& zombie : _zombies)
-                    {
-                        const bn::fixed distance = zombie.sprite.x() - _x;
-
-                        if(bn::abs(distance) >= radius - 5 && bn::abs(distance) < radius)
-                        {
-                            zombie.push = distance > 0 ? 32 : -32;
-                            zombie.white = 6;
-                        }
-                    }
-                }
-                else if(_t == 44)
-                {
-                    _outer.reset();
-                    _inner.reset();
-                    _overlay.set_visible(false);
-                }
-
-                shake(14 - _t);
+            case show(palettes, 1):
+                all_palettes([&](auto palette) { palette.set_inverted(_t % 120 < 60); });
                 break;
 
-            case light_pillar:
+            case show(palettes, 2):
+                all_palettes([&](auto palette) { palette.set_hue_shift_intensity(bn::fixed(_t % 180) / 180); });
+                break;
+
+            case show(palettes, 3):
             {
-                const int width = _t < 10 ? _t * 2 : _t < 70 ? 18 + _t % 4 / 2 : 20 - (_t - 70) * 2;
-
-                if(_t == 0)
-                {
-                    light(healing);
-                    _player.set_bg_priority(1);
-                    outside.set_show_bg(_overlay, false);
-                }
-
-                inside.set_boundaries(-80, _x - bn::max(width, 0), _y + 3, _x + bn::max(width, 0));
-                _overlay.set_visible(width > 0);
-
-                for(int i = 0; i < 3; ++i)
-                {
-                    const int age = _t - 12 - i * 14;
-                    bn::sprite_ptr& heart = _spare[i];
-
-                    if(age == 0)
-                    {
-                        heart.set_item(bn::sprite_items::pickup, 1);
-                        heart.set_bg_priority(1);
-                    }
-
-                    heart.set_visible(age >= 0 && age < 45);
-                    heart.set_position(_x + (i - 1) * 9 + wave(age + 100, 40) * 3, _y - 14 - bn::max(age, 0));
-                }
+                bn::sprite_palette_ptr palette = _player.palette();
+                palette.set_hue_shift_intensity(bn::fixed(_t % 90) / 90);
                 break;
             }
 
-            case after_images:
-                for(int i = 0; i < 3; ++i)
+            case show(palettes, 4):
+                all_palettes([&](auto palette) { palette.set_fade(red, swing / 2); });
+                break;
+
+            case show(palettes, 5):
+                all_palettes([&](auto palette) { palette.set_fade(white, bn::fixed(bn::max(20 - _t % 120, 0)) / 25); });
+                break;
+
+            case show(transparency, 0):
+                for(int i = 0; i < spare_count; ++i)
                 {
                     bn::sprite_ptr& ghost = _spare[i];
 
@@ -633,173 +705,272 @@ namespace
                 }
                 break;
 
-            case ghost_shots:
-                for(int i = 0; i < 9; ++i)
+            case show(transparency, 1):
+                _player.set_blending_enabled(true);
+                break;
+
+            case show(transparency, 2):
+                light(_t % 240 < 80 ? blue : _t % 240 < 160 ? green : red);
+                break;
+
+            case show(transparency, 3):
+                _player.set_blending_enabled(true);
+                light(blue);
+                bn::blending::set_transparency_alpha(0.25);
+                break;
+
+            case show(transparency, 4):
+                _player.set_blending_enabled(true);
+                light(blue);
+                bn::blending::set_transparency_alpha(swing);
+                break;
+
+            case show(windows, 0):
+                circle(inner_ends, middle, 44 + (_clock / 6 % 5 == 0));
+                light(black);
+                inside.set_show_bg(_overlay, false);
+                follow(false);
+                break;
+
+            case show(windows, 1):
+            {
+                constexpr int reach = 110;
+                light(black);
+                inside.set_show_bg(_overlay, false);
+                around.set_show_bg(_overlay, false);
+                circle(inner_ends, middle, 16);
+                circle(outer_ends, middle, reach);
+
+                for(int i = 0; i < lines; ++i)
                 {
-                    bn::sprite_ptr& sprite = _spare[i];
-                    const int age = _t - i * 2;
-                    const bn::fixed x = _x + 10 + age * 3;
+                    const int away = bn::abs(i - lines / 2 - middle.y().integer());
+                    const bn::fixed near = away * 2 - 8;
+                    Line& line = outer_ends[i];
 
-                    if(_t == 0)
+                    if(near >= reach - away / 2)
                     {
-                        sprite.set_blending_enabled(i);
-                        sprite.set_z_order(-100 + i);
+                        line = Line(0, 0);
                     }
-
-                    sprite.set_visible(age >= 0 && x < 118);
-                    sprite.set_position(bn::min(x, bn::fixed(118)), _y - 10 + (i ? wave(bn::max(age, 0) * 12 + i * 20, 120) * i / 3 : bn::fixed(0)));
+                    else if(_left)
+                    {
+                        line.second = bn::max(line.first, bn::clamp(_x - near, bn::fixed(-120), bn::fixed(120)));
+                    }
+                    else
+                    {
+                        line.first = bn::min(line.second, bn::clamp(_x + near, bn::fixed(-120), bn::fixed(120)));
+                    }
                 }
+
+                follow(true);
+                break;
+            }
+
+            case show(windows, 2):
+            {
+                const int radius = 2 + _t % 60 * 3;
+                light(lilac);
+                outside.set_show_bg(_overlay, false);
+                inside.set_show_bg(_overlay, false);
+                circle(outer_ends, middle, radius);
+                circle(inner_ends, middle, bn::max(radius - 12, 1));
+                follow(true);
+                break;
+            }
+
+            case show(windows, 3):
+            {
+                const int width = 2 + (swing * 18).integer();
+                light(green);
+                outside.set_show_bg(_overlay, false);
+                inside.set_boundaries(-80, _x - width, _y + 3, _x + width);
+                break;
+            }
+
+            case show(windows, 4):
+                circle(inner_ends, middle, 1 + ((1 - swing) * 150).integer());
+                outside.set_show_bg(_room, false);
+                outside.set_show_sprites(false);
+                follow(false);
+                break;
+
+            case show(turning, 0):
+            {
+                const bn::fixed size = 1 + swing;
+                _player.set_scale(size);
+                _shadow.set_scale(size);
+                _player.set_y(_y - 12 * size);
+                break;
+            }
+
+            case show(turning, 1):
+                _player.set_rotation_angle(_t * 6 % 360);
 
                 for(Zombie& zombie : _zombies)
                 {
-                    if(_spare[0].visible() && bn::abs(zombie.sprite.x() - _spare[0].x()) < 2)
-                    {
-                        zombie.white = 7;
-                    }
+                    zombie.sprite.set_rotation_angle(360 - _t * 3 % 360);
                 }
                 break;
 
-            case rainbow:
-                palette.set_hue_shift_intensity(bn::fixed(_t % 90) / 90);
-                break;
-
-            case growing:
+            case show(turning, 2):
             {
-                constexpr bn::fixed large = 1.5;
-                bn::fixed scale = 1;
-
-                if(_t < 40)
-                {
-                    scale = 1 + (large - 1) * _t / 40 + wave(_t, 14) / 8;
-                }
-                else if(_t < 150)
-                {
-                    scale = large;
-                }
-                else
-                {
-                    scale = bn::max(large - (large - 1) * (_t - 150) / 20, bn::fixed(1));
-                }
-
-                _player.set_scale(scale);
-                _shadow.set_scale(scale);
-                _player.set_y(_y - 12 * scale);
+                const bn::fixed press = wave(_t, 40) * bn::fixed(0.3);
+                _player.set_scale(1 - press, 1 + press);
+                _player.set_y(_y - 12 - 12 * press);
                 break;
             }
 
-            case heavy_hit:
+            case show(turning, 3):
             {
+                // A scale of 0 is not allowed: the edge stays a line
+                const bn::fixed side = bn::degrees_lut_cos(bn::fixed(_t * 4 % 360));
+                _player.set_horizontal_scale(bn::max(bn::abs(side), bn::fixed(0.1)));
+                _player.set_horizontal_flip(side < 0);
+                break;
+            }
+
+            case show(turning, 4):
+                _player.set_horizontal_shear(wave(_t, 90) / 2);
+
+                for(Zombie& zombie : _zombies)
+                {
+                    zombie.sprite.set_horizontal_shear(wave(_t, 60) / 2);
+                }
+                break;
+
+            case show(line_shift, 0):
+            case show(line_shift, 1):
+            case show(line_shift, 2):
+                for(int i = 0; i < lines; ++i)
+                {
+                    shifts[i] = bn::degrees_lut_sin(bn::fixed((i * 6 + _t * 4) % 360)) * (_variant == 1 ? 10 : 2);
+                }
+
+                shift_lines(_variant == 2);
+                break;
+
+            case show(line_shift, 3):
+                for(int i = 0; i < lines; ++i)
+                {
+                    shifts[i] = _t % 60 < 30 ? (i * 7919 / 13 + _t * 31) % 9 - 4 : 0;
+                }
+
+                shift_lines(false);
+                break;
+
+            case show(line_shift, 4):
+                for(int i = 0; i < lines; ++i)
+                {
+                    shifts[i] = i < lines / 2 ? swing * 24 : -swing * 24;
+                }
+
+                shift_lines(false);
+                break;
+
+            case show(line_colour, 0):
+                for(int i = 0; i < lines; ++i)
+                {
+                    colors[i] = bn::color(8 + i * 23 / lines, 4 + i * 12 / lines, 24 - i * 20 / lines);
+                }
+
+                color_lines();
+                break;
+
+            case show(line_colour, 1):
+                for(int i = 0; i < lines; ++i)
+                {
+                    const int heat = bn::clamp((i - 60) / 3 + (wave(_t + i / 2, 60) * 3).integer(), 0, 31);
+                    colors[i] = bn::color(heat, heat / 3, 0);
+                }
+
+                color_lines();
+                break;
+
+            case show(line_colour, 2):
+            case show(line_colour, 3):
+                for(int i = 0; i < lines; ++i)
+                {
+                    colors[i] = rainbow(i + _t);
+                }
+
+                color_lines();
+
+                if(_variant == 3)
+                {
+                    outside.set_show_bg(_overlay, false);
+                    circle(inner_ends, middle, 44);
+                    follow(false);
+                }
+                break;
+
+            case show(mosaic, 0):
+                bn::bgs_mosaic::set_stretch(swing);
+                bn::sprites_mosaic::set_stretch(swing);
+                break;
+
+            case show(mosaic, 1):
+                bn::bgs_mosaic::set_stretch(swing);
+                break;
+
+            case show(mosaic, 2):
+                bn::sprites_mosaic::set_stretch(swing);
+                break;
+
+            case show(mosaic, 3):
+                bn::bgs_mosaic::set_horizontal_stretch(swing);
+                bn::sprites_mosaic::set_horizontal_stretch(swing);
+                break;
+
+            case show(brightness, 0):
+            case show(brightness, 1):
+                fade_room(_variant == 0, swing);
+                break;
+
+            case show(brightness, 2):
+                for(int i = 0; i < lines; ++i)
+                {
+                    alphas[i].set_value(bn::fixed(i) / lines);
+                }
+
+                fade_room(true, 1);
+                fade_lines();
+                break;
+
+            case show(brightness, 3):
+                for(int i = 0; i < lines; ++i)
+                {
+                    const int away = bn::abs(i - (_t * 2 % 220 - 30));
+                    alphas[i].set_value(bn::fixed(bn::max(24 - away, 0)) / 40);
+                }
+
+                fade_room(false, 1);
+                fade_lines();
+                break;
+
+            case show(camera_and_time, 0):
+                shake(24 - _t % 60);
+                break;
+
+            case show(camera_and_time, 1):
+            {
+                const int hit = _t % 120;
                 Zombie& zombie = _zombies[0];
                 bn::sprite_ptr& shot = _spare[0];
+                shot.set_visible(hit < 30);
+                shot.set_scale(2);
 
-                if(_t < 30)
+                if(hit < 30)
                 {
                     const bn::fixed from = _x + 10;
-                    shot.set_position(from + (zombie.sprite.x() - 6 - from) * _t / 30, _y - 10);
-                    shot.set_scale(2);
-                    shot.set_visible(true);
+                    shot.set_position(from + (zombie.sprite.x() - 6 - from) * hit / 30, _y - 10);
                 }
-                else if(_t == 30)
+                else if(hit == 30)
                 {
-                    shot.set_visible(false);
                     zombie.push = 42;
-                    zombie.white = 10;
+                    zombie.white = 8;
                     zombie.sprite.set_palette(white_palette);
                 }
 
-                if(_t >= 30 && _t <= 40)
-                {
-                    room.set_fade(white, bn::fixed(40 - _t) / 20);
-                }
-
-                shake(_t < 30 ? 0 : 50 - _t);
-                break;
-            }
-
-            case blood_pulse:
-            {
-                const int beat = _t < 16 ? 16 - _t : _t < 40 ? 40 - _t : 0;
-                room.set_fade(red, bn::fixed(beat) / 100);
-                palette.set_fade(red, bn::fixed(beat) / 50);
-                break;
-            }
-
-            case bouncing:
-            {
-                bn::sprite_ptr& ball = _spare[0];
-
-                if(_t == 0)
-                {
-                    ball.set_item(bn::sprite_items::item_ball);
-                    ball.set_visible(true);
-                }
-
-                _ball_x += _ball_dx;
-                _ball_y += _ball_dy;
-
-                if(bn::abs(_ball_x) > right_wall)
-                {
-                    _ball_dx = _ball_x > 0 ? bn::fixed(-2.2) : bn::fixed(2.2);
-                    _squash = 12;
-                    _squash_wide = false;
-                }
-
-                if(_ball_y > lower_wall - 6 || _ball_y < upper_wall)
-                {
-                    _ball_dy = _ball_y > 0 ? bn::fixed(-1.6) : bn::fixed(1.6);
-                    _squash = 12;
-                    _squash_wide = true;
-                }
-
-                _squash = bn::max(_squash - 1, 0);
-                const bn::fixed more = 1 + bn::fixed(_squash) / 20;
-                const bn::fixed less = 1 - bn::fixed(_squash) / 24;
-                ball.set_scale(_squash_wide ? more : less, _squash_wide ? less : more);
-                ball.set_rotation_angle(_squash ? bn::fixed(0) : bn::fixed(_t * 9 % 360));
-                ball.set_position(_ball_x, _ball_y);
-                break;
-            }
-
-            case light_cone:
-            {
-                const int radius = 44 + (_clock / 6 % 5 == 0);
-                circle(inner_ends, middle, radius);
-
-                if(_t == 0)
-                {
-                    light(black);
-                    inside.set_show_bg(_overlay, false);
-                    inside.set_boundaries(-80, 0, 80, 0);
-                    _inner = bn::rect_window_boundaries_hbe_ptr::create_horizontal(inside, inner_ends);
-                }
-                else
-                {
-                    _inner->reload_deltas_ref();
-                }
-                break;
-            }
-
-            case shimmer:
-                for(int i = 0; i < lines; ++i)
-                {
-                    shifts[i] = bn::degrees_lut_sin(bn::fixed((i * 6 + _t * 4) % 360)) * 2;
-                }
-
-                if(_t == 0)
-                {
-                    _waves = bn::regular_bg_position_hbe_ptr::create_horizontal(_room, shifts);
-                }
-                else
-                {
-                    _waves->reload_deltas_ref();
-                }
-                break;
-
-            case mosaic:
-            {
-                const int size = _t < 30 ? _t : _t < 60 ? 60 - _t : 0;
-                bn::bgs_mosaic::set_stretch(bn::fixed(size) / 30);
-                bn::sprites_mosaic::set_stretch(bn::fixed(size) / 30);
+                shake(hit < 40 ? 0 : 54 - hit);
                 break;
             }
 
@@ -835,7 +1006,7 @@ namespace
         static int settled = 0;
         static int frames = 0;
         static int sum = 0;
-        const int slot = demo.effect() < 0 ? int(effect_count) : demo.effect();
+        const int slot = demo.shown() < 0 ? 72 : demo.shown();
         volatile int* values = probe + slot * 8;
         settled = slot == last ? settled + 1 : 0;
 
@@ -887,7 +1058,7 @@ int main()
 
 #ifdef PROBE
     int asked = -1;
-    demo.start(-1);
+    demo.start(-1, 0);
 #endif
 
     while(true)
@@ -896,7 +1067,7 @@ int main()
         if(probe_effect != asked)
         {
             asked = probe_effect;
-            demo.start(asked);
+            demo.start(asked < 0 ? -1 : asked / 8, asked < 0 ? 0 : asked % 8);
         }
 #endif
         demo.update();

@@ -2,6 +2,7 @@
 local frame, mask, frozen, last, missed = 0, 0, 0, -1, 0
 callbacks:add("frame", function()
     frame = frame + 1
+    if frame == 20 then emu:write32(wanted, 0) end
     if frame < 30 or frame > 20000 then return end
     if frame % 25 == 0 then
         mask = math.random(0, 15) << 4
