@@ -730,7 +730,7 @@ void View::_write_menu(const game::Game& game)
     _stage->named = -1;
     bn::core::update();
 
-    const bool debug = game.choice >= game::choice_boss;
+    const bool debug = game::debug_menu && game.choice >= game::choice_boss;
     const int level = game.choice - game::choice_floor;
     bn::string<16> floor("Etage wählen");
 
@@ -930,7 +930,6 @@ void View::_draw_room(const game::World& world)
         stage.room = world.room;
         stage.level = world.level;
         stage.drop_age = -60;
-        stage.boss.set_item(level_looks[world.level].boss);
         const bool flooded = _water.has_value();
 
         for(bn::sprite_ptr& sprite : stage.staffs)
@@ -970,6 +969,11 @@ void View::_draw_room(const game::World& world)
         {
             sprite.set_item(bn::sprite_items::zombie);
         }
+
+        // Hidden in all other rooms, the boss would hold on to a tenth of the video memory there
+        const bool boss_here = world.room == world.floor.boss;
+        stage.boss.set_item(boss_here ? level_looks[world.level].boss : bn::sprite_items::zombie);
+        stage.boss_shadow.set_item(boss_here ? bn::sprite_items::boss_shadow : bn::sprite_items::shadow);
 
         // The boss spits yellow, a mage shoots red
         for(int i = 0; i < game::max_enemy_shots; ++i)

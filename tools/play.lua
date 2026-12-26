@@ -308,15 +308,17 @@ local function on_frame()
     local fighters = select(3, nearest_enemy(px(at.player)))
     if quick == 0 and screen == 1 and int(at.transition) == 0 and not quick_done[level * 10 + int(at.room)] and
             fighters >= (int(at.room) == boss_room() and 4 or math.min(2 + (int(at.wave_left) > 0 and 1 or 0), 3)) then
-        -- A short pause in the fight of every room: its menu needs the most sprite tiles
+        -- A short pause in the fight of every room, through the debug menu and back: its texts need the most sprite tiles
         quick, quick_done[level * 10 + int(at.room)] = 1, true
         quick_count = quick_count + 1
     end
     if quick > 0 then
-        -- Down to its longest line
-        mask = (quick < 3 or quick > 24) and 1 << START or (quick // 2 == 4 or quick // 2 == 8) and 1 << DOWN or 0
-        if quick == 22 and level == 1 then shot("fight" .. int(at.room)) end
-        quick = quick < 26 and quick + 1 or 0
+        local keys = { START, UP, A, DOWN, DOWN, B, START }
+        mask = quick % 4 < 2 and 1 << keys[quick // 4 + 1] or 0
+        -- An item's text comes back as the menu goes
+        if quick == 24 then emu:write32(game + at.found_left, 120) end
+        if quick == 18 and level == 1 then shot("fight" .. int(at.room)) end
+        quick = quick < 27 and quick + 1 or 0
     elseif (screen == 1 and pause_frame < 5 and rooms_cleared() >= 4) or screen == 2 or screen == 3 then
         -- Pause in the middle of the run, look at the map, go back and reset the room
         pause_frame = pause_frame + 1
