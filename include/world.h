@@ -89,11 +89,6 @@ constexpr Rect well_blocks[] = { { 143, 28, 5, 25 }, { 172, 28, 6, 25 } };   // 
 constexpr int story_fade_frames = 30;
 constexpr int story_fall_fade_frames = 3 * 60;     // out of the fall
 constexpr int found_frames = 180;
-constexpr int use_count = 3;
-constexpr int incense_frames = 4 * 60;
-constexpr int bell_reach = 48;
-constexpr int bell_throw = 32;
-constexpr int bell_throw_frames = 12;              // 320 px/s in the original
 
 constexpr int max_enemies = 8;
 constexpr int max_shots = 12;
@@ -215,7 +210,6 @@ struct Enemy
     int hit_points;
     int timer;
     int flash;
-    int stunned;                                   // frames left of the incense
     int knockback;
     Vec knockback_direction;
     int attack;
@@ -258,7 +252,6 @@ struct Boss
     BossAttack attack;
     int timer;
     int flash;
-    int stunned;
     bool faces_left;
 };
 
@@ -307,6 +300,7 @@ public:
     int recharge;                                  // frames until the last staff is back, 0 while one is left
     Stats stats;
     unsigned items;                                // found in this run, as bits
+    Books books;
     Item found;                                    // the last one, named for a while
     PickupKind found_kind;                         // an item or a one-use item
     int found_left;
@@ -392,6 +386,7 @@ private:
     void _step_pickups();
     void _step_chest();
     void _use();
+    [[nodiscard]] bool _reroll();
     void _step_doors();
     [[nodiscard]] Item _draw_item();
     [[nodiscard]] PickupKind _draw_use();

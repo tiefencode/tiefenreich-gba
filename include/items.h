@@ -13,8 +13,6 @@ enum class Item : unsigned char
     bean,
     needle,
     box,
-    rate_book,
-    range_book,
     snake,
     ball,
     arrow,
@@ -42,7 +40,16 @@ struct Stats
     return 1u << int(item);
 }
 
+// How often the player read each spell book in a run
+struct Books
+{
+    int speed = 0;
+    int range = 0;
+    int damage = 0;
+    int rate = 0;
+};
+
 // Takes the found items as bits
-[[nodiscard]] Stats stats_of(unsigned items);
+[[nodiscard]] Stats stats_of(unsigned items, const Books& books = {});
 
 }

@@ -251,7 +251,7 @@ local helped = 0
 local stood, last_x, last_y = 0, 0, 0
 local last_missed, last_events = 0, 0
 -- The worst cases of the acceptance, forced or waited for: a blue wave of three with a mage, four slimelets with a ring, the fullest pause
-local FORCED = 1 << 8 | 1 << 9 | 1 << 10
+local FORCED = 1 << 8
 local most_enemies, seen_ring, pause_frame = 0, false, 0
 local quick, quick_done, quick_count = 0, {}, 0
 local function on_frame()
@@ -378,8 +378,9 @@ local function on_frame()
         -- The worst case of the acceptance: three staffs with a fan of far shots
         emu:write32(game + at.staffs_owned, 3)
         emu:write32(game + at.items, int(at.items) | FORCED)
-        emu:write32(game + at.stats + at.fire_interval, 48)
-        emu:write32(game + at.stats + at.range, 140 * 256)
+        -- and with every book read to the original's limits
+        emu:write32(game + at.stats + at.fire_interval, 20)
+        emu:write32(game + at.stats + at.range, 400 * 256)
         emu:write8(game + at.stats + at.fans, 1)
         if count >= 3 then shot("wave" .. room) end
         fighting = count > 0
@@ -485,19 +486,23 @@ local function on_frame()
         finish("stuck in room " .. int(at.room))
     end
     if screen == 1 and int(at.transition) == 0 and fighting then
-        -- A one-use item is always carried, and used now and then in the fight: the bell, the herbs, the incense
+        -- A one-use item is always carried, and used now and then in the fight, each of the six in turn
         local carried = emu:read8(game + at.carried)
         if carried == 0 then
             uses = uses + 1
-            local kind = 6 + uses % 3
-            emu:write8(game + at.carried, kind)
-            emu:write8(game + at.found_kind, kind)
+            emu:write8(game + at.carried, 6 + uses % 6)
+            emu:write8(game + at.found_kind, 6 + uses % 6)
             emu:write32(game + at.found_left, 180)
-        elseif frame % 300 == 0 then
+        elseif frame % 200 == 0 then
             mask = mask | 1 << R
-            if carried == 6 then emu:write32(game + at.hearts, 1) end
-        elseif frame % 300 == 8 then
-            shot("use" .. uses)
+            if carried == 10 then emu:write32(game + at.hearts, 1) end
+            local lying = game + room_field(int(at.room), at.loot)
+            if carried == 11 and emu:read8(lying) == 0 then
+                -- Something for the glass ball to change, under the player
+                emu:write8(lying, 1)
+                emu:write32(lying + at.pickup_position, int(at.player))
+                emu:write32(lying + at.pickup_position + 4, int(at.player + 4))
+            end
         end
     end
     emu:setKeys(mask)

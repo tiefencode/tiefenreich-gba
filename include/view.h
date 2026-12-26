@@ -53,8 +53,10 @@ private:
         bn::vector<bn::sprite_ptr, max_bursts> dust;
         bn::vector<bn::sprite_ptr, max_bursts * burst_splinters> splinters;
         bool globs[game::max_enemy_shots] = {};
+        int lying[game::max_loot] = { -1, -1, -1 }; // what each sprite of loot shows
         int room = -1;
         int named = -1;                            // the item whose text shows
+        bool effect_due = false;                   // its second line, a frame later
         int icons = -1;                            // the hearts and crystals that show
         int bursts = 0;
         int counts = -1;                           // the keys, hearts and one-use item that show

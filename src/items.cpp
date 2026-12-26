@@ -1,5 +1,7 @@
 #include "items.h"
 
+#include <algorithm>
+
 namespace game
 {
 
@@ -24,8 +26,6 @@ namespace
         { 0, 4, 0, 0, 1 },
         {},
         { 10, 4, 1, 20, 1 },
-        { 0, 0, 1, 0, 0 },
-        { 0, 0, 0, 20, 0 },
         {},
         {},
         {},
@@ -33,7 +33,7 @@ namespace
     };
 }
 
-Stats stats_of(unsigned items)
+Stats stats_of(unsigned items, const Books& books)
 {
     Effect sum = { 100, 14, 4, 100, 3 };
 
@@ -48,6 +48,12 @@ Stats stats_of(unsigned items)
             sum.hearts += effects[i].hearts;
         }
     }
+
+    // The original's books and limits: 10 % speed up to twice, 0.75 damage, half a shot more up to six per second
+    sum.speed = std::min(sum.speed + 10 * books.speed, 200);
+    sum.range = std::min(sum.range + 20 * books.range, 400);
+    sum.damage += 3 * books.damage;
+    sum.rate = std::min(sum.rate + books.rate, 12);
 
     const bool fans = items & bit(Item::snake);
     return {

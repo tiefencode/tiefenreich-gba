@@ -51,14 +51,15 @@
 #include "bn_sprite_items_item_arrow.h"
 #include "bn_sprite_items_item_ball.h"
 #include "bn_sprite_items_item_bean.h"
-#include "bn_sprite_items_item_bell.h"
+#include "bn_sprite_items_item_damage_book.h"
+#include "bn_sprite_items_item_glass_ball.h"
+#include "bn_sprite_items_item_speed_book.h"
 #include "bn_sprite_items_item_box.h"
 #include "bn_sprite_items_item_bread.h"
 #include "bn_sprite_items_item_chestnut.h"
 #include "bn_sprite_items_item_dried_meat.h"
 #include "bn_sprite_items_item_feather.h"
 #include "bn_sprite_items_item_herbs.h"
-#include "bn_sprite_items_item_incense.h"
 #include "bn_sprite_items_item_needle.h"
 #include "bn_sprite_items_item_range_book.h"
 #include "bn_sprite_items_item_rate_book.h"
@@ -177,15 +178,16 @@ namespace
         { bn::sprite_items::item_bean, "Zauberbohne", "Viel mehr Schaden, ein Herz mehr" },
         { bn::sprite_items::item_needle, "Blutnadel", "Anderthalbfacher Schaden" },
         { bn::sprite_items::item_box, "Zauberkasten", "Verbessert alles" },
-        { bn::sprite_items::item_rate_book, "Zauberbuch: Schneller Zaubern", "Schießt öfter" },
-        { bn::sprite_items::item_range_book, "Zauberbuch: Auf Distanz schießen", "Schüsse fliegen weiter" },
         { bn::sprite_items::item_snake, "Dreizüngige Schlange", "Schüsse fächern sich auf" },
         { bn::sprite_items::item_ball, "Hüpfball", "Schüsse prallen von Wänden ab" },
         { bn::sprite_items::item_arrow, "Geisterpfeil", "Schüsse durchdringen Gegner" },
         { bn::sprite_items::item_chestnut, "Kastanie", "Manche Schüsse treffen härter" },
-        { bn::sprite_items::item_herbs, "Heilkräuter", "R: Füllt alle Herzen" },
-        { bn::sprite_items::item_incense, "Räucherwerk", "R: Lähmt alle Gegner" },
-        { bn::sprite_items::item_bell, "Schädelglocke", "R: Stößt Gegner und Schüsse weg" },
+        { bn::sprite_items::item_speed_book, "Zauberbuch: Kunst des Laufens", "R: Etwas schneller" },
+        { bn::sprite_items::item_range_book, "Zauberbuch: Auf Distanz schießen", "R: Schüsse fliegen weiter" },
+        { bn::sprite_items::item_damage_book, "Zauberbuch: Schwer verletzen", "R: Mehr Schaden" },
+        { bn::sprite_items::item_rate_book, "Zauberbuch: Schneller zaubern", "R: Schießt öfter" },
+        { bn::sprite_items::item_herbs, "Heilkräuter im Glas", "R: Füllt alle Herzen" },
+        { bn::sprite_items::item_glass_ball, "Glaskugel", "R: Tauscht aus, was im Raum liegt" },
     };
     static_assert(sizeof(item_looks) / sizeof(item_looks[0]) == game::item_count + game::use_count);
 
@@ -193,7 +195,7 @@ namespace
     [[nodiscard]] int look_of(game::PickupKind kind, game::Item item)
     {
         return kind == game::PickupKind::item ? int(item) :
-               kind >= game::PickupKind::herbs ? game::item_count + int(kind) - int(game::PickupKind::herbs) : -1;
+               game::is_use(kind) ? game::item_count + int(kind) - int(game::PickupKind::item) - 1 : -1;
     }
 
     [[nodiscard]] bn::fixed_point screen(const game::Vec& position, int lift = 0)
@@ -858,9 +860,10 @@ void View::_draw_room(const game::World& world)
         }
 
         // Hidden ones would hold on to the palettes of items from other rooms
-        for(bn::sprite_ptr& sprite : stage.loot)
+        for(int i = 0; i < game::max_loot; ++i)
         {
-            sprite.set_item(bn::sprite_items::pickup);
+            stage.loot[i].set_item(bn::sprite_items::pickup);
+            stage.lying[i] = -1;
         }
 
         for(bn::sprite_ptr& sprite : stage.enemies)
@@ -932,15 +935,23 @@ void View::_draw_room(const game::World& world)
     {
         const game::Pickup& pickup = room.loot[i];
         bn::sprite_ptr& sprite = stage.loot[i];
-        sprite.set_visible(pickup.kind != game::PickupKind::none);
+        const bool lies = pickup.kind != game::PickupKind::none;
+        const int item = look_of(pickup.kind, pickup.item);
+        const int lying = item >= 0 ? game::item_count + item : int(pickup.kind);
 
-        if(pickup.kind != game::PickupKind::none)
+        // An empty place gives back the palette of the item that lay there
+        if(lying != stage.lying[i])
         {
-            const int item = look_of(pickup.kind, pickup.item);
             const bn::sprite_item& look = item >= 0 ? item_looks[item].picture : bn::sprite_items::pickup;
-            sprite.set_position(screen(pickup.position, 4));
-            show_frame(sprite, look, item >= 0 ? 0 : int(pickup.kind) - 1);
+            stage.lying[i] = lying;
+            sprite.set_visible(lies);
+            show_frame(sprite, look, item >= 0 || ! lies ? 0 : int(pickup.kind) - 1);
             sprite.set_palette(look.palette_item());
+        }
+
+        if(lies)
+        {
+            sprite.set_position(screen(pickup.position, 4));
             sprite.set_z_order(depth_order(pickup.position, 3));
         }
     }
@@ -1130,7 +1141,7 @@ void View::_draw_enemies(const game::World& world)
 
         const bool slimelet = enemy.kind == game::EnemyKind::slimelet;
         sprite.set_position(screen(enemy.position, 12));
-        show_frame(sprite, item_of(enemy.kind), enemy_frame(enemy, enemy.stunned ? 0 : _clock + i * 7));
+        show_frame(sprite, item_of(enemy.kind), enemy_frame(enemy, _clock + i * 7));
         sprite.set_palette(palette_of(enemy));
         sprite.set_horizontal_flip(slimelet != (enemy.facing == game::Side::left));
         sprite.set_z_order(depth_order(enemy.position, game::enemy_half_height));
@@ -1156,7 +1167,7 @@ void View::_draw_boss(const game::World& world)
     if(shown)
     {
         stage.boss.set_position(screen(boss.position, 25));
-        show_frame(stage.boss, bn::sprite_items::boss, boss_frame(boss, boss.stunned ? 0 : _clock));
+        show_frame(stage.boss, bn::sprite_items::boss, boss_frame(boss, _clock));
         stage.boss.set_palette(boss.flash ? white_palette : bn::sprite_items::boss.palette_item());
         stage.boss.set_horizontal_flip(boss.faces_left);
         stage.boss.set_z_order(depth_order(boss.position, game::boss_half_height));
@@ -1280,16 +1291,22 @@ void View::_draw_status(const game::World& world)
 
     const int named = world.found_left ? look_of(world.found_kind, world.found) : -1;
 
+    // One line per frame, as text is costly in a fight
     if(named != stage.named)
     {
         stage.named = named;
+        stage.effect_due = named >= 0;
         stage.name.clear();
 
         if(named >= 0)
         {
             _text.generate(0, 54, item_looks[named].name, stage.name);
-            _text.generate(0, 70, item_looks[named].effect, stage.name);
         }
+    }
+    else if(stage.effect_due && named >= 0)
+    {
+        stage.effect_due = false;
+        _text.generate(0, 70, item_looks[named].effect, stage.name);
     }
 }
 

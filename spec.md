@@ -6,7 +6,7 @@ its boss, played in one go. Built in stages, each playable on its own.
 - **Stage 1** (approved 2026-12-25): the floor from title to ending, below.
 - **Stage 2** (approved 2026-12-26): a new run every time and more variety in
   the rooms, built in three parts, below.
-- **Stage 3** (approved 2026-12-26): the story, three one-use items and English
+- **Stage 3** (approved 2026-12-26): the story, one-use items and English
   texts, built in three parts, below.
 - **Later, in no stage yet:** light and lantern, status effects, coins and
   shop, hell and water temple.
@@ -397,8 +397,6 @@ comes filled.
 | Zauberbohne | damage +1, one more heart | original, without growing |
 | Blutnadel | damage x 1.5 | original, without Madness |
 | Zauberkasten | speed +10 %, damage +1, range +20 px, 0.5 shots per s more, one more heart | original, without Luck |
-| Zauberbuch: Schneller Zaubern | 0.5 shots per s more | original, there a consumable |
-| Zauberbuch: Auf Distanz schießen | range +20 px | original, there a consumable |
 | Dreizüngige Schlange | a fan of three shots 45° apart, half the fire rate | original |
 | Hüpfball | shots bounce off walls and high obstacles until their range ends | original, without the random angle |
 | Geisterpfeil | shots pass through enemies and hit each once | original |
@@ -440,17 +438,17 @@ comes filled.
 
 ## Stage 3
 
-The story, three one-use items and English texts. Stages 1 and 2 stay valid
+The story, one-use items and English texts. Stages 1 and 2 stay valid
 unless a line here changes them. Built in three parts, each playable and
 accepted on its own:
 
 - **3a, story:** three still pictures, the fall, and the well as the room a run
   starts in.
-- **3b, one-use items:** three items on R, after the changes to the waves.
+- **3b, one-use items:** six items on R, after the changes to the waves.
 - **3c, English texts:** last, so the texts of 3b are included.
 
 Left out on purpose: the camera moves over the original's pictures, crystal
-items charged by staffs, the stat books as one-use items.
+items charged by staffs.
 
 ### 3a: Story
 
@@ -494,21 +492,25 @@ items charged by staffs, the stat books as one-use items.
 
 ### 3b: One-use items
 
+The original's consumables. Its items charged by staffs (Räucherwerk,
+Schädelglocke) are no consumables and stay out, as do the books for Luck and
+Madness, which the port does not have.
+
 - **USE-1** The player shall carry at most one one-use item. It shows next to
   the keys. WHILE one is carried, another stays where it lies; the original
   swaps them.
 - **USE-2** WHEN the player presses R, the carried item shall take effect once
-  and be gone.
-- **USE-3** Chests and room rewards can hold one, each of the three with equal
+  and be gone. One that would do nothing is kept.
+- **USE-3** Chests and room rewards can hold one, each of the six with equal
   chance. They do not count as items found (ITEM-2) and can come again.
 - **USE-4** Heilkräuter shall fill all hearts. At full health R does nothing.
-- **USE-5** Räucherwerk shall stop all enemies in the room and the boss for
-  4 s: they neither move, attack nor hurt.
-- **USE-6** Schädelglocke shall throw all enemies near the player away, the
-  boss without the throw, and make enemy shots near the player vanish. The
-  original reflects the shots.
+- **USE-5** Each of the four spell books shall raise its value for the rest of
+  the run, every time one is read, up to the original's limits. The two books
+  that stage 2 had among the items are one-use items now, as in the original.
+- **USE-6** Glaskugel shall turn everything lying in the room into another of
+  its kind: items, one-use items, and pickups. Chests stay.
 - **USE-7** WHEN the player picks one up, its name and effect shall show as in
-  ITEM-3. A death shall take it.
+  ITEM-3. A death shall take it and what the books gave.
 
 ### 3c: English texts
 
@@ -526,8 +528,8 @@ items charged by staffs, the stat books as one-use items.
 | Open and locked chest: one-use item | 25 %, taken from the pickups | new; the original has 60 % |
 | Well: middle and radius of its floor | (160, 90), 62 px | original |
 | Well: height of its water on the walls, on the player | 9 px, 6 px | original, about |
-| Räucherwerk | 4 s | original |
-| Schädelglocke: reach, throw | 48 px, 32 px | original |
+| Spell books: speed, range, damage, fire rate | 10 %, 20 px, 0.75, half a shot per s | original |
+| Limits for speed, range, fire rate | twice, 400 px, 6 shots per s | original |
 
 ### Stage 3 acceptance
 

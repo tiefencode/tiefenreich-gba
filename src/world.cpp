@@ -492,6 +492,7 @@ void World::start(unsigned seed)
     events = 0;
     keys = first_keys;
     items = 0;
+    books = Books();
     found_left = 0;
     found_kind = PickupKind::item;
     carried = PickupKind::none;
@@ -1531,7 +1532,7 @@ void World::_check_cleared()
 
 PickupKind World::_draw_use()
 {
-    return PickupKind(int(PickupKind::herbs) + _random.draw(use_count));
+    return PickupKind(int(PickupKind::item) + 1 + _random.draw(use_count));
 }
 
 // Evenly from the items not drawn yet; far fewer lie on a floor than there are
@@ -1822,18 +1823,6 @@ void World::_step_enemy(int index)
         --enemy.flash;
     }
 
-    if(enemy.stunned && enemy.state != EnemyState::dying)
-    {
-        --enemy.stunned;
-
-        if(enemy.knockback && enemy.state == EnemyState::chasing)
-        {
-            --enemy.knockback;
-            _slide(enemy.position, enemy.knockback_direction, enemy_walk_half_width, enemy_walk_half_height);
-        }
-        return;
-    }
-
     if(enemy.attack)
     {
         --enemy.attack;
@@ -1926,7 +1915,6 @@ void World::_stand_up(Enemy& enemy)
     enemy.colour = _random.draw(100) < blue_again ? EnemyColour::blue : EnemyColour::none;
     enemy.hit_points = zombie_hit_points;
     enemy.knockback = 0;
-    enemy.stunned = 0;
     enemy.reload = mage_interval;
     enemy.way = {};
 }
@@ -2328,12 +2316,6 @@ void World::_step_boss()
         return;
     }
 
-    if(boss.stunned)
-    {
-        --boss.stunned;
-        return;
-    }
-
     const int staff = _target_of(boss.position);
     const Vec goal = staff >= 0 ? staffs[staff].position : player.position;
     boss.faces_left = goal.x < boss.position.x;
@@ -2563,13 +2545,16 @@ void World::_step_pickups()
             found_kind = PickupKind::item;
             found_left = found_frames;
             player.half_hearts -= stats.half_hearts;
-            stats = stats_of(items);
+            stats = stats_of(items, books);
             player.half_hearts += stats.half_hearts;
             break;
 
+        case PickupKind::speed_book:
+        case PickupKind::range_book:
+        case PickupKind::damage_book:
+        case PickupKind::rate_book:
         case PickupKind::herbs:
-        case PickupKind::incense:
-        case PickupKind::bell:
+        case PickupKind::glass_ball:
             if(carried != PickupKind::none)
             {
                 continue;
@@ -2629,6 +2614,37 @@ void World::_step_chest()
     }
 }
 
+// Each thing lying in the room becomes another of its kind; false if there is none
+bool World::_reroll()
+{
+    bool found_any = false;
+
+    for(Pickup& pickup : floor.rooms[room].loot)
+    {
+        const int kind = int(pickup.kind);
+
+        if(pickup.kind == PickupKind::none)
+        {
+            continue;
+        }
+
+        found_any = true;
+
+        if(pickup.kind == PickupKind::item)
+        {
+            _drawn |= bit(pickup.item);
+            pickup.item = _drawn == (1u << item_count) - 1 ? pickup.item : _draw_item();
+            continue;
+        }
+
+        const int first = int(is_use(pickup.kind) ? PickupKind::speed_book : PickupKind::half_heart);
+        const int count = is_use(pickup.kind) ? use_count : int(PickupKind::item) - first;
+        pickup.kind = PickupKind(first + (kind - first + 1 + _random.draw(count - 1)) % count);
+    }
+
+    return found_any;
+}
+
 void World::_use()
 {
     switch(carried)
@@ -2643,38 +2659,40 @@ void World::_use()
         events |= event_heal;
         break;
 
-    case PickupKind::incense:
-        for(Enemy& enemy : enemies)
+    case PickupKind::glass_ball:
+        if(! _reroll())
         {
-            enemy.stunned = fights(enemy) ? incense_frames : 0;
+            return;
         }
 
-        boss.stunned = boss.state == BossState::fighting ? incense_frames : 0;
-        events |= event_staff_charged;
+        events |= event_item_drops;
         break;
 
-    case PickupKind::bell:
-        for(Enemy& enemy : enemies)
-        {
-            if(enemy.state == EnemyState::chasing && distance_squared(player.position, enemy.position) <= bell_reach * bell_reach)
-            {
-                enemy.knockback = bell_throw_frames;
-                enemy.knockback_direction = towards(player.position, enemy.position, bell_throw * unit / bell_throw_frames);
-            }
-        }
+    case PickupKind::speed_book:
+        ++books.speed;
+        events |= event_pickup;
+        break;
 
-        for(EnemyShot& shot : enemy_shots)
-        {
-            shot.alive = shot.alive && distance_squared(player.position, shot.position) > bell_reach * bell_reach;
-        }
+    case PickupKind::range_book:
+        ++books.range;
+        events |= event_pickup;
+        break;
 
-        events |= event_staff_hit;
+    case PickupKind::damage_book:
+        ++books.damage;
+        events |= event_pickup;
+        break;
+
+    case PickupKind::rate_book:
+        ++books.rate;
+        events |= event_pickup;
         break;
 
     default:
         return;
     }
 
+    stats = stats_of(items, books);
     carried = PickupKind::none;
 }
 

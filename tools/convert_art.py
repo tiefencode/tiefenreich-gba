@@ -471,12 +471,7 @@ def main():
     dim = [[tuple(c // 3 for c in p) if p else None for p in row] for row in crystal]
     takes = [bar(16, n * 14 / 8, (200, 120, 255)) for n in range(9)]
     icons = hearts + drops + key + [crystal, dim]
-    # The one-use items, in the order of game::PickupKind, share it, as fights leave none to spare; the herbs count more to keep their colours
-    uses = {name: [halve_figure(read_png(assets / f"items/{file}.png"))]
-            for name, file in (("herbs", "glas_herbs"), ("incense", "smoking"), ("bell", "skull_bell"))}
-    palette = shared_palette([icons, takes, *uses.values(), uses["herbs"] * 8])
-    for name, picture in uses.items():
-        write_sprite(f"item_{name}", picture, (16, 16), palette)
+    palette = shared_palette([icons, takes])
     write_sprite("heart", hearts, (16, 16), palette)
     write_sprite("pickup", drops, (16, 16), palette)
     write_sprite("key", key, (16, 16), palette)
@@ -525,12 +520,22 @@ def main():
 
     # In the order of game::Item
     items = {"feather": "wind_feather", "sneakers": "sneaker", "dried_meat": "dried_meat", "stew": "broth", "bread": "bread",
-             "bean": "magic_bean", "needle": "needle", "box": "tv", "rate_book": "book_2", "range_book": "book_2",
+             "bean": "magic_bean", "needle": "needle", "box": "tv",
              "snake": "three_tounged_snake", "ball": "bouncy_ball_2", "arrow": "ghost_arrow", "chestnut": "chestnut"}
-    tints = {"rate_book": (1, 0.7, 0.4), "range_book": (0.59, 0.7, 1)}
     for name, file in items.items():
         picture = read_png(assets / f"items/{file}.png")
-        write_sprite(f"item_{name}", [halve_figure(tinted(picture, tints[name]) if name in tints else picture)], (16, 16))
+        write_sprite(f"item_{name}", [halve_figure(picture)], (16, 16))
+
+    # The one-use items, in the order of game::PickupKind, share one palette, as one may lie while another is carried
+    book = read_png(assets / "items/book_2.png")
+    uses = {f"{name}_book": [halve_figure(tinted(book, tint))]
+            for name, tint in (("speed", (1.15, 1.1, 0.3)), ("range", (0.45, 0.65, 1.2)), ("damage", (1.15, 0.35, 0.4)), ("rate", (1.25, 0.65, 0.2)))}
+    uses |= {name: [halve_figure(read_png(assets / f"items/{file}.png"))] for name, file in (("herbs", "glas_herbs"), ("glass_ball", "glass_ball"))}
+    # Each book keeps a light and a dark of its own colour, the rest is shared
+    covers = [quantise(histogram(p for row in uses[f"{name}_book"][0][3:12] for p in row), 4)[1:4:2] for name in ("speed", "range", "damage", "rate")]
+    palette = sum(covers, []) + quantise(histogram(p for frames in (uses["herbs"], uses["glass_ball"], uses["speed_book"]) for row in frames[0] for p in row), 7)
+    for name, picture in uses.items():
+        write_sprite(f"item_{name}", picture, (16, 16), palette)
 
     # The map's rooms: unknown, visited, the player's, and the mark for something left behind
     mark = [[None] * 32 for _ in range(32)]

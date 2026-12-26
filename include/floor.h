@@ -29,8 +29,15 @@ enum class Side : unsigned char { up, right, down, left };
 [[nodiscard]] Side opposite(Side side);
 [[nodiscard]] Vec outwards(Side side);
 
-// The last three are the one-use items
-enum class PickupKind : unsigned char { none, half_heart, heart, key, crystal, item, herbs, incense, bell };
+enum class PickupKind : unsigned char { none, half_heart, heart, key, crystal, item,
+                                       speed_book, range_book, damage_book, rate_book, herbs, glass_ball };
+
+constexpr int use_count = int(PickupKind::glass_ball) - int(PickupKind::item);
+
+[[nodiscard]] constexpr bool is_use(PickupKind kind)
+{
+    return kind > PickupKind::item;
+}
 
 struct Pickup
 {
