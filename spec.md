@@ -468,9 +468,11 @@ items charged by staffs, the stat books as one-use items.
   map shows no room before that.
 - **WELL-5** WHEN the player resets the room in the well, the player shall
   stand in its middle again.
-- **WELL-6** Water shall cover the well's floor up to the stairs: a second,
-  half transparent background between the room and the figures, moved only by
-  its palette. Leaving the well drops its picture and the water from memory.
+- **WELL-6** Water shall stand in the well: half transparent, a little up its
+  walls and over the lowest step, and up to the hips of the player, who is
+  drawn above it from there on. On the stairs the player is dry. It is a second
+  background moved only by its palette. Leaving the well drops its picture and
+  the water from memory.
 
 ### 3b: One-use items
 
@@ -505,6 +507,7 @@ items charged by staffs, the stat books as one-use items.
 | Room reward: nothing, one-use item | 15 %, 10 %; all others unchanged | new; nothing was 25 % |
 | Open and locked chest: one-use item | 25 %, taken from the pickups | new; the original has 60 % |
 | Well: middle and radius of its floor | (160, 90), 62 px | original |
+| Well: height of its water on the walls, on the player | 9 px, 6 px | original, about |
 | Räucherwerk | 4 s | original |
 | Schädelglocke: reach, throw | 48 px, 32 px | original |
 

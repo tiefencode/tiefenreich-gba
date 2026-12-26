@@ -69,6 +69,7 @@
 #include "bn_sprite_items_pillar_vine.h"
 #include "bn_sprite_items_player.h"
 #include "bn_sprite_items_player_sword.h"
+#include "bn_sprite_items_player_wading.h"
 #include "bn_sprite_items_pots.h"
 #include "bn_sprite_items_rock_spire.h"
 #include "bn_sprite_items_rocks_pile.h"
@@ -104,6 +105,10 @@ namespace
     constexpr int shadow_order = 1000;
     constexpr int room_order = 500;                // figures and obstacles, less for what stands lower
     constexpr int status_order = 0;
+    constexpr int status_priority = 0;             // of the hardware's layers, 3 for the room and its figures
+    constexpr int wading_priority = 1;
+    constexpr int water_priority = 2;
+    constexpr int water_edge = 47;                 // the row of the well's stairs above which they are dry
     constexpr bn::fixed music_volume = 0.5;
     constexpr int music_pieces = 4;
     constexpr int music_parts = 20;                // of one piece in the module
@@ -232,6 +237,7 @@ namespace
     {
         bn::sprite_ptr sprite = item.create_sprite(x, y);
         sprite.set_z_order(status_order);
+        sprite.set_bg_priority(status_priority);
         return sprite;
     }
 
@@ -420,6 +426,7 @@ View::View() :
     bn::blending::set_transparency_alpha(0.5);
     _text.set_center_alignment();
     _text.set_z_order(text_order);
+    _text.set_bg_priority(status_priority);
 }
 
 void View::update(const game::Game& game)
@@ -489,6 +496,7 @@ void View::_change_screen(const game::Game& game)
         _stage.reset();
         _falling.reset();
         _water.reset();
+        _wader.reset();
         _background.reset();
         bn::core::update();
 
@@ -540,8 +548,10 @@ void View::_make_background(const game::World& world)
     {
         _water = bn::regular_bg_items::well_water.create_bg(0, 0);
         _water->set_camera(_camera);
-        _water->set_z_order(-1);
+        _water->set_priority(water_priority);
         _water->set_blending_enabled(true);
+        _wader = placed(bn::sprite_items::player_wading, _camera);
+        _wader->set_bg_priority(wading_priority);
     }
 }
 
@@ -685,23 +695,26 @@ void View::_draw_world(const game::World& world)
     {
         // Out of the well, in the dark: its picture and water go before the room's comes
         _water.reset();
+        _wader.reset();
         _background.reset();
         bn::core::update();
         _make_background(world);
+        _stage->slash.set_bg_priority(3);
     }
 
-    if(_in_well)
-    {
-        bn::bg_palette_ptr palette = _water->palette();
-        palette.set_rotate_count((_clock / 8) % 15);
-    }
-    else
+    if(! _in_well)
     {
         _draw_room(world);
     }
 
     _draw_bursts(world);
     _draw_player(world);
+
+    if(_in_well)
+    {
+        _draw_wader(world);
+    }
+
     _draw_enemies(world);
     _draw_boss(world);
     _draw_shots(world);
@@ -906,6 +919,23 @@ void View::_draw_bursts(const game::World& world)
     {
         stage.splinters[i].set_visible(false);
     }
+}
+
+// The player stands under the water, and what sticks out of it is drawn once more above
+void View::_draw_wader(const game::World& world)
+{
+    const game::Player& player = world.player;
+    const bool wet = player.position.y / game::unit > water_edge;
+    const bn::sprite_item& item = wet ? bn::sprite_items::player_wading : bn::sprite_items::player_sword;
+    _wader->set_tiles(item.tiles_item(), player_frame(player, false, _clock));
+    _wader->set_position(_stage->player.position());
+    _wader->set_horizontal_flip(_stage->player.horizontal_flip());
+    _wader->set_visible(true);
+    _stage->player_shadow.set_visible(! wet);
+    _stage->slash.set_bg_priority(wading_priority);
+
+    bn::bg_palette_ptr palette = _water->palette();
+    palette.set_rotate_count((_clock / 8) % 15);
 }
 
 void View::_draw_player(const game::World& world)

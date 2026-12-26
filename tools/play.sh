@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 out="$(cd "$1" && pwd)/"
 # Built apart, so the ROM the developer may be playing stays untouched
 probe=tiefenreich-gba-probe
-make -j8 BUILD=build-probe TARGET=$probe EXTRAFLAGS=-DPROBE > "$out/build.txt" 2>&1
+nice -n 15 make -j2 BUILD=build-probe TARGET=$probe EXTRAFLAGS=-DPROBE > "$out/build.txt" 2>&1
 cp $probe.gba "$out/play.gba"
 symbols="$(/opt/devkitpro/devkitARM/bin/arm-none-eabi-nm $probe.elf)"
 address() { echo "$symbols" | awk -v name="$1" '$3 == name { print "0x" $1 }'; }

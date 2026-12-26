@@ -431,7 +431,10 @@ def main():
     crystal = [[[p for p in row if p and p[2] > p[1] + 50] for row in frame] for frame in staff_sheet]
     palette = shared_palette([staff_sheet] + [crystal] * 3)
     write_sprite("player", staff_sheet, (32, 32), palette)
-    write_sprite("player_sword", sword_sheet, (32, 32))
+    palette = shared_palette([sword_sheet])
+    write_sprite("player_sword", sword_sheet, (32, 32), palette)
+    # What shows of it above the well's water
+    write_sprite("player_wading", [frame[:23] + [[None] * 32] * 9 for frame in sword_sheet], (32, 32), palette)
 
     # One palette for all of them, so a wave's colour takes only one more; the tints are the original's
     figures = {name: cells(half(f"enemies/{file}.png"), 32, 32)
@@ -535,7 +538,7 @@ def main():
         picture = solid(resize(read_png(assets / f"{file}.png"), 284, 160))
         write_background(f"story_{name}", [row[22:262] for row in picture], 256)
     write_background("well", solid(halve(read_png(assets / "rooms/well/background.png"))), 512)
-    write_water("well_water", lambda x, y: (x - 160) ** 2 + (y - 90) ** 2 < 62 ** 2 and not (143 <= x < 178 and y < 53))
+    write_water("well_water", lambda x, y: (x - 160) ** 2 + (y - 90) ** 2 < 71 ** 2 and not (143 <= x < 178 and y < 47))
     # The shaft falls on as long as wanted: below row 304 it repeats the 96 rows above, where its stones fit best
     shaft = solid(resize(read_png(assets / "ui/story/shaft.png"), 192, 576))[:304]
     while len(shaft) < 464:
