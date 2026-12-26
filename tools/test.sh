@@ -5,13 +5,13 @@ cd "$(dirname "$0")/.."
 mkdir -p build/tests
 flags="-std=c++20 -fconstexpr-steps=100000000 -Wall -Wextra -Wno-format-extra-args -Wno-format-security -fsanitize=address,undefined -fno-sanitize-recover=all -g -Iinclude"
 jobs=""
-for file in src/world.cpp src/floor.cpp src/items.cpp tests/test_world.cpp tests/test_run.cpp; do
+for file in src/world.cpp src/floor.cpp src/items.cpp tests/test_world.cpp tests/test_run.cpp tests/test_prepare.cpp; do
     clang++ $flags -c "$file" -o "build/tests/$(basename "$file" .cpp).o" &
     jobs="$jobs $!"
 done
 for job in $jobs; do wait "$job"; done
 jobs=""
-for test in test_world test_run; do
+for test in test_world test_run test_prepare; do
     (cd build/tests && clang++ $flags world.o floor.o items.o $test.o -o $test && ./$test) &
     jobs="$jobs $!"
 done

@@ -1,0 +1,427 @@
+#include "support.h"
+
+// Stage 2c: starting the wave and pushing crates and barrels
+
+static constexpr int pushing_layout = 1;           // room 02: a barrel at the upper wall with a long free way beside it
+static constexpr int barrel = 14;
+static constexpr int mixed_layout = 3;             // room 04
+static constexpr int crate = 2;
+
+static int find_movable(const World& world, int from)
+{
+    while(from < world.layout().obstacle_count && ! world.obstacles[from].movable) ++from;
+    return from;
+}
+
+static void put_obstacle(World& world, int index, int x, int y)
+{
+    Standing& obstacle = world.obstacles[index];
+    obstacle.position = at(x, y);
+    obstacle.footprint.x = x;
+    obstacle.footprint.y = y;
+}
+
+// Puts the player beside an obstacle, to push it towards a side
+static bool stand_beside(World& world, int index, Side side)
+{
+    const Rect& box = world.obstacles[index].footprint;
+    const int x = box.x + box.w / 2;
+    const int y = box.y + box.h / 2;
+    const Vec places[] = { at(x, box.y + box.h + player_half_height), at(box.x - player_half_width, y),
+                           at(x, box.y - player_half_height), at(box.x + box.w + player_half_width, y) };
+    world.player.position = places[int(side)];
+    return world.is_free(body_at(world.player.position, player_half_width, player_half_height));
+}
+
+static const char* key_of(Side side)
+{
+    constexpr const char* keys[] = { "u", "r", "d", "l" };
+    return keys[int(side)];
+}
+
+static World in_room(int layout, unsigned seed = 1)
+{
+    World world = around(layout, seed);
+    world.enter(0, Side::down);
+    return world;
+}
+
+static void remove_enemies(World& world)
+{
+    world.wave_left = 0;
+    for(Enemy& enemy : world.enemies) enemy = Enemy();
+}
+
+// --- starting the wave
+
+static void test_no_enemy_comes_until_the_player_starts_the_wave()
+{
+    World world = in_room(mixed_layout);
+    CHECK(world.events & event_door_closes);
+    for(int i = 0; i < 1000; ++i)
+    {
+        world.step(Input());
+        CHECK(living(world) == 0);
+        CHECK(world.waiting);
+        for(Side side : sides) CHECK(world.door(side) == DoorState::closed);
+    }
+}
+
+static void test_the_wave_comes_through_the_door_the_player_walks_up_to()
+{
+    constexpr Vec edges[] = { at(160, 22), at(300, 90), at(160, 158), at(20, 90) };
+    for(Side side : sides)
+    {
+        World world = around(mixed_layout);
+        world.enter(0, opposite(side));
+        const Vec edge = edges[int(side)];
+        const int x = side == Side::right ? -1 : side == Side::left ? 1 : 0;
+        const int y = side == Side::down ? -1 : side == Side::up ? 1 : 0;
+        world.player.position = { edge.x + 33 * x * unit, edge.y + 33 * y * unit };
+        run(world, 3);
+        CHECK(world.waiting);
+        world.player.position = { edge.x + 32 * x * unit, edge.y + 32 * y * unit };
+        world.step(Input());
+        CHECK(! world.waiting);
+        CHECK(world.wave_side == side);
+        CHECK(world.events & event_door_opens);
+        world.player.half_hearts = 1000;
+        CHECK(run_until(world, spawn_interval + 5, "", [&]{ return living(world) == 1; }));
+        CHECK(std::abs(world.enemies[0].position.x - edge.x) + std::abs(world.enemies[0].position.y - edge.y) < 40 * unit);
+    }
+}
+
+static void test_the_door_the_player_came_through_counts_after_leaving_it()
+{
+    World world = around(mixed_layout);
+    for(Side side : { Side::right, Side::up, Side::left }) world.floor.rooms[0].next[int(side)] = -1;
+    world.enter(0, Side::down);
+    const Vec door = world.player.position;
+    run(world, 200);
+    CHECK(world.waiting);
+    world.player.position = at(160, 90);
+    run(world, 2);
+    CHECK(world.waiting);
+    world.player.position = door;
+    run(world, 1);
+    CHECK(! world.waiting);
+    CHECK(world.wave_side == Side::down);
+}
+
+static void test_a_locked_door_starts_no_wave_and_opens_after_it()
+{
+    World world = around(mixed_layout);
+    const int behind = world.floor.rooms[0].next[int(Side::right)];
+    world.floor.rooms[behind].locked = true;
+    world.enter(0, Side::left);
+    world.keys = 1;
+    world.player.position = at(292, 90);
+    run(world, 30, "r");
+    CHECK(world.waiting);
+    CHECK(world.door(Side::right) == DoorState::locked);
+    CHECK(world.keys == 1);
+    start_wave(world, Side::up);
+    CHECK(! world.waiting);
+    CHECK(world.door(Side::right) == DoorState::locked);
+    world.player.position = at(292, 90);
+    run(world, 10, "r");
+    CHECK(world.keys == 1);
+    kill_all(world);
+    world.player.position = at(292, 90);
+    run(world, 10, "r");
+    CHECK(! world.floor.rooms[behind].locked);
+}
+
+// --- pushing
+
+static void test_crate_and_barrel_move_at_half_the_players_speed()
+{
+    for(int layout : { pushing_layout, mixed_layout })
+    {
+        World world = in_room(layout);
+        remove_enemies(world);
+        const int index = layout == pushing_layout ? barrel : crate;
+        const Rect before = world.obstacles[index].footprint;
+        CHECK(world.obstacles[index].movable);
+        CHECK(stand_beside(world, index, Side::right));
+        for(int i = 0; i < 40; ++i)
+        {
+            world.step(pad("r"));
+            CHECK(! (world.events & ~unsigned(event_player_hurt)));
+        }
+        const int moved = world.obstacles[index].footprint.x - before.x;
+        CHECK(std::abs(moved - 40 * player_speed / 2 / unit) <= 1);
+        CHECK(world.obstacles[index].footprint.y == before.y);
+        const int gap = world.obstacles[index].footprint.x - (world.player.position.x / unit + player_half_width);
+        CHECK(gap >= 0 && gap <= 1);
+        run(world, 20);
+        CHECK(world.obstacles[index].footprint.x == before.x + moved);
+        // Only walking straight against it counts
+        run(world, 20, "ru");
+        CHECK(world.obstacles[index].footprint.x == before.x + moved);
+    }
+}
+
+static void test_walls_and_obstacles_stop_a_crate_but_nothing_else_does()
+{
+    World world = in_room(pushing_layout);
+    remove_enemies(world);
+    CHECK(stand_beside(world, barrel, Side::left));
+    run(world, 400, "l");
+    CHECK(world.obstacles[barrel].footprint.x == playfield.x);
+    // Two in a row: the crates of room 03
+    world = in_room(2);
+    remove_enemies(world);
+    CHECK(stand_beside(world, 4, Side::right));
+    run(world, 200, "r");
+    CHECK(world.obstacles[4].footprint.x == 248 - 18);
+    CHECK(world.obstacles[3].footprint.x == 248);
+    // Over a staff
+    world = in_room(pushing_layout);
+    remove_enemies(world);
+    world.staffs[0] = { true, at(140, 28), staff_half_hearts, 0, 0, 0 };
+    CHECK(stand_beside(world, barrel, Side::right));
+    run(world, 100, "r");
+    CHECK(world.obstacles[barrel].footprint.x > 130);
+}
+
+static void test_fixed_obstacles_do_not_move()
+{
+    for(int layout = 0; layout < boss_layout; ++layout)
+    {
+        for(int i = 0; i < room_layouts[layout].obstacle_count; ++i)
+        {
+            const Obstacle& plan = room_layouts[layout].obstacles[i];
+            const bool movable = plan.look == Look::crate || plan.look == Look::barrel;
+            for(Side side : sides)
+            {
+                World world = in_room(layout);
+                CHECK(world.obstacles[i].movable == movable);
+                if(movable || ! stand_beside(world, i, side)) continue;
+                run(world, 10, key_of(side));
+                CHECK(world.obstacles[i].footprint.x == plan.footprint.x && world.obstacles[i].footprint.y == plan.footprint.y);
+            }
+        }
+    }
+}
+
+static void test_the_player_breaks_nothing()
+{
+    World world = in_room(pushing_layout);
+    remove_enemies(world);
+    CHECK(stand_beside(world, barrel, Side::left));
+    run(world, 1000, "l");
+    CHECK(! world.obstacles[barrel].broken);
+}
+
+static void test_a_crate_moved_during_the_wave_breaks_at_an_enemys_touch()
+{
+    for(bool during : { false, true })
+    {
+        World world = in_room(pushing_layout);
+        start_wave(world);
+        run(world, 40);
+        remove_enemies(world);
+        world.player.half_hearts = 1000;
+        if(during)
+        {
+            CHECK(stand_beside(world, barrel, Side::right));
+            run(world, 20, "r");
+            CHECK(world.obstacles[barrel].loose);
+        }
+        // Hemmed in between the wall and the barrel's right side, it touches the barrel at once
+        const Rect box = world.obstacles[barrel].footprint;
+        put_zombie(world, at(box.x + box.w + enemy_walk_half_width, box.y + box.h / 2));
+        world.player.position = at(box.x - player_half_width - 1, box.y + box.h / 2);
+        world.step(Input());
+        CHECK(world.obstacles[barrel].broken == during);
+        CHECK(bool(world.events & event_obstacle_breaks) == during);
+        if(! during)
+        {
+            run(world, 600);
+            CHECK(! world.obstacles[barrel].broken);
+            CHECK(world.player.half_hearts < 1000);
+            continue;
+        }
+        CHECK(world.obstacles[barrel].breaking > 0);
+        CHECK(world.is_free(body_at(at(box.x + 8, box.y + 6), 2, 2)));
+        int sounds = 0;
+        for(int i = 0; i < 2 * breaking_frames; ++i)
+        {
+            world.step(Input());
+            sounds += (world.events & event_obstacle_breaks) != 0;
+        }
+        CHECK(! sounds);
+        CHECK(! world.obstacles[barrel].breaking);
+    }
+}
+
+static void test_an_enemy_breaks_the_crate_in_front_of_its_door()
+{
+    World world = in_room(pushing_layout);
+    put_obstacle(world, barrel, 152, 22);
+    start_wave(world);
+    world.player.position = at(160, 90);
+    world.player.half_hearts = 1000;
+    CHECK(! world.obstacles[barrel].broken);
+    CHECK(run_until(world, 100, "", [&]{ return world.obstacles[barrel].broken; }));
+    CHECK(run_until(world, 600, "", [&]{ return world.player.half_hearts < 1000; }));
+}
+
+static void test_nobody_is_safe_behind_crates()
+{
+    // Boxed in at the upper left corner of an empty room, but for the crates
+    World world = in_room(pushing_layout);
+    int next = 0;
+    for(int i = 0; i < world.layout().obstacle_count; ++i)
+    {
+        if(! world.obstacles[i].movable) continue;
+        constexpr Vec box[] = { { 142, 78 }, { 160, 78 }, { 142, 102 }, { 160, 102 }, { 134, 90 }, { 176, 90 } };
+        put_obstacle(world, i, box[next].x, box[next].y);
+        ++next;
+    }
+    CHECK(next == 6);
+    start_wave(world);
+    world.player.position = at(163, 95);
+    world.player.half_hearts = 1000;
+    CHECK(world.is_free(body_at(world.player.position, player_half_width, player_half_height)));
+    CHECK(run_until(world, 1200, "", [&]{ return world.player.half_hearts < 1000; }));
+    int broken = 0;
+    for(const Standing& obstacle : world.obstacles) broken += obstacle.broken;
+    CHECK(broken >= 1);
+}
+
+static void test_the_first_enemy_waits_for_the_plan()
+{
+    World world = in_room(pushing_layout);
+    CHECK(stand_beside(world, barrel, Side::right));
+    run(world, 10, "r");
+    start_wave(world);
+    world.player.half_hearts = 1000;
+    int frames = 0;
+    while(! living(world) && frames < 200) { world.step(Input()); ++frames; }
+    CHECK(frames >= spawn_interval - 2 && frames <= spawn_interval + 5);
+}
+
+static void test_entering_a_room_puts_everything_back()
+{
+    World world = in_room(pushing_layout);
+    CHECK(stand_beside(world, barrel, Side::right));
+    run(world, 40, "r");
+    world.obstacles[find_movable(world, 0)].broken = true;
+    world.enter(1, Side::down);
+    world.enter(0, Side::up);
+    for(int i = 0; i < world.layout().obstacle_count; ++i)
+    {
+        const Rect& first = world.layout().obstacles[i].footprint;
+        const Rect& now = world.obstacles[i].footprint;
+        CHECK(first.x == now.x && first.y == now.y && first.w == now.w && first.h == now.h);
+        CHECK(! world.obstacles[i].broken);
+    }
+}
+
+static void test_enemies_reach_the_player_whatever_was_pushed()
+{
+    Random random(7);
+    int detours = 0;
+    int walled = 0;
+    for(int round = 0; round < 600; ++round)
+    {
+        World world = in_room(1 + round % 6, unsigned(round + 1));
+        // Some rounds push during the wave, too
+        for(int phase = 0; phase < 2; ++phase)
+        {
+            for(int push = 0; push < (phase ? round % 3 : 12); ++push)
+            {
+                const int index = find_movable(world, random.draw(world.layout().obstacle_count));
+                if(index >= world.layout().obstacle_count) continue;
+                const Side side = Side(random.draw(4));
+                if(! stand_beside(world, index, side)) continue;
+                const bool waited = world.waiting;
+                world.waiting = false;
+                const int left = world.wave_left;
+                world.wave_left = 0;
+                run(world, 10 + random.draw(120), key_of(side));
+                world.waiting = waited;
+                world.wave_left = left;
+            }
+            if(! phase)
+            {
+                start_wave(world);
+                world.player.position = at(160, 90);
+                run(world, 36);
+                remove_enemies(world);
+            }
+        }
+        // Whoever a real enemy could reach without breaking anything
+        const Vec door = at(160, 28);
+        if(! world.is_free(body_at(door, enemy_walk_half_width, enemy_walk_half_height))) continue;
+        const int count = find_walkable(world, door, enemy_walk_half_width, enemy_walk_half_height);
+        Vec goal = at(30 + random.draw(260), 30 + random.draw(120));
+        while(! world.is_free(body_at(goal, enemy_walk_half_width, enemy_walk_half_height)))
+        {
+            goal = at(30 + random.draw(260), 30 + random.draw(120));
+        }
+        bool reachable = false;
+        for(int i = 0; i < count; ++i)
+        {
+            reachable |= std::abs(walkable[i] % grid_wide * 2 - goal.x / unit) <= 2 && std::abs(walkable[i] / grid_wide * 2 - goal.y / unit) <= 2;
+        }
+        int planned = 0;
+        for(const Standing& obstacle : world.obstacles) planned += obstacle.broken;
+        world.player = Player();
+        world.player.half_hearts = 1000;
+        world.player.position = goal;
+        put_zombie(world, door);
+        const bool caught = run_until(world, 2500, "", [&]{ return world.player.half_hearts < 1000; });
+        if(! caught) std::printf("round %d, layout %d: %d %d not reached, enemy at %d %d\n", round, 1 + round % 6, goal.x / unit, goal.y / unit,
+                                 world.enemies[0].position.x / unit, world.enemies[0].position.y / unit);
+        CHECK(caught);
+        int broken = -planned;
+        bool loose = false;
+        for(const Standing& obstacle : world.obstacles) { broken += obstacle.broken; loose |= obstacle.loose; }
+        walled += ! reachable;
+        detours += reachable && ! loose && ! broken;
+        // With a way left, what stood there when the wave started stays whole
+        if(reachable && ! loose && broken) std::printf("round %d, layout %d: broke %d with a way left\n", round, 1 + round % 6, broken);
+        CHECK(! (reachable && ! loose && broken));
+    }
+    CHECK(detours > 100);
+    CHECK(walled > 0);
+}
+
+static void test_nothing_breaks_in_a_room_left_as_it_is()
+{
+    for(int layout = 1; layout < boss_layout; ++layout)
+    {
+        World world = in_room(layout);
+        start_wave(world, Side(layout % 4));
+        world.player.position = at(160, 90);
+        for(int i = 0; i < 1500; ++i)
+        {
+            world.player.half_hearts = 1000;
+            world.step(Input());
+            CHECK(! (world.events & event_obstacle_breaks));
+        }
+    }
+}
+
+int main()
+{
+    test_no_enemy_comes_until_the_player_starts_the_wave();
+    test_the_wave_comes_through_the_door_the_player_walks_up_to();
+    test_the_door_the_player_came_through_counts_after_leaving_it();
+    test_a_locked_door_starts_no_wave_and_opens_after_it();
+    test_crate_and_barrel_move_at_half_the_players_speed();
+    test_walls_and_obstacles_stop_a_crate_but_nothing_else_does();
+    test_fixed_obstacles_do_not_move();
+    test_the_player_breaks_nothing();
+    test_a_crate_moved_during_the_wave_breaks_at_an_enemys_touch();
+    test_an_enemy_breaks_the_crate_in_front_of_its_door();
+    test_nobody_is_safe_behind_crates();
+    test_the_first_enemy_waits_for_the_plan();
+    test_entering_a_room_puts_everything_back();
+    test_enemies_reach_the_player_whatever_was_pushed();
+    test_nothing_breaks_in_a_room_left_as_it_is();
+    return report();
+}

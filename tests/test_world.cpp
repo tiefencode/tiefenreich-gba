@@ -369,6 +369,7 @@ static void test_a_wave_closes_the_doors_until_its_last_enemy_dies()
     world.enter(0, Side::down);
     world.player.half_hearts = 1000;
     CHECK(world.combat());
+    start_wave(world);
     int most = 0;
     int entered = 0;
     int before = 0;
@@ -379,7 +380,6 @@ static void test_a_wave_closes_the_doors_until_its_last_enemy_dies()
         before = living(world);
         most = before > most ? before : most;
         CHECK(world.door(Side::down) == DoorState::closed);
-        CHECK(world.wave_side != Side::down);
     }
     CHECK(most == world.layout().enemies);
     CHECK(entered == world.layout().enemies);
@@ -390,26 +390,6 @@ static void test_a_wave_closes_the_doors_until_its_last_enemy_dies()
     world.enter(1, Side::down);
     world.enter(0, Side::up);
     CHECK(! world.combat());
-}
-
-static void test_a_room_with_one_door_sends_its_wave_through_it()
-{
-    World world = around(3);
-    for(Side side : { Side::right, Side::down, Side::left }) world.floor.rooms[0].next[int(side)] = -1;
-    world.enter(0, Side::up);
-    CHECK(world.combat());
-    CHECK(world.wave_side == Side::up);
-}
-
-static void test_no_wave_comes_through_the_locked_door()
-{
-    for(unsigned seed = 1; seed < 40; ++seed)
-    {
-        World world = around(3, seed);
-        world.floor.rooms[world.floor.rooms[0].next[int(Side::right)]].locked = true;
-        world.enter(0, Side::left);
-        CHECK(world.wave_side == Side::up || world.wave_side == Side::down);
-    }
 }
 
 static void test_a_hit_costs_half_a_heart_and_protects_for_a_while()
@@ -462,6 +442,7 @@ static Wave wave_of(unsigned seed, int layout = 3)
 {
     World world = around(layout, seed);
     world.enter(0, Side::down);
+    start_wave(world);
     Wave wave;
     int before = 0;
     for(int i = 0; i < 6 * spawn_interval; ++i)
@@ -1308,8 +1289,6 @@ int main()
     test_a_zombie_groans_after_four_seconds_at_the_earliest();
     test_the_ending_starts_without_a_sound();
     test_a_wave_closes_the_doors_until_its_last_enemy_dies();
-    test_a_room_with_one_door_sends_its_wave_through_it();
-    test_no_wave_comes_through_the_locked_door();
     test_a_hit_costs_half_a_heart_and_protects_for_a_while();
     test_shots_wear_a_zombie_down();
     test_an_enemy_right_at_the_player_can_be_shot();

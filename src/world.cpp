@@ -202,11 +202,12 @@ namespace
     }
 
     // Inlined, so it runs from fast memory with is_free
-    [[gnu::always_inline]] constexpr bool hits_obstacle(const RoomLayout& layout, const Rect& body, bool high_only)
+    template<class Any>
+    [[gnu::always_inline]] constexpr bool hits_obstacle(const Any* obstacles, int count, const Rect& body, bool high_only)
     {
-        for(int i = 0; i < layout.obstacle_count; ++i)
+        for(int i = 0; i < count; ++i)
         {
-            const Obstacle& obstacle = layout.obstacles[i];
+            const Any& obstacle = obstacles[i];
 
             if(overlaps(body, obstacle.footprint) && ! (high_only && obstacle.shoot_over))
             {
@@ -223,23 +224,38 @@ namespace
     constexpr int way_down = 8;
     constexpr int way_open = 16;
 
-    // Where an enemy walks in a cell, from its centre, and the ways to the cells around; no ways without room for it
-    struct Cell
-    {
-        signed char x;
-        signed char y;
-        unsigned char ways;
-    };
-
     struct WalkMaps
     {
         Cell cells[layout_count][game::cells];
     };
 
-    constexpr bool fits(const RoomLayout& layout, const Rect& body)
+    // The obstacles around a cell, all that matter for its place and the ways out of it
+    struct Close
     {
-        return inside(body, playfield) && ! hits_obstacle(layout, body, false);
-    }
+        Rect footprints[max_obstacles];
+        int count = 0;
+
+        constexpr void add(const Rect& footprint, const Rect& area)
+        {
+            if(overlaps(footprint, area))
+            {
+                footprints[count++] = footprint;
+            }
+        }
+
+        [[nodiscard]] constexpr bool leaves(const Rect& body) const
+        {
+            for(int i = 0; i < count; ++i)
+            {
+                if(overlaps(body, footprints[i]))
+                {
+                    return false;
+                }
+            }
+
+            return inside(body, playfield);
+        }
+    };
 
     constexpr Rect walker_at(int cell, int x, int y)
     {
@@ -249,17 +265,17 @@ namespace
     }
 
     // Whether a body gets from one place to another, first along one axis and then along the other
-    constexpr bool connects(const RoomLayout& layout, const Rect& from, const Rect& to)
+    constexpr bool connects(const Close& close, const Rect& from, const Rect& to)
     {
         const int x = from.x < to.x ? from.x : to.x;
         const int y = from.y < to.y ? from.y : to.y;
         const int w = from.w + (from.x < to.x ? to.x - from.x : from.x - to.x);
         const int h = from.h + (from.y < to.y ? to.y - from.y : from.y - to.y);
-        return (fits(layout, { x, from.y, w, from.h }) && fits(layout, { to.x, y, to.w, h })) ||
-                (fits(layout, { from.x, y, from.w, h }) && fits(layout, { x, to.y, w, to.h }));
+        return (close.leaves({ x, from.y, w, from.h }) && close.leaves({ to.x, y, to.w, h })) ||
+                (close.leaves({ from.x, y, from.w, h }) && close.leaves({ x, to.y, w, to.h }));
     }
 
-    constexpr Cell walk_cell(const RoomLayout& layout, int cell)
+    constexpr Cell walk_cell(const Close& close, int cell)
     {
         const Rect middle = walker_at(cell, 0, 0);
 
@@ -267,7 +283,7 @@ namespace
         {
             for(int x : { 0, -1, 1, -2, 2, -3, 3, -4 })
             {
-                if(fits(layout, { middle.x + x, middle.y + y, middle.w, middle.h }))
+                if(close.leaves({ middle.x + x, middle.y + y, middle.w, middle.h }))
                 {
                     return { static_cast<signed char>(x), static_cast<signed char>(y), way_open };
                 }
@@ -275,6 +291,21 @@ namespace
         }
 
         return {};
+    }
+
+    // What an enemy walking in a cell can touch, also on the way to the cells to the left and above
+    constexpr Rect surroundings(int cell)
+    {
+        const Rect middle = walker_at(cell, 0, 0);
+        return { middle.x - 12, middle.y - 12, middle.w + 16, middle.h + 16 };
+    }
+
+    constexpr void link(Cell* map, int from, int to, int way, int back, const Close& close)
+    {
+        const bool linked = map[from].ways && map[to].ways && connects(close, walker_at(from, map[from].x, map[from].y),
+                                                                       walker_at(to, map[to].x, map[to].y));
+        map[from].ways = static_cast<unsigned char>(linked ? map[from].ways | way : map[from].ways & ~way);
+        map[to].ways = static_cast<unsigned char>(linked ? map[to].ways | back : map[to].ways & ~back);
     }
 
     constexpr WalkMaps make_walk_maps()
@@ -285,28 +316,26 @@ namespace
         {
             const RoomLayout& layout = room_layouts[index];
             Cell* map = result.cells[index];
-            const auto link = [&](int from, int to, int way, int back)
-            {
-                if(map[from].ways && map[to].ways && connects(layout, walker_at(from, map[from].x, map[from].y),
-                                                              walker_at(to, map[to].x, map[to].y)))
-                {
-                    map[from].ways |= static_cast<unsigned char>(way);
-                    map[to].ways |= static_cast<unsigned char>(back);
-                }
-            };
 
             for(int i = 0; i < cells; ++i)
             {
-                map[i] = walk_cell(layout, i);
+                Close close;
+
+                for(int j = 0; j < layout.obstacle_count; ++j)
+                {
+                    close.add(layout.obstacles[j].footprint, surroundings(i));
+                }
+
+                map[i] = walk_cell(close, i);
 
                 if(i % columns)
                 {
-                    link(i, i - 1, way_left, way_right);
+                    link(map, i, i - 1, way_left, way_right, close);
                 }
 
                 if(i >= columns)
                 {
-                    link(i, i - columns, way_up, way_down);
+                    link(map, i, i - columns, way_up, way_down, close);
                 }
             }
         }
@@ -316,11 +345,59 @@ namespace
 
     constexpr WalkMaps walk_maps = make_walk_maps();
 
-    [[nodiscard]] Vec point_of(int layout, int cell)
+    constexpr int plan_steps = 2 * rows;           // first every cell's place, then the ways between them
+
+    [[nodiscard]] Vec point_of(const Cell* map, int cell)
     {
-        const Cell& place = walk_maps.cells[layout][cell];
         const Vec centre = centre_of(cell);
-        return { centre.x + place.x * unit, centre.y + place.y * unit };
+        return { centre.x + map[cell].x * unit, centre.y + map[cell].y * unit };
+    }
+
+    // The cell of a place, or the nearest one with room for an enemy
+    [[nodiscard]] int open_cell(const Cell* map, const Vec& position)
+    {
+        const int cell = cell_of(position);
+        int best = cell;
+        int nearest = far_away;
+
+        for(int ring = 1; ring <= 4 && ! map[best].ways; ++ring)
+        {
+            for(int row = cell / columns - ring; row <= cell / columns + ring; ++row)
+            {
+                for(int column = cell % columns - ring; column <= cell % columns + ring; ++column)
+                {
+                    const int i = row * columns + column;
+
+                    if(row < 0 || row >= rows || column < 0 || column >= columns || ! map[i].ways)
+                    {
+                        continue;
+                    }
+
+                    const int distance = distance_squared(point_of(map, i), position);
+
+                    if(distance < nearest)
+                    {
+                        nearest = distance;
+                        best = i;
+                    }
+                }
+            }
+        }
+
+        return best;
+    }
+
+    [[nodiscard]] bool was_moved(const Standing& obstacle, const Obstacle& first)
+    {
+        return obstacle.footprint.x != first.footprint.x || obstacle.footprint.y != first.footprint.y;
+    }
+
+    // The middle of a door's inner edge
+    [[nodiscard]] Vec edge_of(Side side)
+    {
+        constexpr Vec places[] = { { door_x * unit, playfield.y * unit }, { (playfield.x + playfield.w) * unit, door_y * unit },
+                                   { door_x * unit, (playfield.y + playfield.h) * unit }, { playfield.x * unit, door_y * unit } };
+        return places[int(side)];
     }
 
     [[nodiscard]] bool fights(const Enemy& enemy)
@@ -449,12 +526,29 @@ void World::enter(int new_room, Side side)
         shot = EnemyShot();
     }
 
-    for(int i = 0; i < cells; ++i)
+    for(int i = 0; i < max_obstacles; ++i)
     {
-        _ways[i] = walk_maps.cells[floor.rooms[room].layout][i].ways;
+        obstacles[i] = Standing();
+
+        if(i < layout().obstacle_count)
+        {
+            const Obstacle& first = layout().obstacles[i];
+            obstacles[i].position = { first.footprint.x * unit, first.footprint.y * unit };
+            obstacles[i].footprint = first.footprint;
+            obstacles[i].shoot_over = first.shoot_over;
+            obstacles[i].movable = first.look == Look::crate || first.look == Look::barrel;
+        }
     }
 
+    for(int i = 0; i < cells; ++i)
+    {
+        _plan[i] = _map(true)[i];
+    }
+
+    _plan_step = plan_steps;
     _player_field.goal = -1;
+    waiting = false;
+    _left_door = false;
 
     if(floor.rooms[room].cleared)
     {
@@ -472,19 +566,7 @@ void World::enter(int new_room, Side side)
     }
     else if(layout().enemies)
     {
-        Side candidates[4];
-        int count = 0;
-
-        for(int i = 0; i < 4; ++i)
-        {
-            const int next = floor.rooms[room].next[i];
-
-            if(Side(i) != side && next >= 0 && ! floor.rooms[next].locked)
-            {
-                candidates[count++] = Side(i);
-            }
-        }
-
+        waiting = true;
         wave_left = layout().enemies;
         _mage = _random.draw(2 * wave_left);
         _colour = _random.draw(2) ? EnemyColour(1 + _random.draw(3)) : EnemyColour::none;
@@ -494,8 +576,6 @@ void World::enter(int new_room, Side side)
         {
             _carriers |= unsigned(_random.draw(100) < carrier) << i;
         }
-
-        wave_side = count ? candidates[_random.draw(count)] : side;
     }
 
     events |= event_door_closes;
@@ -530,12 +610,12 @@ DoorState World::door(Side side) const
         return DoorState::none;
     }
 
-    if(combat())
+    if(! exit && floor.rooms[next].locked)
     {
-        return DoorState::closed;
+        return DoorState::locked;
     }
 
-    return exit ? DoorState::exit : floor.rooms[next].locked ? DoorState::locked : DoorState::open;
+    return combat() ? DoorState::closed : exit ? DoorState::exit : DoorState::open;
 }
 
 bool World::is_free(const Rect& body) const
@@ -559,7 +639,7 @@ bool World::is_free(const Rect& body) const
         }
     }
 
-    return ! hits_obstacle(layout(), body, false);
+    return ! hits_obstacle(obstacles, layout().obstacle_count, body, false);
 }
 
 int World::slimelets() const
@@ -661,6 +741,8 @@ void World::step(const Input& input)
 
     _step_player(input);
     _step_staffs(input);
+    _step_waiting();
+    _step_plan();
     _step_wave();
 
     for(int i = 0; i < max_enemies; ++i)
@@ -674,6 +756,11 @@ void World::step(const Input& input)
     _step_chest();
     _step_pickups();
     _step_doors();
+
+    for(Standing& obstacle : obstacles)
+    {
+        obstacle.breaking -= obstacle.breaking > 0;
+    }
 }
 
 void World::release_staff_button()
@@ -738,6 +825,43 @@ void World::_slide(Vec& position, const Vec& movement, int half_width, int half_
     }
 }
 
+// Moves the crates and barrels the player walks straight against, and tells whether there are any
+bool World::_push(int x, int y)
+{
+    const Rect body = body_at({ player.position.x + x * stats.speed, player.position.y + y * stats.speed },
+                              player_half_width, player_half_height);
+    bool against = false;
+
+    for(int i = 0; i < layout().obstacle_count; ++i)
+    {
+        Standing& obstacle = obstacles[i];
+
+        if(! obstacle.movable || ! overlaps(body, obstacle.footprint))
+        {
+            continue;
+        }
+
+        against = true;
+        const Vec moved = { obstacle.position.x + x * stats.speed / 2, obstacle.position.y + y * stats.speed / 2 };
+        const Rect footprint = { moved.x / unit, moved.y / unit, obstacle.footprint.w, obstacle.footprint.h };
+        bool free = inside(footprint, playfield);
+
+        for(int j = 0; j < layout().obstacle_count && free; ++j)
+        {
+            free = j == i || ! overlaps(footprint, obstacles[j].footprint);
+        }
+
+        if(free)
+        {
+            obstacle.position = moved;
+            obstacle.footprint = footprint;
+            obstacle.loose = true;
+        }
+    }
+
+    return against;
+}
+
 void World::_step_player(const Input& input)
 {
     const bool armed = this->armed();
@@ -751,7 +875,8 @@ void World::_step_player(const Input& input)
 
     const int x = int(input.right) - int(input.left);
     const int y = int(input.down) - int(input.up);
-    const int speed = x && y ? stats.speed * diagonal / unit : stats.speed;
+    const bool pushes = ! x != ! y && _push(x, y);
+    const int speed = pushes ? stats.speed / 2 : x && y ? stats.speed * diagonal / unit : stats.speed;
     _slide(player.position, { x * speed, y * speed }, player_half_width, player_half_height);
     player.walking = x || y;
     player.shooting = shooting;
@@ -955,7 +1080,7 @@ void World::_shoot(const Vec& from, const Vec& velocity, int lift)
 bool World::_stops_shot(const Vec& position) const
 {
     return ! inside(body_at(position, shot_half, shot_half), playfield) ||
-            hits_obstacle(layout(), body_at(position, shot_half, shot_half), true);
+            hits_obstacle(obstacles, layout().obstacle_count, body_at(position, shot_half, shot_half), true);
 }
 
 void World::_step_shots()
@@ -1098,12 +1223,12 @@ bool World::_strikes(const Rect& hurtbox) const
     }
 
     // Only what stands close can be in between, as looking at every obstacle for every point costs whole frames
-    const Obstacle* close[max_obstacles];
+    const Standing* close[max_obstacles];
     int close_count = 0;
 
     for(int i = 0; i < layout().obstacle_count; ++i)
     {
-        const Obstacle& obstacle = layout().obstacles[i];
+        const Standing& obstacle = obstacles[i];
 
         if(! obstacle.shoot_over && overlaps(reach, obstacle.footprint))
         {
@@ -1231,13 +1356,13 @@ void World::_drop(PickupKind kind, int x, int y)
             const int distance = dx * dx + dy * dy;
 
             // The nearest first, as the rest costs more
-            if(distance >= nearest || ! _ways[i] || _player_field.distance[i] == unreachable)
+            if(distance >= nearest || ! _plan[i].ways || _player_field.distance[i] == unreachable)
             {
                 continue;
             }
 
             const Vec centre = centre_of(i);
-            bool taken = overlaps(body_at(centre, 6, 5), body);
+            bool taken = overlaps(body_at(centre, 6, 5), body) || ! is_free(body_at(centre, 2, 2));
 
             for(const Pickup& other : floor.rooms[room].loot)
             {
@@ -1261,9 +1386,128 @@ void World::_drop(PickupKind kind, int x, int y)
     events |= event_item_drops;
 }
 
+// The wave starts at the first door the player comes near; the one behind counts only after leaving it
+void World::_step_waiting()
+{
+    if(! waiting || ! wave_left || player.dead)
+    {
+        return;
+    }
+
+    for(Side side : { Side::up, Side::right, Side::down, Side::left })
+    {
+        const bool near = door(side) == DoorState::closed &&
+                distance_squared(player.position, edge_of(side)) <= wave_reach * wave_reach;
+
+        if(side == wave_side && ! _left_door)
+        {
+            _left_door = ! near;
+        }
+        else if(near)
+        {
+            _start_wave(side);
+            return;
+        }
+    }
+}
+
+void World::_start_wave(Side side)
+{
+    waiting = false;
+    wave_side = side;
+    _wave_timer = spawn_interval;
+    events |= event_door_opens;
+
+    for(int i = 0; i < layout().obstacle_count; ++i)
+    {
+        _planned[i] = obstacles[i].footprint;
+        obstacles[i].loose = false;
+
+        if(was_moved(obstacles[i], layout().obstacles[i]))
+        {
+            _plan_step = 0;
+        }
+    }
+}
+
+// Works out the walk map anew around what was moved, a row in each frame, as the whole would cost several at once
+void World::_step_plan()
+{
+    if(_plan_step == plan_steps)
+    {
+        return;
+    }
+
+    const int row = _plan_step % rows;
+    const bool places = _plan_step < rows;
+    const int count = layout().obstacle_count;
+
+    for(int column = 0; column < columns; ++column)
+    {
+        const int cell = row * columns + column;
+        const Rect area = surroundings(cell);
+        // A new place cuts the ways, so it is worked out only where the cells to the right and below follow
+        const Rect middle = walker_at(cell, 0, 0);
+        const Rect touched = places ? Rect{ middle.x - 4, middle.y - 4, middle.w + 8, middle.h + 8 } : area;
+        bool changed = false;
+
+        for(int i = 0; i < count && ! changed; ++i)
+        {
+            const Rect& first = layout().obstacles[i].footprint;
+            const bool moved = _planned[i].x != first.x || _planned[i].y != first.y;
+            changed = moved && (overlaps(touched, first) || overlaps(touched, _planned[i]));
+        }
+
+        if(! changed)
+        {
+            continue;
+        }
+
+        Close close;
+
+        for(int i = 0; i < count; ++i)
+        {
+            close.add(_planned[i], area);
+        }
+
+        if(places)
+        {
+            _plan[cell] = walk_cell(close, cell);
+            continue;
+        }
+
+        if(column)
+        {
+            link(_plan, cell, cell - 1, way_left, way_right, close);
+        }
+
+        if(row)
+        {
+            link(_plan, cell, cell - columns, way_up, way_down, close);
+        }
+    }
+
+    if(++_plan_step == plan_steps)
+    {
+        _player_field.goal = -1;
+
+        for(Field& field : _staff_fields)
+        {
+            field.goal = -1;
+        }
+    }
+}
+
+const Cell* World::_map(bool first) const
+{
+    return first ? walk_maps.cells[floor.rooms[room].layout] : _plan;
+}
+
 void World::_step_wave()
 {
-    if(! wave_left || --_wave_timer > 0)
+    _wave_timer -= _wave_timer > 0;
+
+    if(! wave_left || waiting || _wave_timer || _plan_step < plan_steps)
     {
         return;
     }
@@ -1391,9 +1635,32 @@ void World::_step_enemy(int index)
         events |= is_skeleton(enemy) ? event_skeleton_idle : enemy.kind == EnemyKind::zombie ? event_enemy_idle : event_slimelet_idle;
     }
 
+    _break_obstacles(enemy);
+
     if(_touch(body_at(enemy.position, enemy_half_width + 1, enemy_half_height + 1), damage_of(enemy)))
     {
         enemy.attack = attack_frames;
+    }
+}
+
+// What stands loose breaks at its touch, in the door everything, and all that was moved where no other way is left
+void World::_break_obstacles(const Enemy& enemy)
+{
+    const Rect body = body_at(enemy.position, enemy_walk_half_width + 1, enemy_walk_half_height + 1);
+
+    for(int i = 0; i < layout().obstacle_count; ++i)
+    {
+        Standing& obstacle = obstacles[i];
+
+        if(obstacle.movable && ! obstacle.broken && overlaps(body, obstacle.footprint) &&
+                (obstacle.loose || enemy.state == EnemyState::entering ||
+                 (enemy.breaks && was_moved(obstacle, layout().obstacles[i]))))
+        {
+            obstacle.broken = true;
+            obstacle.breaking = breaking_frames;
+            obstacle.footprint = { -1000, -1000, 0, 0 };
+            events |= event_obstacle_breaks;
+        }
     }
 }
 
@@ -1544,15 +1811,14 @@ void World::_chase(int index)
                 best = to;
             }
         };
-        const int ways = _ways[from];
+        const int ways = _map(field.first)[from].ways;
         look(ways & way_left, from - 1);
         look(ways & way_right, from + 1);
         look(ways & way_up, from - columns);
         look(ways & way_down, from + columns);
         return best;
     };
-    const auto place_of = [&](int cell) { return point_of(floor.rooms[room].layout, cell); };
-    const int from = cell_of(enemy.position);
+    const auto place_of = [&](int cell) { return point_of(_map(field.first), cell); };
     const bool decides = (_frame + index) % 8 == 0 || (! enemy.way.x && ! enemy.way.y);
 
     if(enemy.detour)
@@ -1579,10 +1845,21 @@ void World::_chase(int index)
         _update_field(field, goal);
     }
 
+    enemy.breaks = ! enemy.direct && field.first;
+    const int here = cell_of(enemy.position);
+    const int from = open_cell(_map(field.first), enemy.position);
+    const int next = from == here ? next_of(from) : from;
+
+    // Cut off since the distances were worked out: they are due again
+    if(! enemy.direct && ! field.first && field.distance[from] == unreachable)
+    {
+        field.goal = -1;
+    }
+
     // On the way round it heads for the farthest place it can walk straight to
     if(decides && ! enemy.direct)
     {
-        int cell = next_of(from);
+        int cell = next;
         enemy.way = place_of(cell);
 
         for(int i = 0; i < look_ahead && ! enemy.detour; ++i)
@@ -1599,7 +1876,7 @@ void World::_chase(int index)
     }
     else if(! enemy.direct && (enemy.detour || distance_squared(enemy.position, enemy.way) < 2))
     {
-        enemy.way = place_of(next_of(from));
+        enemy.way = place_of(next);
     }
 
     const Vec target = enemy.direct ? goal : enemy.way;
@@ -1657,26 +1934,11 @@ void World::_chase(int index)
     }
 }
 
-// Breadth-first distances from the goal's cell, redone when the goal changes cells, one field per frame
+// Distances to a goal, redone when it changes cells, one field per frame. Where the plan leaves an enemy no way,
+// they count as if every crate stood in its first place.
 void World::_update_field(Field& field, const Vec& goal)
 {
-    int goal_cell = cell_of(goal);
-
-    // Close to an obstacle the player stands in a cell without room for an enemy, which then goes to the one beside
-    if(! _ways[goal_cell])
-    {
-        const int around[] = { goal_cell - 1, goal_cell + 1, goal_cell - columns, goal_cell + columns };
-        int nearest = far_away;
-
-        for(int cell : around)
-        {
-            if(cell >= 0 && cell < cells && _ways[cell] && distance_squared(point_of(floor.rooms[room].layout, cell), goal) < nearest)
-            {
-                nearest = distance_squared(point_of(floor.rooms[room].layout, cell), goal);
-                goal_cell = cell;
-            }
-        }
-    }
+    const int goal_cell = open_cell(_plan, goal);
 
     if(goal_cell == field.goal || (_field_updated && field.goal >= 0))
     {
@@ -1685,6 +1947,24 @@ void World::_update_field(Field& field, const Vec& goal)
 
     _field_updated = true;
     field.goal = goal_cell;
+    _search(field, goal, false);
+
+    for(const Enemy& enemy : enemies)
+    {
+        if(enemy.state == EnemyState::chasing && field.distance[open_cell(_plan, enemy.position)] == unreachable)
+        {
+            _search(field, goal, true);
+            return;
+        }
+    }
+}
+
+// Breadth-first from the goal's cell
+void World::_search(Field& field, const Vec& goal, bool first)
+{
+    const Cell* map = _map(first);
+    const int goal_cell = open_cell(map, goal);
+    field.first = first;
 
     for(unsigned char& distance : field.distance)
     {
@@ -1700,7 +1980,7 @@ void World::_update_field(Field& field, const Vec& goal)
     while(head < tail)
     {
         const int from = queue[head++];
-        const int ways = _ways[from];
+        const int ways = map[from].ways;
         const int distance = limited(field.distance[from] + 1, 0, unreachable - 1);
         const auto visit = [&](bool way, int to)
         {
@@ -2064,7 +2344,7 @@ void World::_step_doors()
         body.x += 2 * out.x;
         body.y += 2 * out.y;
 
-        if(keys && door(Side(i)) == DoorState::locked && ! inside(body, playfield) && overlaps(body, corridor(Side(i))))
+        if(keys && ! combat() && door(Side(i)) == DoorState::locked && ! inside(body, playfield) && overlaps(body, corridor(Side(i))))
         {
             --keys;
             floor.rooms[floor.rooms[room].next[i]].locked = false;

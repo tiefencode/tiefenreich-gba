@@ -51,5 +51,6 @@ boss_appears boss_1_text.ogg
 boss_shot boss_1_shoot.ogg
 boss_dies boss_1_dead.ogg
 glob_splat slime_splat_1.ogg
+obstacle_break obstacle_break_1.ogg
 menu menu_bonk_1.ogg
 LIST

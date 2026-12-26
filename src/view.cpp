@@ -200,6 +200,15 @@ namespace
         return sprite;
     }
 
+    // Puts an obstacle where its footprint lies. A low one sorts by its back edge: figures behind it stay behind,
+    // shots over it are in front
+    void stand(bn::sprite_ptr& sprite, const game::Rect& footprint, bool low)
+    {
+        const int bottom = footprint.y + footprint.h;
+        sprite.set_position(footprint.x + footprint.w / 2 - room_centre_x, bottom - 32 - room_centre_y);
+        sprite.set_z_order(room_order - (low ? footprint.y + 2 : bottom));
+    }
+
     [[nodiscard]] bn::sprite_ptr shadow(const bn::sprite_item& item, const bn::camera_ptr& camera)
     {
         bn::sprite_ptr sprite = placed(item, camera, shadow_order);
@@ -611,12 +620,8 @@ void View::_draw_room(const game::World& world)
         for(int i = 0; i < layout.obstacle_count; ++i)
         {
             const game::Obstacle& obstacle = layout.obstacles[i];
-            const int bottom = obstacle.footprint.y + obstacle.footprint.h;
-            // A low one sorts by its back edge: figures behind it stay behind, shots over it are in front
-            const int edge = obstacle.shoot_over ? obstacle.footprint.y + 2 : bottom;
-            bn::sprite_ptr sprite = placed(item_of(obstacle.look), _camera, room_order - edge);
-            sprite.set_position(obstacle.footprint.x + obstacle.footprint.w / 2 - room_centre_x,
-                                bottom - 32 - room_centre_y);
+            bn::sprite_ptr sprite = placed(item_of(obstacle.look), _camera, room_order);
+            stand(sprite, obstacle.footprint, obstacle.shoot_over);
             sprite.set_visible(true);
             stage.obstacles.push_back(bn::move(sprite));
         }
@@ -640,6 +645,20 @@ void View::_draw_room(const game::World& world)
         }
     }
 
+    for(int i = 0; i < world.layout().obstacle_count; ++i)
+    {
+        const game::Standing& obstacle = world.obstacles[i];
+
+        if(obstacle.broken)
+        {
+            stage.obstacles[i].set_visible(obstacle.breaking / 4 % 2);
+        }
+        else if(obstacle.movable)
+        {
+            stand(stage.obstacles[i], obstacle.footprint, obstacle.shoot_over);
+        }
+    }
+
     for(int i = 0; i < 4; ++i)
     {
         const game::Side side = game::Side(i);
@@ -659,7 +678,7 @@ void View::_draw_room(const game::World& world)
             enemy_in_door |= enemy.state == game::EnemyState::entering;
         }
 
-        const bool wave_door = side == world.wave_side && (world.wave_left || enemy_in_door);
+        const bool wave_door = side == world.wave_side && ! world.waiting && (world.wave_left || enemy_in_door);
         const int frame = wave_door || state == game::DoorState::open ? 2 : state == game::DoorState::exit ? 3 :
                           state == game::DoorState::locked ? 1 : 0;
         sprite.set_tiles((i % 2 ? bn::sprite_items::door_side : bn::sprite_items::door).tiles_item(), frame);
@@ -927,6 +946,7 @@ void View::_play(unsigned events)
         { game::event_chest_opens, 1, { chest_open, chest_open, chest_open }, 0.8, 1 },
         { game::event_door_opens, 1, { door_open, door_open, door_open }, 0.8, 1 },
         { game::event_door_closes, 1, { door, door, door }, 0.8, 1 },
+        { game::event_obstacle_breaks, 1, { obstacle_break, obstacle_break, obstacle_break }, 1, 1 },
         { game::event_pickup, 1, { pickup, pickup, pickup }, 0.6, 1 },
         { game::event_heal, 1, { heal, heal, heal }, 0.8, 1 },
         { game::event_item_drops, 1, { item_drop, item_drop, item_drop }, 1, 1 },

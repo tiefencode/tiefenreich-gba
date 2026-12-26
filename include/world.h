@@ -51,6 +51,8 @@ constexpr int knockback_speed = 341;
 constexpr int dying_frames = 32;
 constexpr int attack_frames = 22;
 constexpr int spawn_interval = 36;
+constexpr int wave_reach = 32;                     // of a door that starts the wave, 64 px in the original
+constexpr int breaking_frames = 24;
 
 constexpr int max_staffs = 3;
 constexpr int staff_half_hearts = 3;
@@ -123,7 +125,8 @@ enum Event : unsigned
     event_chest_opens = 1 << 27,
     event_skeleton_idle = 1 << 28,
     event_skeleton_hurt = 1 << 29,
-    event_skeleton_dies = 1 << 30
+    event_skeleton_dies = 1 << 30,
+    event_obstacle_breaks = 1u << 31
 };
 
 struct Player
@@ -196,6 +199,27 @@ struct Enemy
     int attack;
     int voice;                                     // frames to its next sound
     int reload;                                    // frames to a mage's next shot
+    bool breaks;                                   // whatever was moved, as no other way is left
+};
+
+// An obstacle of the room as it stands now
+struct Standing
+{
+    Vec position;                                  // of the footprint's corner
+    Rect footprint;                                // out of the room once broken
+    bool shoot_over;
+    bool movable;                                  // a crate or barrel
+    bool loose;                                    // moved since the enemies' plan was built
+    bool broken;
+    int breaking;                                  // frames for which a broken one still blinks
+};
+
+// Where an enemy walks in a cell, from its centre, and the ways to the cells around; no ways without room for it
+struct Cell
+{
+    signed char x;
+    signed char y;
+    unsigned char ways;
 };
 
 enum class BossState : unsigned char { none, fighting, dying };
@@ -260,6 +284,8 @@ public:
     bool finished;                                 // left through the exit
     Side wave_side;
     int wave_left;
+    bool waiting = false;                              // the wave, until the player walks up to a door
+    Standing obstacles[max_obstacles] = {};
     unsigned events;
 
 private:
@@ -267,6 +293,7 @@ private:
     struct Field
     {
         int goal;
+        bool first = false;                           // with every crate in its first place, as the plan holds no way
         unsigned char distance[cells];
     };
 
@@ -286,7 +313,10 @@ private:
     int _transition;
     int _next_room;
     Side _next_side;
-    unsigned char _ways[cells];                    // the room's walk map: where to go from each cell, 0 for a blocked one
+    bool _left_door;                               // the one the player came through
+    Cell _plan[cells];                             // the enemies' walk map, with the crates where they stood as the wave started
+    Rect _planned[max_obstacles];
+    int _plan_step;                                // of plan_steps, one row of the map each
     Field _player_field;
     Field _staff_fields[max_staffs];
     bool _field_updated;
@@ -299,7 +329,12 @@ private:
     void _set_staff();
     void _step_shots();
     void _step_enemy_shots();
+    [[nodiscard]] bool _push(int x, int y);
+    void _step_waiting();
+    void _start_wave(Side side);
+    void _step_plan();
     void _step_wave();
+    void _break_obstacles(const Enemy& enemy);
     void _step_enemy(int index);
     void _chase(int index);
     void _step_boss();
@@ -324,7 +359,9 @@ private:
     void _hurt_staff(Staff& staff, int damage);
     bool _touch(const Rect& body, int damage);
     void _check_cleared();
-    GAME_FAST void _update_field(Field& field, const Vec& goal);
+    void _update_field(Field& field, const Vec& goal);
+    GAME_FAST void _search(Field& field, const Vec& goal, bool first);
+    [[nodiscard]] const Cell* _map(bool first) const;
     [[nodiscard]] bool _stops_shot(const Vec& position) const;
     [[nodiscard]] bool _reaches(const Vec& from, const Vec& to) const;
     void _slide(Vec& position, const Vec& movement, int half_width, int half_height) const;

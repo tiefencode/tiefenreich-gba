@@ -152,6 +152,71 @@ local function next_side(from)
     return SIDES[boss]
 end
 
+local function obstacle(i) return at.obstacles + i * at.obstacle_size end
+
+local function movable(i)
+    return emu:read8(game + obstacle(i) + at.movable) == 1 and emu:read8(game + obstacle(i) + at.broken) == 0
+end
+
+local function put_obstacle(i, x, y)
+    emu:write32(game + obstacle(i), x * 256)
+    emu:write32(game + obstacle(i) + 4, y * 256)
+    emu:write32(game + obstacle(i) + at.footprint, x)
+    emu:write32(game + obstacle(i) + at.footprint + 4, y)
+end
+
+-- Before a wave: push a crate for a while, then walk up to a door that starts it
+local prepared, since, boxed = -1, 0, false
+local pushed, broken, longest_delay, delay = 0, 0, 0, 0
+local INNER = { [0] = { 160, 36 }, { 286, 90 }, { 160, 144 }, { 34, 90 } }
+
+local function prepare(x, y, room)
+    if prepared ~= room then prepared, since = room, 0 end
+    since = since + 1
+    if layout_of(room) == 6 and not boxed then
+        -- The worst case: every crate moved, four of them a box without a way in
+        boxed = true
+        since = 1000
+        local box = { { 151, 74 }, { 151, 94 }, { 132, 84 }, { 170, 84 }, { 200, 30 } }
+        for i = 0, at.max_obstacles - 1 do
+            if movable(i) and #box > 0 then
+                local p = table.remove(box, 1)
+                put_obstacle(i, p[1], p[2])
+            end
+        end
+    end
+    if since < 400 then
+        for i = 0, at.max_obstacles - 1 do
+            if movable(i) then
+                local bx, by = int(obstacle(i) + at.footprint), int(obstacle(i) + at.footprint + 4)
+                local w = int(obstacle(i) + at.footprint + 8)
+                local right = bx < 160
+                local sx, sy = right and bx - 7 or bx + w + 7, by + 6
+                if math.abs(x - sx) <= 2 and math.abs(y - sy) <= 3 then return 1 << (right and RIGHT or LEFT) end
+                return walk(x, y, sx, sy)
+            end
+        end
+    end
+    local came, target = int(at.wave_side) & 255, nil
+    for side = 0, 3 do
+        local n = int(room_field(room, at.next) + 4 * side)
+        if n >= 0 and side ~= came and emu:read8(game + room_field(n, at.locked)) == 0 then target = side end
+    end
+    -- The only door counts after leaving it
+    if not target then
+        if since < 700 then return walk(x, y, 160, 90) end
+        target = came
+    end
+    if since > 1000 then
+        -- The box stands in the way of the script, too
+        local spot = since == 1001 and { 230, 90 } or INNER[target]
+        emu:write32(game + at.player, spot[1] * 256)
+        emu:write32(game + at.player + 4, spot[2] * 256)
+        return 0
+    end
+    return walk(x, y, INNER[target][1], INNER[target][2])
+end
+
 local function rooms_cleared()
     local count = 0
     for room = 0, 9 do count = count + emu:read8(game + room_field(room, at.cleared)) end
@@ -180,6 +245,8 @@ local function hurt_is_playing()
 end
 
 local over, last_keys = false, 0
+local places, at_room = {}, -1
+local stood, last_x, last_y = 0, 0, 0
 local last_missed, last_events = 0, 0
 -- The worst cases of the acceptance, forced or waited for: a blue wave of five with a mage, four slimelets with a ring, the fullest pause
 local FORCED = 1 << 8 | 1 << 9 | 1 << 10
@@ -193,6 +260,10 @@ local function on_frame()
             int(at.room), int(at.found_left)))
     end
     last_missed, last_events = missed, emu:read32(game + at.events)
+    if last_events & 1 << 31 ~= 0 then
+        broken = broken + 1
+        shot("breaks" .. int(at.room))
+    end
     if int(at.found_left) == 100 then shot("named" .. frame) end
     local screen, mask = emu:read8(game + at.screen), 0
     if frame % 1200 == 0 then
@@ -225,6 +296,8 @@ local function on_frame()
                 value(0), value(5), value(6), value(7), value(1) / value(2), value(3), value(2)))
             log:write(string.format("seen: %d enemies at once, ring among four slimelets %s, pause %s\n", most_enemies,
                 tostring(seen_ring), tostring(taken["pause"])))
+            log:write(string.format("crates: pushed in %d frames, %d broken, boxed in %s, at most %d frames from the door to the first enemy\n",
+                pushed, broken, tostring(boxed), longest_delay))
             log:write(string.format("hurt sound: played on %d of %d hits\n", hits_heard, hits))
             log:write(string.format("changing rooms or screens: missed %d frames\n", value(4)))
             log:write(string.format("most in use: %d of 208 sprites, %d of 1024 sprite tiles, %d of 16 sprite palettes\n",
@@ -264,7 +337,27 @@ local function on_frame()
             emu:write32(game + at.carriers, 31)
         end
         if fights_boss and int(at.boss_hit_points) < 800 then shot("boss") end
-        if ex or int(at.wave_left) > 0 then
+        local waiting = int(at.wave_left) > 0 and emu:read8(game + at.waiting) == 1
+        if int(at.wave_left) > 0 and not waiting and not ex and count == 0 and not fights_boss then
+            if delay == 0 and boxed and layout_of(room) == 6 and prepared == room then
+                emu:write32(game + at.player, 160 * 256)
+                emu:write32(game + at.player + 4, 90 * 256 + 128)
+            end
+            delay = delay + 1
+        elseif delay > 0 then
+            longest_delay = math.max(longest_delay, delay)
+            delay = 0
+        end
+        for i = 0, at.max_obstacles - 1 do
+            local px_now = int(obstacle(i))
+            if room == at_room and movable(i) and px_now ~= places[i] then pushed = pushed + 1 end
+            places[i] = px_now
+        end
+        at_room = room
+        if waiting then
+            mask = prepare(x, y, room)
+            if since == 300 then shot("prepare" .. room) end
+        elseif ex or int(at.wave_left) > 0 then
             if fights_boss and not seen_ring then
                 -- Summon until four slimelets live, then a ring among them
                 emu:write32(game + at.boss_hit_points, 1000)
@@ -315,6 +408,25 @@ local function on_frame()
                 end
             end
         end
+    end
+    -- Caught between crates on a slant: only walking straight pushes them
+    local now_x, now_y = int(at.player), int(at.player + 4)
+    stood = now_x == last_x and now_y == last_y and mask & 0xf0 ~= 0 and stood + 1 or 0
+    last_x, last_y = now_x, now_y
+    if stood > 20 then mask = mask & (stood % 80 < 40 and 0xcf or 0x3f) end
+    if stood == 200 and boxed and int(at.wave_left) == 0 and layout_of(int(at.room)) == 6 then
+        -- The wave was won from inside the box, and the script finds no way around what was moved
+        for i = 0, at.max_obstacles - 1 do
+            if movable(i) then
+                emu:write8(game + obstacle(i) + at.broken, 1)
+                put_obstacle(i, -1000, -1000)
+            end
+        end
+    end
+    if stood == 3000 then
+        over = true
+        shot("stuck")
+        finish("stuck in room " .. int(at.room))
     end
     emu:setKeys(mask)
     last_keys = mask

@@ -36,7 +36,7 @@ A native GBA demake for a physical small run of 10 to 25 cartridges.
   player invulnerable for one second.
 - A zombie finds its way around obstacles and hurts by touch. Close behind
   another enemy it falls back instead of pushing. Shots push it back.
-- Crates and barrels are fixed obstacles until stage 2c.
+- The player can push crates and barrels (stage 2c); all other obstacles are fixed.
 
 ## Stage 1
 
@@ -319,7 +319,7 @@ doors open.
   yet, its doors shall close, and no enemy shall come until the player starts
   the wave. No door glows red as in the original: closed says enough.
 - **PREP-2** WHEN the player comes near a closed door, the wave shall start and
-  enter through that door.
+  enter through that door, which is heard opening.
 - **PREP-3** The door the player came through shall count only after the player
   has once been out of its reach. In a dead end it is the only one.
 - **PREP-4** A locked door shall show its lock, start no wave, and be unlocked

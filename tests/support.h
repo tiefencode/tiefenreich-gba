@@ -140,8 +140,21 @@ constexpr int left_room = 4;
     world.shots[0].damage = boss_hit_points;
 }
 
+// Walks up to a door and back, which starts a waiting wave there
+[[maybe_unused]] static void start_wave(World& world, Side side = Side::up)
+{
+    constexpr Vec doors[] = { at(160, 30), at(290, 90), at(160, 150), at(30, 90) };
+    const Vec place = world.player.position;
+    world.player.position = at(160, 90);
+    world.step(Input());
+    world.player.position = doors[int(side)];
+    world.step(Input());
+    world.player.position = place;
+}
+
 [[maybe_unused]] static void kill_all(World& world)
 {
+    if(world.waiting) start_wave(world);
     int guard = 0;
     while(world.combat() && ++guard < 5000)
     {

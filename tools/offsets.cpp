@@ -31,6 +31,10 @@ int main()
     FIELD("enemies", world.enemies);
     FIELD("room", world.room);
     FIELD("wave_left", world.wave_left);
+    FIELD("waiting", world.waiting);
+    FIELD("wave_side", world.wave_side);
+    FIELD("obstacles", world.obstacles);
+    FIELD("plan_step", world._plan_step);
     FIELD("transition", world._transition);
     FIELD("mage", world._mage);
     FIELD("colour", world._colour);
@@ -38,6 +42,8 @@ int main()
     std::printf("max_enemies = %d,\n", max_enemies);
     std::printf("enemy_size = %zu, enemy_state = %zu, enemy_position = %zu,\n", sizeof(Enemy), offsetof(Enemy, state),
                 offsetof(Enemy, position));
+    std::printf("max_obstacles = %d, obstacle_size = %zu, footprint = %zu, movable = %zu, broken = %zu,\n", max_obstacles,
+                sizeof(Standing), offsetof(Standing, footprint), offsetof(Standing, movable), offsetof(Standing, broken));
     std::printf("staff_size = %zu, staff_position = %zu,\n", sizeof(Staff), offsetof(Staff, position));
     std::printf("fire_interval = %zu, range = %zu, fans = %zu,\n", offsetof(Stats, fire_interval), offsetof(Stats, range),
                 offsetof(Stats, fans));
