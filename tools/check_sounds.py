@@ -9,6 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BANK = ROOT / "build/bn_audio_soundbank.bin"
+HALVES = 8                                         # in audio/music.xm
 failures = []
 
 files = sorted((ROOT / "audio").glob("*.wav"))
@@ -25,8 +26,13 @@ if BANK.exists() and all(BANK.stat().st_mtime >= path.stat().st_mtime for path i
     for path in files:
         with wave.open(str(path)) as sound:
             expected.append(sound.getnframes())
-    if sorted(lengths) != sorted(expected):
-        failures.append(f"sound bank: {sum(n > 0 for n in lengths)} of {len(files)} sounds have content")
+    for length in expected:
+        if length in lengths:
+            lengths.remove(length)
+        else:
+            failures.append(f"sound bank: a sound of {length} samples is missing")
+    if len(lengths) != HALVES or not 300000 < min(lengths) <= max(lengths) < 1 << 19:
+        failures.append(f"sound bank: the music has samples of {lengths} instead of {HALVES} long ones the mixer can play")
 
 print("\n".join(failures) or f"all {len(files)} sounds are readable")
 sys.exit(bool(failures))

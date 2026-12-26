@@ -296,14 +296,15 @@ The rules are the original's. They extend the rules for the staff in stage 1.
 
 ### 2b: Music
 
-- **MUSIC-1** One piece shall play in the rooms and another in the boss fight,
-  both as loops.
+- **MUSIC-1** The original's four pieces shall play one after another in all
+  rooms, the boss's too, each looped ten times and then faded out. Any piece
+  can come first; the order after it is fixed, not shuffled as in the
+  original.
 - **MUSIC-2** Title, pause and ending shall stay without music, as SOUND-2
-  says.
+  says. After them it goes on where it stopped; a death does not stop it.
 - **MUSIC-3** Music shall never take the channel of a sound effect.
-- **MUSIC-4** The pieces shall be loops of up to 65 s cut from the original's
-  recordings, 8 bit at 16 kHz, about 1 MB each. They get a listening test on
-  the GBA sound before the rest is built.
+- **MUSIC-4** Each piece shall be a loop of 42 to 60 s cut from the original's
+  recording, 8 bit at 16 kHz, about 3 MB for all.
 
 ### 2c: Time to prepare
 

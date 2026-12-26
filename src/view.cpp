@@ -4,6 +4,8 @@
 #include "bn_blending.h"
 #include "bn_color.h"
 #include "bn_core.h"
+#include "bn_music.h"
+#include "bn_music_items.h"
 #include "bn_sound.h"
 #include "bn_sound_items.h"
 #include "bn_sprite_palette_item.h"
@@ -89,6 +91,9 @@ namespace
     constexpr int shadow_order = 1000;
     constexpr int room_order = 500;                // figures and obstacles, less for what stands lower
     constexpr int status_order = 0;
+    constexpr bn::fixed music_volume = 0.5;
+    constexpr int music_pieces = 4;
+    constexpr int music_parts = 20;                // of one piece in the module
     constexpr int text_order = -100;               // the text generator keeps only 8 bits
 
     // Rows of the player sheet, four frames each
@@ -402,6 +407,25 @@ void View::_change_screen(const game::Game& game)
     const bool was_in_game = _stage.has_value();
     _screen = game.screen;
     bn::sound::stop_all();
+
+    // It goes on where it stopped, also in the next run
+    if(game.screen != game::Screen::playing)
+    {
+        if(bn::music::playing() && ! bn::music::paused())
+        {
+            bn::music::pause();
+        }
+    }
+    else if(bn::music::playing())
+    {
+        bn::music::resume();
+    }
+    else
+    {
+        // Any piece can come first, as in the original: the time spent on the title decides
+        bn::music_items::music.play(music_volume);
+        bn::music::set_position(_clock % music_pieces * music_parts);
+    }
 
     if(in_game != was_in_game || ! in_game)
     {
