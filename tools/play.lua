@@ -252,6 +252,7 @@ local last_missed, last_events = 0, 0
 -- The worst cases of the acceptance, forced or waited for: a blue wave of three with a mage, four slimelets with a ring, the fullest pause
 local FORCED = 1 << 8 | 1 << 9 | 1 << 10
 local most_enemies, seen_ring, pause_frame = 0, false, 0
+local quick, quick_done, quick_count = 0, {}, 0
 local function on_frame()
     if over then return end
     frame = frame + 1
@@ -287,7 +288,20 @@ local function on_frame()
             select(3, nearest_enemy(x, y)), last_keys, int(at.keys)))
         log:flush()
     end
-    if (screen == 1 and pause_frame < 5 and rooms_cleared() >= 4) or screen == 2 or screen == 3 then
+    local fighters = select(3, nearest_enemy(px(at.player)))
+    if quick == 0 and screen == 1 and int(at.transition) == 0 and not quick_done[int(at.room)] and
+            fighters >= (int(at.room) == at.boss_room and 4 or math.min(2 + (int(at.wave_left) > 0 and 1 or 0), 3)) then
+        -- A short pause in the fight of every room, through the debug menu and back: its texts need the most sprite tiles
+        quick, quick_done[int(at.room)] = 1, true
+        quick_count = quick_count + 1
+    end
+    if quick > 0 then
+        local keys = { START, UP, A, DOWN, DOWN, B, START }
+        mask = quick % 4 < 2 and 1 << keys[quick // 4 + 1] or 0
+        -- An item's text comes back as the menu goes
+        if quick == 24 then emu:write32(game + at.found_left, 120) end
+        quick = quick < 27 and quick + 1 or 0
+    elseif (screen == 1 and pause_frame < 5 and rooms_cleared() >= 4) or screen == 2 or screen == 3 then
         -- Pause in the middle of the run, look at the map, go back and reset the room
         pause_frame = pause_frame + 1
         if pause_frame < 5 then mask = 1 << START
@@ -330,8 +344,8 @@ local function on_frame()
             local function value(i) return emu:read32(probe + 4 * i) end
             log:write(string.format("playing: highest load %d %% in room %d with %d enemy shots and events %x, mean %.1f %%, missed %d of %d frames\n",
                 value(0), value(5), value(6), value(7), value(1) / value(2), value(3), value(2)))
-            log:write(string.format("seen: %d enemies at once, ring among four slimelets %s, pause %s\n", most_enemies,
-                tostring(seen_ring), tostring(taken["pause"])))
+            log:write(string.format("seen: %d enemies at once, ring among four slimelets %s, pause %s and in %d fights\n", most_enemies,
+                tostring(seen_ring), tostring(taken["pause"]), quick_count))
             log:write(string.format("crates: pushed in %d frames, %d broken, boxed in %s, at most %d frames from the door to the first enemy, jammed ones removed %d times\n",
                 pushed, broken, tostring(boxed), longest_delay, helped))
             log:write(string.format("hurt sound: played on %d of %d hits\n", hits_heard, hits))

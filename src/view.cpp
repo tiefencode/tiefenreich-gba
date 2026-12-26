@@ -114,6 +114,8 @@ namespace
     constexpr int music_pieces = 4;
     constexpr int music_parts = 20;                // of one piece in the module
     constexpr int text_order = -100;               // the text generator keeps only 8 bits
+    constexpr int menu_top = -10;
+    constexpr int menu_step = 18;
 
     // Rows of the player sheet, four frames each
     enum PlayerRow { idle_front, walk_front, shoot_front, idle_right, walk_right, shoot_right,
@@ -452,7 +454,21 @@ void View::update(const game::Game& game)
     }
     else if(game.choice != _choice)
     {
-        _write(game);
+        const auto page = [](int choice)
+        {
+            // Each floor changes a line, so it counts as a page of its own
+            return choice < game::choice_boss ? -2 : choice < game::choice_floor || choice == game::choice_back ? -1 : choice;
+        };
+
+        if(page(game.choice) == page(_choice))
+        {
+            _choice = game.choice;
+            _mark(_choice);
+        }
+        else
+        {
+            _write(game);
+        }
     }
 
     if(game.screen == game::Screen::story)
@@ -619,10 +635,59 @@ void View::_draw_story(const game::Game& game)
     }
 }
 
+void View::_write_menu(const game::Game& game)
+{
+    // Its text and what showed on the lower edge leave the video memory before the new text comes: in a full room
+    // there is no place for both
+    _stage->name.clear();
+    _stage->named = -1;
+    bn::core::update();
+
+    const bool debug = game::debug_menu && game.choice >= game::choice_boss;
+    const int level = game.choice - game::choice_floor;
+    bn::string<16> floor("Etage wählen");
+
+    if(level >= 0 && level < game::level_count)
+    {
+        floor = "Etage ";
+        floor += bn::to_string<2>(level + 1);
+    }
+
+    const bn::string_view pause_lines[] = { "Weiter", "Karte", "Raum zurücksetzen", "Zum Titel", "Debug" };
+    const bn::string_view debug_lines[] = { "Bossraum", "Alle töten", floor, "Zurück" };
+    const int count = debug ? 4 : game::debug_menu ? 5 : 4;
+    _text.generate(0, menu_top - 28, debug ? "DEBUG" : "PAUSE", _text_sprites);
+
+    for(int i = 0; i < count; ++i)
+    {
+        const bn::string_view& line = debug ? debug_lines[i] : pause_lines[i];
+        _menu_widths[i] = _text.width(line);
+        _text.generate(0, menu_top + i * menu_step, line, _text_sprites);
+    }
+
+    _text.generate(0, 0, ">", _marks);
+    _text.generate(0, 0, "<", _marks);
+    _mark(game.choice);
+}
+
+// Puts the two marks around the chosen line
+void View::_mark(int choice)
+{
+    const int line = choice < game::choice_boss ? choice : choice < game::choice_floor ? choice - game::choice_boss :
+                     choice < game::choice_back ? 2 : 3;
+    const int side = _menu_widths[line] / 2;
+    constexpr int gap = 6;
+    constexpr int mark_width = 6;
+    constexpr int middle = 16;                     // of the sprite, whose left edge the letter stands at
+    _marks[0].set_position(middle - side - gap - mark_width, menu_top + line * menu_step);
+    _marks[1].set_position(middle + side + gap, menu_top + line * menu_step);
+}
+
 void View::_write(const game::Game& game)
 {
     _choice = game.choice;
     _text_sprites.clear();
+    _marks.clear();
     _map_sprites.clear();
 
     switch(game.screen)
@@ -632,36 +697,7 @@ void View::_write(const game::Game& game)
         break;
 
     case game::Screen::paused:
-        if(game::debug_menu && game.choice >= game::choice_boss)
-        {
-            const int level = game.choice - game::choice_floor;
-            bn::string<16> floor("Etage wählen");
-
-            if(level >= 0 && level < game::level_count)
-            {
-                floor = "> Etage ";
-                floor += bn::to_string<2>(level + 1);
-                floor += " <";
-            }
-
-            _text.generate(0, -38, "DEBUG", _text_sprites);
-            _text.generate(0, -10, game.choice == game::choice_boss ? "> Bossraum <" : "Bossraum", _text_sprites);
-            _text.generate(0, 8, game.choice == game::choice_kill ? "> Alle töten <" : "Alle töten", _text_sprites);
-            _text.generate(0, 26, floor, _text_sprites);
-            _text.generate(0, 44, game.choice == game::choice_back ? "> Zurück <" : "Zurück", _text_sprites);
-            break;
-        }
-
-        _text.generate(0, -38, "PAUSE", _text_sprites);
-        _text.generate(0, -10, game.choice == 0 ? "> Weiter <" : "Weiter", _text_sprites);
-        _text.generate(0, 8, game.choice == 1 ? "> Karte <" : "Karte", _text_sprites);
-        _text.generate(0, 26, game.choice == 2 ? "> Raum zurücksetzen <" : "Raum zurücksetzen", _text_sprites);
-        _text.generate(0, 44, game.choice == 3 ? "> Zum Titel <" : "Zum Titel", _text_sprites);
-
-        if(game::debug_menu)
-        {
-            _text.generate(0, 62, game.choice == game::choice_debug ? "> Debug <" : "Debug", _text_sprites);
-        }
+        _write_menu(game);
         break;
 
     case game::Screen::map:
@@ -817,6 +853,11 @@ void View::_draw_room(const game::World& world)
         {
             sprite.set_item(bn::sprite_items::zombie);
         }
+
+        // Hidden in all other rooms, the boss would hold on to a tenth of the video memory there
+        const bool boss_here = world.room == game::boss_room;
+        stage.boss.set_item(boss_here ? bn::sprite_items::boss : bn::sprite_items::zombie);
+        stage.boss_shadow.set_item(boss_here ? bn::sprite_items::boss_shadow : bn::sprite_items::shadow);
 
         // The boss spits yellow, a mage shoots red
         for(int i = 0; i < game::max_enemy_shots; ++i)
