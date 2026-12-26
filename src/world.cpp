@@ -2502,14 +2502,22 @@ void World::_step_doors()
 
 int Game::story_picture() const
 {
-    return _story / story_picture_frames;
+    const int after_fall = story_fall * story_picture_frames + story_fall_frames;
+    return _story < after_fall ? std::min(_story / story_picture_frames, story_fall) : story_well;
+}
+
+int Game::story_shown() const
+{
+    const int picture = story_picture();
+    return _story - std::min(picture, story_fall) * story_picture_frames - (picture == story_well ? story_fall_frames : 0);
 }
 
 int Game::story_fade() const
 {
-    const int shown = _story % story_picture_frames;
-    const int left = story_picture() < story_pictures - 1 ? story_picture_frames - 1 - shown : story_fade_frames;
-    return std::max(0, story_fade_frames - std::min(shown, left));
+    const int picture = story_picture();
+    const int frames = picture == story_fall ? story_fall_frames : story_picture_frames;
+    const int left = picture == story_well ? story_fade_frames : frames - 1 - story_shown();
+    return std::max(0, story_fade_frames - std::min(story_shown(), left));
 }
 
 void Game::step(const Input& input)
@@ -2593,7 +2601,7 @@ void Game::step(const Input& input)
         }
         else if(screen == Screen::story)
         {
-            _story = std::min(_story + 1, (story_pictures - 1) * story_picture_frames + story_fade_frames);
+            _story += story_picture() < story_well || story_fade();
         }
         else if(_idle == title_idle_frames)
         {

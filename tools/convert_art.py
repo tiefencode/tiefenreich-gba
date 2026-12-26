@@ -228,14 +228,14 @@ def resize(image, width, height):
     return result
 
 
-def write_background(name, picture, map_width):
-    """Centre a picture in a map of the given width and 256 px height, 15 colours per tile from 8 palettes."""
-    left, top = (map_width - len(picture[0])) // 2, (256 - len(picture)) // 2
-    full = [[(0, 0, 0)] * map_width for _ in range(256)]
+def write_background(name, picture, map_width, map_height=256):
+    """Centre a picture in a map of the given size, 15 colours per tile from 8 palettes."""
+    left, top = (map_width - len(picture[0])) // 2, (map_height - len(picture)) // 2
+    full = [[(0, 0, 0)] * map_width for _ in range(map_height)]
     paste(full, picture, left, top)
     full = [[gba(p) for p in row] for row in full]
     tiles = {}
-    for ty in range(32):
+    for ty in range(map_height // 8):
         for tx in range(map_width // 8):
             tiles[tx, ty] = histogram(full[ty * 8 + y][tx * 8 + x] for y in range(8) for x in range(8))
     used = [t for t in tiles if len(tiles[t]) > 1 or (0, 0, 0) not in tiles[t]]
@@ -258,7 +258,7 @@ def write_background(name, picture, map_width):
         for t in used:
             groups[t] = min(range(len(palettes)), key=lambda g: sum(
                 n * min(distance(c, p) for p in palettes[g]) for c, n in tiles[t].items()))
-    indices = [[0] * map_width for _ in range(256)]
+    indices = [[0] * map_width for _ in range(map_height)]
     for (tx, ty), counts in tiles.items():
         if (tx, ty) not in groups:
             continue
@@ -514,6 +514,12 @@ def main():
                        ("well", "rooms/well/background")):
         picture = solid(resize(read_png(assets / f"{file}.png"), 284, 160))
         write_background(f"story_{name}", [row[22:262] for row in picture], 256)
+    # The shaft falls on as long as wanted: below row 304 it repeats the 96 rows above, where its stones fit best
+    shaft = solid(resize(read_png(assets / "ui/story/shaft.png"), 192, 576))[:304]
+    while len(shaft) < 464:
+        shaft.append(shaft[-96])
+    write_background("story_shaft", shaft + [[(0, 0, 0)] * 192] * 48, 256, 512)
+    write_sprite("falling_figure", [place(half("ui/story/falling_figure.png"), 64, 64, bottom=False)], (64, 64))
     court = solid(halve(read_png(assets / "rooms/surface/background.png")))
     write_background("ending", [row[40:280] for row in court[10:170]], 256)
 

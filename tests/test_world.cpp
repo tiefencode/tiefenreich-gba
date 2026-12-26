@@ -1197,11 +1197,15 @@ static void test_a_title_left_alone_tells_the_story()
     CHECK(game.screen == Screen::story);
     CHECK(game.story_picture() == 0 && game.story_fade() == story_fade_frames);
 
-    for(int picture = 0; picture < story_pictures - 1; ++picture)
+    // The three pictures, then the fall
+    for(int picture = 0; picture < story_well; ++picture)
     {
+        const int frames = picture == story_fall ? story_fall_frames : story_picture_frames;
+        CHECK(! game.story_shown());
         run(game, story_fade_frames);
         CHECK(game.story_picture() == picture && ! game.story_fade());
-        run(game, story_picture_frames - story_fade_frames - 1);
+        CHECK(game.story_shown() == story_fade_frames);
+        run(game, frames - story_fade_frames - 1);
         CHECK(game.story_picture() == picture && game.story_fade() == story_fade_frames);
         run(game, 1);
         CHECK(game.story_picture() == picture + 1 && game.story_fade() == story_fade_frames);
@@ -1209,7 +1213,7 @@ static void test_a_title_left_alone_tells_the_story()
 
     run(game, 100000, "b");
     CHECK(game.screen == Screen::story);
-    CHECK(game.story_picture() == story_pictures - 1 && ! game.story_fade());
+    CHECK(game.story_picture() == story_well && ! game.story_fade());
     run(game, 1, "s");
     CHECK(game.screen == Screen::playing);
     CHECK(game.world.room == start_room);

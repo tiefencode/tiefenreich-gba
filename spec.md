@@ -428,29 +428,33 @@ The story, three one-use items and English texts. Stages 1 and 2 stay valid
 unless a line here changes them. Built in three parts, each playable and
 accepted on its own:
 
-- **3a, story:** four still pictures, the well as the last one.
+- **3a, story:** three still pictures, the fall and the well.
 - **3b, one-use items:** three items on R, after the changes to the waves.
 - **3c, English texts:** last, so the texts of 3b are included.
 
-Left out on purpose: the well as a room to play in, the original's moving
-pictures and the fall down the shaft, crystal items charged by staffs, the
-stat books as one-use items.
+Left out on purpose: the well as a room to play in, the camera moves over the
+original's pictures, crystal items charged by staffs, the stat books as one-use
+items.
 
 ### 3a: Story
 
 - **STORY-1** WHEN the title has shown for 8 s without a button, the story
   shall start.
-- **STORY-2** The story shall show four still pictures: the forest, the ruins
-  and the breaking ground for 5 s each, then the bottom of the well. Between
-  them the screen fades through black.
-- **STORY-3** The breaking ground shall come with the original's sound of
-  breaking wood, the well with its splash. The story has no text but the
-  title's prompt in the well, and no music.
+- **STORY-2** The story shall show three still pictures for 5 s each, the
+  forest, the ruins and the breaking ground, then the fall, then the bottom of
+  the well. Between them the screen fades through black.
+- **STORY-3** The fall shall last 7 s: the shaft passes faster and faster and
+  darkens, while the figure sinks and turns slowly, with the original's drone.
+  The well comes with the splash. The breaking ground makes no sound; the
+  original's breaking wood was tried and dropped.
 - **STORY-4** The well shall stay until the player presses Start. The original
   starts the run by itself; here the moment of the press draws the floor, and
   a run nobody started would have the same one each time.
 - **STORY-5** WHEN the player presses Start during the story, a run shall start
   at once.
+- **STORY-6** The music shall play through the story and on into the run. The
+  title stays quiet, as SOUND-2 says. The story has no text but the title's
+  prompt in the well.
 
 ### 3b: One-use items
 
@@ -481,7 +485,7 @@ stat books as one-use items.
 
 | Value | Stage 3 | Source |
 |---|---|---|
-| Title before the story, one picture | 8 s, 5 s | original |
+| Title before the story, one picture, the fall | 8 s, 5 s, 7 s | original |
 | Room reward: nothing, one-use item | 15 %, 10 %; all others unchanged | new; nothing was 25 % |
 | Open and locked chest: one-use item | 25 %, taken from the pickups | new; the original has 60 % |
 | Räucherwerk | 4 s | original |

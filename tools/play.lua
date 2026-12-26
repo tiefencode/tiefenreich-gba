@@ -300,9 +300,9 @@ local function on_frame()
         story = 0
     elseif screen == 5 then
         story = story + 1
-        if story % 300 == 150 then shot("story" .. story // 300) end
+        if story % 100 == 50 then shot("story" .. story) end
         -- Watched to the well the first time, skipped after the ending
-        if story == (over_once and 400 or 1100) then mask = 1 << START end
+        if story == (over_once and 400 or 1500) then mask = 1 << START end
     elseif over_once and screen == 1 then
         over = true
         finish("reached the ending and skipped the story after " .. frame .. " frames")

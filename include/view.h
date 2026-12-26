@@ -65,6 +65,7 @@ private:
     bn::vector<bn::sprite_ptr, 3 * game::room_count> _map_sprites;
     bn::optional<bn::regular_bg_ptr> _background;
     bn::optional<Stage> _stage;
+    bn::optional<bn::sprite_ptr> _falling;         // the figure in the shaft of the story
     game::Screen _screen = game::Screen::playing;
     int _choice = 0;
     int _picture = 0;                              // of the story

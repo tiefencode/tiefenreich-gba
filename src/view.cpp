@@ -4,6 +4,7 @@
 #include "bn_blending.h"
 #include "bn_color.h"
 #include "bn_core.h"
+#include "bn_display.h"
 #include "bn_music.h"
 #include "bn_music_items.h"
 #include "bn_sound.h"
@@ -21,6 +22,7 @@
 #include "bn_regular_bg_items_story_collapse.h"
 #include "bn_regular_bg_items_story_forest.h"
 #include "bn_regular_bg_items_story_ruins.h"
+#include "bn_regular_bg_items_story_shaft.h"
 #include "bn_regular_bg_items_story_well.h"
 #include "bn_sprite_items_arch.h"
 #include "bn_sprite_items_banner.h"
@@ -38,6 +40,7 @@
 #include "bn_sprite_items_door.h"
 #include "bn_sprite_items_door_side.h"
 #include "bn_sprite_items_enemy_shot.h"
+#include "bn_sprite_items_falling_figure.h"
 #include "bn_sprite_items_font.h"
 #include "bn_sprite_items_glob.h"
 #include "bn_sprite_items_health_bar.h"
@@ -458,18 +461,18 @@ void View::_change_screen(const game::Game& game)
     bn::sound::stop_all();
 
     // It goes on where it stopped, also in the next run
-    if(game.screen != game::Screen::playing)
+    if(game.screen != game::Screen::playing && game.screen != game::Screen::story)
     {
         if(bn::music::playing() && ! bn::music::paused())
         {
             bn::music::pause();
         }
     }
-    else if(bn::music::playing())
+    else if(bn::music::paused())
     {
         bn::music::resume();
     }
-    else
+    else if(! bn::music::playing())
     {
         // Any piece can come first, as in the original: the time spent on the title decides
         bn::music_items::music.play(music_volume);
@@ -482,6 +485,7 @@ void View::_change_screen(const game::Game& game)
         _text_sprites.clear();
         _map_sprites.clear();
         _stage.reset();
+        _falling.reset();
         _background.reset();
         bn::core::update();
 
@@ -525,24 +529,53 @@ void View::_draw_story(const game::Game& game)
     {
         _picture = game.story_picture();
         _background.reset();
+        _falling.reset();
         bn::core::update();                        // two pictures do not fit into video memory
 
         constexpr bn::regular_bg_item pictures[] = { bn::regular_bg_items::story_forest, bn::regular_bg_items::story_ruins,
-                                                     bn::regular_bg_items::story_collapse, bn::regular_bg_items::story_well };
+                                                     bn::regular_bg_items::story_collapse, bn::regular_bg_items::story_shaft,
+                                                     bn::regular_bg_items::story_well };
         _background = pictures[_picture].create_bg(0, 0);
 
-        if(_picture == game::story_pictures - 2)
+        if(_picture == game::story_fall)
         {
-            bn::sound_items::story_break.play();
+            bn::sound_items::story_fall.play();
+            _falling = bn::sprite_items::falling_figure.create_sprite(0, 0);
         }
-        else if(_picture == game::story_pictures - 1)
+        else if(_picture == game::story_well)
         {
             bn::sound_items::story_splash.play();
             _text.generate(0, 66, "START drücken", _text_sprites);
         }
     }
 
-    bn::bg_palettes::set_fade_intensity(bn::fixed(game.story_fade()) / game::story_fade_frames);
+    const bn::fixed black = bn::fixed(game.story_fade()) / game::story_fade_frames;
+
+    if(_falling)
+    {
+        // The shaft passes faster and faster and darkens, the figure sinks and turns slowly
+        constexpr int unique_rows = 304;
+        constexpr int repeated_rows = 96;
+        const int shown = game.story_shown();
+        const bn::fixed share = bn::fixed(shown) / game::story_fall_frames;
+        int row = shown / 4 + shown * shown / 360;
+
+        if(row >= unique_rows)
+        {
+            row = unique_rows - repeated_rows + (row - unique_rows) % repeated_rows;
+        }
+
+        _background->set_y(256 - bn::display::height() / 2 - row);
+        _falling->set_y(-30 + share * share * 140);
+        _falling->set_rotation_angle(6 + share * 24);
+        bn::bg_palettes::set_fade_intensity(bn::max(black, share * bn::fixed(0.7)));
+        bn::sprite_palettes::set_fade(bn::color(0, 0, 0), bn::max(black, share * bn::fixed(0.8)));
+    }
+    else
+    {
+        bn::bg_palettes::set_fade_intensity(black);
+        bn::sprite_palettes::set_fade_intensity(0);
+    }
 }
 
 void View::_write(const game::Game& game)

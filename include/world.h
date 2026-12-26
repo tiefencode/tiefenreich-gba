@@ -77,7 +77,9 @@ constexpr int max_slimelets = 4;
 constexpr int fade_frames = 10;
 constexpr int title_idle_frames = 8 * 60;
 constexpr int story_picture_frames = 5 * 60;
-constexpr int story_pictures = 4;
+constexpr int story_fall_frames = 7 * 60;
+constexpr int story_fall = 3;                      // after the pictures 0 to 2
+constexpr int story_well = 4;
 constexpr int story_fade_frames = 30;
 constexpr int found_frames = 180;
 
@@ -394,6 +396,7 @@ class Game
 public:
     void step(const Input& input);
     [[nodiscard]] int story_picture() const;
+    [[nodiscard]] int story_shown() const;         // frames since the picture came
     [[nodiscard]] int story_fade() const;          // 0 clear to story_fade_frames black
 
     Screen screen = Screen::title;
