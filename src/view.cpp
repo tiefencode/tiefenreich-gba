@@ -403,7 +403,7 @@ void View::update(const game::Game& game)
 
 void View::_change_screen(const game::Game& game)
 {
-    const bool in_game = game.screen == game::Screen::playing || game.screen == game::Screen::paused;
+    const bool in_game = game.screen == game::Screen::playing;
     const bool was_in_game = _stage.has_value();
     _screen = game.screen;
     bn::sound::stop_all();
@@ -427,7 +427,7 @@ void View::_change_screen(const game::Game& game)
         bn::music::set_position(_clock % music_pieces * music_parts);
     }
 
-    if(in_game != was_in_game || ! in_game)
+    if(! in_game || ! was_in_game)
     {
         // The old picture goes first, both together do not fit into video memory, which the update frees
         _text_sprites.clear();
@@ -442,6 +442,12 @@ void View::_change_screen(const game::Game& game)
             _background->set_camera(_camera);
             _stage.emplace(_camera);
             _draw_world(game.world);
+        }
+        else if(game.screen == game::Screen::paused)
+        {
+            // Without the figures and obstacles, which would shine through the menu
+            _background = bn::regular_bg_items::room.create_bg(0, 0);
+            _background->set_camera(_camera);
         }
         else if(game.screen != game::Screen::map)
         {
