@@ -45,7 +45,9 @@ A native GBA demake for a physical small run of 10 to 25 cartridges.
 The rooms are the original's room files in `levels/depths/`; how they lie on
 the floor is said in stage 2, Random floor.
 
-- **ROOM-1** A run shall start in room 01, which has no enemies.
+- **ROOM-1** A run shall start in the middle of room 01, which has a wave like
+  any other room. In the original, too, the first wave comes in there; it
+  belongs to the room behind the door.
 - **ROOM-2** WHEN the player walks through an open door, the screen shall fade
   out and in, and the player shall stand inside the opposite door of the next
   room.
@@ -147,7 +149,7 @@ Lengths and speeds are GBA pixels. "New" has no counterpart in the original.
 
 | Value | Stage 1 | Source |
 |---|---|---|
-| Zombies in rooms 02, 03, 04, 05, 06, 07 | 2, 2, 5, 3, 3, 5 | original |
+| Zombies in rooms 01, 02, 03, 04, 05, 06, 07 | 2, 2, 2, 5, 3, 3, 5 | original; room 01 new |
 | Time between two entering enemies | 0.6 s | original |
 | Player and staff damage, fire rate | 3.5, 2 shots per s | original |
 | Sword damage, pace, reach | 3.5, one strike in 1.5 s, 22 px | original |
@@ -249,8 +251,8 @@ effects; enemy sizes.
   farther from the chest than in the original, whose player pushes them away.
 - **KEY-1** Keys shall be counted, and the count shall show next to the hearts.
   One key opens one item room or one locked chest.
-- **KEY-2** The first cleared room of a run shall always leave a key. Later
-  rooms and chests can leave more.
+- **KEY-2** A run shall start with one key, as in the original. Rooms and
+  chests can leave more by chance.
 - **KEY-3** The door to the boss shall be open from the start, as in the
   original.
 
@@ -382,7 +384,7 @@ comes filled.
 | Open chest | empty 20 %, item 5 %, otherwise one pickup | original, without consumables |
 | Locked chest | item 33 %, otherwise one or two pickups | original, without consumables |
 | Pickup in a chest: key, half heart, heart | 46 %, 26 %, 28 % | original, without coins |
-| Room reward: nothing, key, half heart, heart, crystal | 25 %, 20 %, 20 %, 15 %, 20 % | new; about 1.5 crystals a run, as many as in a run over the original's four floors |
+| Room reward: nothing, key, half heart, heart, crystal | 25 %, 20 %, 20 %, 15 %, 20 % | new; about 1.8 crystals a run, about as many as in a run over the original's four floors |
 | Zombie, skeleton warrior, skeleton mage: hit points, speed | 21, 30 px per s | the original's zombie |
 | Mage shot: pace, speed, range, damage | every 2 s give or take 0.3 s, 90 px per s, 120 px, half a heart | original |
 | Waves with a mage | 50 % | new |

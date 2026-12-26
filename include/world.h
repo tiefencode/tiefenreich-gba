@@ -52,7 +52,7 @@ constexpr int dying_frames = 32;
 constexpr int attack_frames = 22;
 constexpr int spawn_interval = 36;
 constexpr int wave_reach = 32;                     // of a door that starts the wave, 64 px in the original
-constexpr int breaking_frames = 24;
+constexpr int breaking_frames = 36;
 
 constexpr int max_staffs = 3;
 constexpr int staff_half_hearts = 3;
@@ -299,7 +299,6 @@ private:
 
     Random _random;
     unsigned _drawn;                               // items already lying somewhere or found
-    bool _key_left;                                // by the first cleared room
     bool _held[4] = {};
     unsigned char _order[4];
     int _order_size = 0;

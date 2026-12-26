@@ -1138,7 +1138,7 @@ static void test_death_starts_a_new_run()
     run(world, death_frames);
     CHECK(! world.player.dead);
     CHECK(world.room == start_room);
-    CHECK(! world.keys && ! world.items && ! world.stats.fans);
+    CHECK(world.keys == 1 && ! world.items && ! world.stats.fans);
     CHECK(world.staffs_owned == 1);
     CHECK(! world.floor.rooms[boss_room].cleared);
     CHECK(world.player.half_hearts == player_half_hearts);

@@ -137,12 +137,25 @@ static void test_floors_differ()
     CHECK(differ > 25);
 }
 
-static void test_the_run_starts_in_a_quiet_room()
+static void test_the_first_room_has_a_wave_like_any_other()
 {
-    World world;
-    CHECK(world.room == start_room);
-    run(world, 200);
-    CHECK(! world.combat());
+    for(unsigned seed = 1; seed < 20; ++seed)
+    {
+        World world(seed);
+        CHECK(world.room == start_room);
+        run(world, 200);
+        CHECK(world.waiting && ! living(world));
+        for(Side side : sides)
+        {
+            if(world.door(side) != DoorState::closed) continue;
+            // Every door counts, as the player came through none
+            World other = world;
+            start_wave(other, side);
+            CHECK(! other.waiting && other.wave_side == side);
+        }
+        kill_all(world);
+        CHECK(world.floor.rooms[start_room].cleared);
+    }
 }
 
 static void test_a_repeated_room_has_its_own_wave()
@@ -199,23 +212,18 @@ static void test_the_map_marks_what_was_left_in_a_visited_room()
 
 // --- keys and rewards
 
-static void test_the_first_cleared_room_leaves_a_key()
+static void test_a_run_starts_with_one_key_and_rooms_leave_some_by_chance()
 {
-    int later = 0;
-    for(unsigned seed = 1; seed < 40; ++seed)
+    int first = 0;
+    for(unsigned seed = 1; seed <= 200; ++seed)
     {
+        CHECK(World(seed).keys == 1);
         World world = around(3, seed);
-        world.floor.rooms[1].layout = 1;
-        world.floor.rooms[1].cleared = false;
         world.enter(0, Side::down);
         kill_all(world);
-        CHECK(count_loot(world, PickupKind::key) == 1);
-        CHECK(world.events & event_item_drops);
-        world.enter(1, Side::down);
-        kill_all(world);
-        later += count_loot(world, PickupKind::key);
+        first += count_loot(world, PickupKind::key);
     }
-    CHECK(later > 0 && later < 30);
+    CHECK(first > 20 && first < 60);
 }
 
 static void test_rewards_vary_and_stay_where_they_lie()
@@ -800,12 +808,12 @@ int main()
     test_every_floor_holds_the_originals_rooms();
     test_every_floor_hangs_together();
     test_floors_differ();
-    test_the_run_starts_in_a_quiet_room();
+    test_the_first_room_has_a_wave_like_any_other();
     test_a_repeated_room_has_its_own_wave();
     test_the_boss_rooms_exit_lies_where_the_floor_puts_it();
     test_the_map_shows_visited_rooms_and_those_beside_them();
     test_the_map_marks_what_was_left_in_a_visited_room();
-    test_the_first_cleared_room_leaves_a_key();
+    test_a_run_starts_with_one_key_and_rooms_leave_some_by_chance();
     test_rewards_vary_and_stay_where_they_lie();
     test_a_key_opens_one_item_room_for_good();
     test_keys_are_counted();

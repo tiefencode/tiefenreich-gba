@@ -42,6 +42,7 @@ static const char* key_of(Side side)
 static World in_room(int layout, unsigned seed = 1)
 {
     World world = around(layout, seed);
+    world.floor.rooms[0].cleared = false;
     world.enter(0, Side::down);
     return world;
 }
@@ -325,13 +326,22 @@ static void test_enemies_reach_the_player_whatever_was_pushed()
     Random random(7);
     int detours = 0;
     int walled = 0;
-    for(int round = 0; round < 600; ++round)
+    for(int round = 0; round < 700; ++round)
     {
-        World world = in_room(1 + round % 6, unsigned(round + 1));
+        World world = in_room(round % boss_layout, unsigned(round + 1));
+        // In some rounds of room 01 the player ends up in a box of four crates
+        const bool boxed = round % 14 == 7;
+        for(int i = 0, next = 0; boxed && next < 4; ++i)
+        {
+            constexpr Vec box[] = { { 151, 72 }, { 151, 96 }, { 132, 84 }, { 170, 84 } };
+            if(! world.obstacles[i].movable) continue;
+            put_obstacle(world, i, box[next].x, box[next].y);
+            ++next;
+        }
         // Some rounds push during the wave, too
         for(int phase = 0; phase < 2; ++phase)
         {
-            for(int push = 0; push < (phase ? round % 3 : 12); ++push)
+            for(int push = 0; push < (boxed ? 0 : phase ? round % 3 : 12); ++push)
             {
                 const int index = find_movable(world, random.draw(world.layout().obstacle_count));
                 if(index >= world.layout().obstacle_count) continue;
@@ -357,7 +367,7 @@ static void test_enemies_reach_the_player_whatever_was_pushed()
         const Vec door = at(160, 28);
         if(! world.is_free(body_at(door, enemy_walk_half_width, enemy_walk_half_height))) continue;
         const int count = find_walkable(world, door, enemy_walk_half_width, enemy_walk_half_height);
-        Vec goal = at(30 + random.draw(260), 30 + random.draw(120));
+        Vec goal = boxed ? at(160, 90) : at(30 + random.draw(260), 30 + random.draw(120));
         while(! world.is_free(body_at(goal, enemy_walk_half_width, enemy_walk_half_height)))
         {
             goal = at(30 + random.draw(260), 30 + random.draw(120));
@@ -374,7 +384,7 @@ static void test_enemies_reach_the_player_whatever_was_pushed()
         world.player.position = goal;
         put_zombie(world, door);
         const bool caught = run_until(world, 2500, "", [&]{ return world.player.half_hearts < 1000; });
-        if(! caught) std::printf("round %d, layout %d: %d %d not reached, enemy at %d %d\n", round, 1 + round % 6, goal.x / unit, goal.y / unit,
+        if(! caught) std::printf("round %d, layout %d: %d %d not reached, enemy at %d %d\n", round, round % boss_layout, goal.x / unit, goal.y / unit,
                                  world.enemies[0].position.x / unit, world.enemies[0].position.y / unit);
         CHECK(caught);
         int broken = -planned;
@@ -383,7 +393,7 @@ static void test_enemies_reach_the_player_whatever_was_pushed()
         walled += ! reachable;
         detours += reachable && ! loose && ! broken;
         // With a way left, what stood there when the wave started stays whole
-        if(reachable && ! loose && broken) std::printf("round %d, layout %d: broke %d with a way left\n", round, 1 + round % 6, broken);
+        if(reachable && ! loose && broken) std::printf("round %d, layout %d: broke %d with a way left\n", round, round % boss_layout, broken);
         CHECK(! (reachable && ! loose && broken));
     }
     CHECK(detours > 100);
@@ -392,7 +402,7 @@ static void test_enemies_reach_the_player_whatever_was_pushed()
 
 static void test_nothing_breaks_in_a_room_left_as_it_is()
 {
-    for(int layout = 1; layout < boss_layout; ++layout)
+    for(int layout = 0; layout < boss_layout; ++layout)
     {
         World world = in_room(layout);
         start_wave(world, Side(layout % 4));

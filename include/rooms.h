@@ -194,7 +194,7 @@ struct RoomLayout
 };
 
 constexpr RoomLayout room_layouts[] = {
-    { room_01_obstacles, 20, 0, -1, false },
+    { room_01_obstacles, 20, 2, -1, false },
     { room_02_obstacles, 19, 2, -1, false },
     { room_03_obstacles, 16, 2, 15, false },
     { room_04_obstacles, 15, 5, -1, false },

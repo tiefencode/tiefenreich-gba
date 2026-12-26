@@ -34,6 +34,7 @@ namespace
     constexpr int idle_max_frames = 240;
     constexpr int far_away = 1 << 30;
     constexpr int first_staffs = 1;
+    constexpr int first_keys = 1;
 
     // Shares in percent, each up to which a draw means it
     constexpr int reward_key = 20;
@@ -447,12 +448,11 @@ void World::start(unsigned seed)
 {
     _random = Random(seed);
     _drawn = 0;
-    _key_left = false;
     _frame = 0;
     _transition = 0;
     _staff_used = false;
     events = 0;
-    keys = 0;
+    keys = first_keys;
     items = 0;
     found_left = 0;
     stats = stats_of(items);
@@ -462,7 +462,6 @@ void World::start(unsigned seed)
     for(Room& place : floor.rooms)
     {
         const RoomLayout& plan = room_layouts[place.layout];
-        place.cleared = place.layout == start_layout;
 
         if(plan.chest >= 0)
         {
@@ -1304,11 +1303,10 @@ void World::_check_cleared()
     }
 
     const int drawn = _random.draw(100);
-    const PickupKind kind = ! _key_left || drawn < reward_key ? PickupKind::key :
+    const PickupKind kind = drawn < reward_key ? PickupKind::key :
                             drawn < reward_half_heart ? PickupKind::half_heart :
                             drawn < reward_heart ? PickupKind::heart :
                             drawn < reward_crystal ? PickupKind::crystal : PickupKind::none;
-    _key_left = true;
 
     if(kind != PickupKind::none)
     {

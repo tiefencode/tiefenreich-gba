@@ -78,13 +78,16 @@ constexpr int item_layout = 4;
 constexpr int chest_layout = 2;
 constexpr int left_room = 4;
 
-// A floor made of one room, room 0, with a start room behind each of its doors
+// A floor made of one room, room 0, with a start room behind each of its doors, for a player without keys.
+// The start room itself has no wave here, so the tests have one with open doors.
 [[maybe_unused]] static World around(int layout, unsigned seed = 1)
 {
     World world(seed);
     for(Room& room : world.floor.rooms) { room = Room(); for(int& next : room.next) next = -1; }
     Room& middle = world.floor.rooms[0];
     middle.layout = layout;
+    middle.cleared = layout == start_layout;
+    world.keys = 0;
     middle.chest = room_layouts[layout].chest >= 0 ? Chest::closed : Chest::none;
     world.floor.exit = Side::up;
     for(Side side : sides)
@@ -154,7 +157,10 @@ constexpr int left_room = 4;
 
 [[maybe_unused]] static void kill_all(World& world)
 {
-    if(world.waiting) start_wave(world);
+    for(Side side : sides)
+    {
+        if(world.waiting && world.door(side) == DoorState::closed) start_wave(world, side);
+    }
     int guard = 0;
     while(world.combat() && ++guard < 5000)
     {
