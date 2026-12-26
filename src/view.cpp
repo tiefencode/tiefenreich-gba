@@ -11,6 +11,7 @@
 #include "bn_sprite_palette_item.h"
 #include "bn_sprite_palette_ptr.h"
 #include "bn_sprite_palettes.h"
+#include "bn_sprite_tiles_ptr.h"
 #include "bn_string.h"
 
 #include "common_variable_8x16_sprite_font.h"
@@ -203,6 +204,17 @@ namespace
         return sprite;
     }
 
+    // Finding tiles costs far more than comparing them
+    void show_frame(bn::sprite_ptr& sprite, const bn::sprite_item& item, int frame)
+    {
+        const bn::optional<bn::span<const bn::tile>> shown = sprite.tiles().tiles_ref();
+
+        if(! shown || shown->data() != item.tiles_item().graphics_tiles_ref(frame).data())
+        {
+            sprite.set_tiles(item.tiles_item(), frame);
+        }
+    }
+
     // Puts an obstacle where its footprint lies. A low one sorts by its back edge: figures behind it stay behind,
     // shots over it are in front
     void stand(bn::sprite_ptr& sprite, const game::Rect& footprint, bool low)
@@ -343,6 +355,7 @@ View::Stage::Stage(const bn::camera_ptr& camera) :
     for(int i = 0; i < health_cells; ++i)
     {
         health.push_back(fixed_icon(bn::sprite_items::health_bar, -28 + i * 8, 72));
+        health.back().set_visible(false);
     }
 
     for(int i = 0; i < 4; ++i)
@@ -620,6 +633,7 @@ void View::_draw_room(const game::World& world)
         {
             stage.obstacles.clear();
             stage.dust.clear();
+            stage.bursts = 0;
             stage.splinters.clear();
             bn::core::update();
         }
@@ -703,14 +717,14 @@ void View::_draw_room(const game::World& world)
         const bool wave_door = side == world.wave_side && ! world.waiting && (world.wave_left || enemy_in_door);
         const int frame = wave_door || state == game::DoorState::open ? 2 : state == game::DoorState::exit ? 3 :
                           state == game::DoorState::locked ? 1 : 0;
-        sprite.set_tiles((i % 2 ? bn::sprite_items::door_side : bn::sprite_items::door).tiles_item(), frame);
+        show_frame(sprite, (i % 2 ? bn::sprite_items::door_side : bn::sprite_items::door), frame);
     }
 
     const game::Room& room = world.floor.rooms[world.room];
 
     if(room.chest != game::Chest::none)
     {
-        stage.obstacles[world.layout().chest].set_tiles(bn::sprite_items::chest.tiles_item(), int(room.chest) - 1);
+        show_frame(stage.obstacles[world.layout().chest], bn::sprite_items::chest, int(room.chest) - 1);
     }
 
     for(int i = 0; i < game::max_loot; ++i)
@@ -724,7 +738,7 @@ void View::_draw_room(const game::World& world)
             const bool item = pickup.kind == game::PickupKind::item;
             const bn::sprite_item& look = item ? item_looks[int(pickup.item)].picture : bn::sprite_items::pickup;
             sprite.set_position(screen(pickup.position, 4));
-            sprite.set_tiles(look.tiles_item(), item ? 0 : int(pickup.kind) - 1);
+            show_frame(sprite, look, item ? 0 : int(pickup.kind) - 1);
             sprite.set_palette(look.palette_item());
             sprite.set_z_order(depth_order(pickup.position, 3));
         }
@@ -758,7 +772,7 @@ void View::_draw_bursts(const game::World& world)
         {
             cloud.set_position(x, y - 6);
             cloud.set_z_order(order);
-            cloud.set_tiles(bn::sprite_items::dust.tiles_item(), bn::min(age / 5, 3));
+            show_frame(cloud, bn::sprite_items::dust, bn::min(age / 5, 3));
         }
 
         for(int j = 0; j < burst_splinters; ++j)
@@ -784,22 +798,24 @@ void View::_draw_bursts(const game::World& world)
             {
                 splinter.set_z_order(order);
                 splinter.set_horizontal_flip(turn / 4 % 2);
-                splinter.set_tiles(bn::sprite_items::splinter.tiles_item(), j % 4 == 3 ? 3 : turn % 3);
+                show_frame(splinter, bn::sprite_items::splinter, j % 4 == 3 ? 3 : turn % 3);
             }
         }
 
         ++bursts;
     }
 
-    for(int i = bursts; i < stage.dust.size(); ++i)
+    for(int i = bursts; i < stage.bursts; ++i)
     {
         stage.dust[i].set_visible(false);
+
+        for(int j = 0; j < burst_splinters; ++j)
+        {
+            stage.splinters[i * burst_splinters + j].set_visible(false);
+        }
     }
 
-    for(int i = bursts * burst_splinters; i < stage.splinters.size(); ++i)
-    {
-        stage.splinters[i].set_visible(false);
-    }
+    stage.bursts = bursts;
 }
 
 void View::_draw_player(const game::World& world)
@@ -809,7 +825,7 @@ void View::_draw_player(const game::World& world)
     const bool armed = world.armed();
     stage.player.set_position(screen(player.position, 12));
     const bn::sprite_item& item = armed ? bn::sprite_items::player : bn::sprite_items::player_sword;
-    stage.player.set_tiles(item.tiles_item(), player_frame(player, armed, _clock));
+    show_frame(stage.player, item, player_frame(player, armed, _clock));
     stage.player.set_palette(item.palette_item());
     stage.player.set_horizontal_flip(! player.dead && ! player.hurt && player.facing == game::Side::left);
     stage.player.set_z_order(depth_order(player.position, game::player_half_height));
@@ -827,7 +843,7 @@ void View::_draw_player(const game::World& world)
         const game::Vec middle = { player.position.x + 11 * game::unit * direction.x,
                                    player.position.y + 11 * game::unit * direction.y };
         stage.slash.set_position(screen(middle, game::shot_height));
-        stage.slash.set_tiles(bn::sprite_items::slash.tiles_item(), frame);
+        show_frame(stage.slash, bn::sprite_items::slash, frame);
         stage.slash.set_horizontal_flip(direction.x < 0);
         stage.slash.set_vertical_flip(direction.y < 0);
         stage.slash.set_z_order(depth_order(player.position, direction.y < 0 ? 0 : game::player_half_height + 1));
@@ -852,7 +868,7 @@ void View::_draw_player(const game::World& world)
         {
             stage.take_bar.set_visible(true);
             stage.take_bar.set_position(screen(staff.position, 36));
-            stage.take_bar.set_tiles(bn::sprite_items::take_bar.tiles_item(), staff.take * 8 / game::take_frames);
+            show_frame(stage.take_bar, bn::sprite_items::take_bar, staff.take * 8 / game::take_frames);
         }
     }
 }
@@ -878,12 +894,12 @@ void View::_draw_enemies(const game::World& world)
 
         const bool slimelet = enemy.kind == game::EnemyKind::slimelet;
         sprite.set_position(screen(enemy.position, 12));
-        sprite.set_tiles(item_of(enemy.kind).tiles_item(), enemy_frame(enemy, _clock + i * 7));
+        show_frame(sprite, item_of(enemy.kind), enemy_frame(enemy, _clock + i * 7));
         sprite.set_palette(palette_of(enemy));
         sprite.set_horizontal_flip(slimelet != (enemy.facing == game::Side::left));
         sprite.set_z_order(depth_order(enemy.position, game::enemy_half_height));
         ground.set_position(screen(enemy.position));
-        ground.set_tiles(bn::sprite_items::shadow.tiles_item(), slimelet ? 0 : 1);
+        show_frame(ground, bn::sprite_items::shadow, slimelet ? 0 : 1);
     }
 }
 
@@ -892,13 +908,19 @@ void View::_draw_boss(const game::World& world)
     Stage& stage = *_stage;
     const game::Boss& boss = world.boss;
     const bool shown = boss.state != game::BossState::none;
+
+    if(! shown && ! stage.boss.visible())
+    {
+        return;
+    }
+
     stage.boss.set_visible(shown);
     stage.boss_shadow.set_visible(shown);
 
     if(shown)
     {
         stage.boss.set_position(screen(boss.position, 25));
-        stage.boss.set_tiles(bn::sprite_items::boss.tiles_item(), boss_frame(boss, _clock));
+        show_frame(stage.boss, bn::sprite_items::boss, boss_frame(boss, _clock));
         stage.boss.set_palette(boss.flash ? white_palette : bn::sprite_items::boss.palette_item());
         stage.boss.set_horizontal_flip(boss.faces_left);
         stage.boss.set_z_order(depth_order(boss.position, game::boss_half_height));
@@ -911,7 +933,7 @@ void View::_draw_boss(const game::World& world)
     for(int i = 0; i < health_cells; ++i)
     {
         stage.health[i].set_visible(boss.state == game::BossState::fighting);
-        stage.health[i].set_tiles(bn::sprite_items::health_bar.tiles_item(), bn::clamp(filled - i * 8, 0, 8));
+        show_frame(stage.health[i], bn::sprite_items::health_bar, bn::clamp(filled - i * 8, 0, 8));
     }
 }
 
@@ -966,22 +988,27 @@ void View::_draw_status(const game::World& world)
     Stage& stage = *_stage;
 
     const int hearts = world.stats.half_hearts / 2;
-
-    for(int i = 0; i < max_hearts; ++i)
-    {
-        const int halves = bn::clamp(world.player.half_hearts - i * 2, 0, 2);
-        stage.hearts[i].set_visible(i < hearts);
-        stage.hearts[i].set_tiles(bn::sprite_items::heart.tiles_item(), halves);
-    }
-
-    // One for each staff: bright while held, dim while it stands, blinking while the last one comes back
     const int held = world.staffs_held();
+    const bool blinks = (world.recharge / 16) % 2;
+    const int icons = (((hearts * 32 + world.player.half_hearts) * 4 + held) * 4 + world.staffs_owned) * 2 + blinks;
 
-    for(int i = 0; i < game::max_staffs; ++i)
+    if(icons != stage.icons)
     {
-        const bool blinks = i == 0 && (world.recharge / 16) % 2;
-        stage.crystals[i].set_visible(i < world.staffs_owned || blinks);
-        stage.crystals[i].set_tiles(bn::sprite_items::crystal.tiles_item(), i < held ? 0 : 1);
+        stage.icons = icons;
+
+        for(int i = 0; i < max_hearts; ++i)
+        {
+            const int halves = bn::clamp(world.player.half_hearts - i * 2, 0, 2);
+            stage.hearts[i].set_visible(i < hearts);
+            show_frame(stage.hearts[i], bn::sprite_items::heart, halves);
+        }
+
+        // One for each staff: bright while held, dim while it stands, blinking while the last one comes back
+        for(int i = 0; i < game::max_staffs; ++i)
+        {
+            stage.crystals[i].set_visible(i < world.staffs_owned || (i == 0 && blinks));
+            show_frame(stage.crystals[i], bn::sprite_items::crystal, i < held ? 0 : 1);
+        }
     }
 
     // Each number pops up large and shrinks into place
@@ -990,7 +1017,7 @@ void View::_draw_status(const game::World& world)
     if(world.countdown)
     {
         const int age = 59 - world.countdown % 60;
-        stage.number.set_tiles(bn::sprite_items::countdown.tiles_item(), world.countdown / 60);
+        show_frame(stage.number, bn::sprite_items::countdown, world.countdown / 60);
         stage.number.set_scale(age < 8 ? 2 - bn::fixed(age) / 8 : bn::fixed(1));
     }
 

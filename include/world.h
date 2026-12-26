@@ -375,7 +375,7 @@ private:
     void _update_field(Field& field, const Vec& goal, bool staff = false);
     GAME_FAST void _search(Field& field, int goal_cell, bool first);
     [[nodiscard]] const Cell* _map(bool first) const;
-    [[nodiscard]] bool _stops_shot(const Vec& position) const;
+    [[nodiscard]] GAME_FAST bool _stops_shot(const Vec& position) const;
     [[nodiscard]] bool _reaches(const Vec& from, const Vec& to) const;
     void _slide(Vec& position, const Vec& movement, int half_width, int half_height) const;
     [[nodiscard]] int _nearest_staff(const Vec& position) const;
