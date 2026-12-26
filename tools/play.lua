@@ -87,7 +87,7 @@ end
 
 local function nearest_enemy(x, y)
     local best, bx, by, count = 1 << 30, nil, nil, 0
-    for i = 0, 7 do
+    for i = 0, at.max_enemies - 1 do
         local base = at.enemies + i * at.enemy_size
         local state = emu:read8(game + base + at.enemy_state)
         if state == 1 or state == 2 then
@@ -99,6 +99,20 @@ local function nearest_enemy(x, y)
     end
     if not bx and emu:read8(game + at.boss) == 1 then bx, by = px(at.boss_position) end
     return bx, by, count
+end
+
+-- Holds the blue wave of five alive until all have entered, then splits them and holds the copies for 15 s
+local split_left = 0
+local function force_split()
+    local wave = int(at.wave_left)
+    if wave == 5 then split_left = 900 end
+    if split_left == 0 or wave == 5 then return end
+    if wave == 0 then split_left = split_left - 1 end
+    for i = 0, at.max_enemies - 1 do
+        local base = game + at.enemies + i * at.enemy_size
+        local blue = emu:read8(base + at.enemy_colour) == 3
+        emu:write32(base + at.enemy_hit_points, wave == 0 and blue and 1 or split_left == 0 and 28 or 1000)
+    end
 end
 
 local function staffs(x, y)
@@ -181,9 +195,9 @@ end
 
 local over, last_keys = false, 0
 local last_missed, last_events = 0, 0
--- The worst cases of the acceptance, forced or waited for: five zombies, four slimelets with a ring, the fullest pause
+-- The worst cases of the acceptance, forced or waited for: a blue wave of five with a mage and all split, four slimelets with a ring, the fullest pause
 local FORCED = 1 << 8 | 1 << 9 | 1 << 10
-local seen_wave, seen_ring, pause_frame = false, false, 0
+local most_enemies, seen_ring, pause_frame = 0, false, 0
 local function on_frame()
     if over then return end
     frame = frame + 1
@@ -223,7 +237,7 @@ local function on_frame()
             local function value(i) return emu:read32(probe + 4 * i) end
             log:write(string.format("playing: highest load %d %% in room %d with %d enemy shots and events %x, mean %.1f %%, missed %d of %d frames\n",
                 value(0), value(5), value(6), value(7), value(1) / value(2), value(3), value(2)))
-            log:write(string.format("seen: five zombies %s, ring among four slimelets %s, pause %s\n", tostring(seen_wave),
+            log:write(string.format("seen: %d enemies at once, ring among four slimelets %s, pause %s\n", most_enemies,
                 tostring(seen_ring), tostring(taken["pause"])))
             log:write(string.format("hurt sound: played on %d of %d hits\n", hits_heard, hits))
             log:write(string.format("changing rooms or screens: missed %d frames\n", value(4)))
@@ -257,7 +271,14 @@ local function on_frame()
         emu:write32(game + at.stats + at.range, 140 * 256)
         emu:write8(game + at.stats + at.fans, 1)
         if count >= 4 then shot("wave" .. room) end
-        if count >= 5 and not fights_boss then seen_wave = true end
+        if count > most_enemies then most_enemies = count end
+        if int(at.wave_left) == 5 then
+            emu:write32(game + at.mage, 4)
+            emu:write8(game + at.colour, 3)
+            emu:write32(game + at.carriers, 31)
+        end
+        force_split()
+        if count >= 10 then shot("split") end
         if fights_boss and int(at.boss_hit_points) < 800 then shot("boss") end
         if ex or int(at.wave_left) > 0 then
             if fights_boss and not seen_ring then

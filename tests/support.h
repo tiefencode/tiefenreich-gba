@@ -109,15 +109,21 @@ constexpr int left_room = 4;
     return world;
 }
 
-[[maybe_unused]] static Enemy& put_zombie(World& world, const Vec& position)
+[[maybe_unused]] static Enemy& put_enemy(World& world, EnemyKind kind, const Vec& position, EnemyColour colour = EnemyColour::none)
 {
     Enemy& enemy = world.enemies[0];
     enemy = Enemy();
-    enemy.kind = EnemyKind::zombie;
+    enemy.kind = kind;
+    enemy.colour = colour;
     enemy.state = EnemyState::chasing;
     enemy.position = position;
-    enemy.hit_points = zombie_hit_points;
+    enemy.hit_points = enemy_types[int(kind)].hit_points;
     return enemy;
+}
+
+[[maybe_unused]] static Enemy& put_zombie(World& world, const Vec& position)
+{
+    return put_enemy(world, EnemyKind::zombie, position);
 }
 
 [[maybe_unused]] static Staff& staff_of(World& world)

@@ -50,6 +50,7 @@
 #include "bn_sprite_items_item_sneakers.h"
 #include "bn_sprite_items_item_stew.h"
 #include "bn_sprite_items_key.h"
+#include "bn_sprite_items_mage.h"
 #include "bn_sprite_items_map.h"
 #include "bn_sprite_items_pickup.h"
 #include "bn_sprite_items_pillar_cross.h"
@@ -72,7 +73,11 @@
 #include "bn_sprite_items_take_bar.h"
 #include "bn_sprite_items_wall_broken.h"
 #include "bn_sprite_items_wall_niche.h"
+#include "bn_sprite_items_warrior.h"
 #include "bn_sprite_items_zombie.h"
+#include "bn_sprite_palette_items_enemy_blue.h"
+#include "bn_sprite_palette_items_enemy_red.h"
+#include "bn_sprite_palette_items_enemy_yellow.h"
 
 namespace
 {
@@ -201,6 +206,29 @@ namespace
         bn::sprite_ptr sprite = item.create_sprite(x, y);
         sprite.set_z_order(status_order);
         return sprite;
+    }
+
+    [[nodiscard]] const bn::sprite_item& item_of(game::EnemyKind kind)
+    {
+        // In the order of game::EnemyKind
+        static constexpr const bn::sprite_item* items[] = { &bn::sprite_items::zombie, &bn::sprite_items::warrior,
+                                                            &bn::sprite_items::mage, &bn::sprite_items::slimelet };
+        return *items[int(kind)];
+    }
+
+    [[nodiscard]] const bn::sprite_palette_item& palette_of(const game::Enemy& enemy)
+    {
+        switch(enemy.flash ? game::EnemyColour::none : enemy.colour)
+        {
+        case game::EnemyColour::yellow:
+            return bn::sprite_palette_items::enemy_yellow;
+        case game::EnemyColour::red:
+            return bn::sprite_palette_items::enemy_red;
+        case game::EnemyColour::blue:
+            return bn::sprite_palette_items::enemy_blue;
+        default:
+            return enemy.flash ? white_palette : item_of(enemy.kind).palette_item();
+        }
     }
 
     [[nodiscard]] int player_frame(const game::Player& player, bool armed, int clock)
@@ -541,6 +569,18 @@ void View::_draw_room(const game::World& world)
         {
             sprite.set_item(bn::sprite_items::pickup);
         }
+
+        for(bn::sprite_ptr& sprite : stage.enemies)
+        {
+            sprite.set_item(bn::sprite_items::zombie);
+        }
+
+        // The boss spits yellow, a mage shoots red
+        for(int i = 0; i < game::max_enemy_shots; ++i)
+        {
+            stage.globs[i] = false;
+            stage.enemy_shots[i].set_item(bn::sprite_items::enemy_shot, world.room == game::boss_room ? 0 : 1);
+        }
     }
 
     for(int i = 0; i < 4; ++i)
@@ -667,15 +707,14 @@ void View::_draw_enemies(const game::World& world)
             continue;
         }
 
-        const bool zombie = enemy.kind == game::EnemyKind::zombie;
-        const bn::sprite_item& item = zombie ? bn::sprite_items::zombie : bn::sprite_items::slimelet;
+        const bool slimelet = enemy.kind == game::EnemyKind::slimelet;
         sprite.set_position(screen(enemy.position, 12));
-        sprite.set_tiles(item.tiles_item(), enemy_frame(enemy, _clock + i * 7));
-        sprite.set_palette(enemy.flash ? white_palette : item.palette_item());
-        sprite.set_horizontal_flip(zombie == (enemy.facing == game::Side::left));
+        sprite.set_tiles(item_of(enemy.kind).tiles_item(), enemy_frame(enemy, _clock + i * 7));
+        sprite.set_palette(palette_of(enemy));
+        sprite.set_horizontal_flip(slimelet != (enemy.facing == game::Side::left));
         sprite.set_z_order(depth_order(enemy.position, game::enemy_half_height));
         ground.set_position(screen(enemy.position));
-        ground.set_tiles(bn::sprite_items::shadow.tiles_item(), zombie ? 1 : 0);
+        ground.set_tiles(bn::sprite_items::shadow.tiles_item(), slimelet ? 0 : 1);
     }
 }
 
@@ -837,12 +876,15 @@ void View::_play(unsigned events)
         { game::event_swing, 1, { swing, swing, swing }, 0.7, 1 },
         { game::event_boss_shot, 1, { boss_shot, boss_shot, boss_shot }, 0.8, 1 },
         { game::event_enemy_dies, 1, { enemy_dies, enemy_dies, enemy_dies }, 0.8, 1 },
+        { game::event_skeleton_dies, 1, { skeleton_dies, skeleton_dies, skeleton_dies }, 0.8, 1 },
         { game::event_slimelet_dies, 1, { slimelet_dies, slimelet_dies, slimelet_dies }, 0.7, 1 },
         { game::event_glob_lands, 1, { glob_splat, glob_splat, glob_splat }, 0.6, 1 },
         { game::event_boss_idle, 2, { boss_idle_1, boss_idle_2, boss_idle_1 }, 0.7, 1 },
         { game::event_enemy_idle, 2, { enemy_idle_1, enemy_idle_2, enemy_idle_1 }, 0.6, 1 },
+        { game::event_skeleton_idle, 2, { skeleton_idle_1, skeleton_idle_2, skeleton_idle_1 }, 0.6, 1 },
         { game::event_slimelet_idle, 2, { boss_idle_1, boss_idle_2, boss_idle_1 }, 0.4, 2 },
         { game::event_enemy_hurt, 1, { enemy_hurt, enemy_hurt, enemy_hurt }, 0.6, 1 },
+        { game::event_skeleton_hurt, 1, { skeleton_hurt, skeleton_hurt, skeleton_hurt }, 0.6, 1 },
         { game::event_impact, 3, { impact_1, impact_2, impact_3 }, 0.8, 1 },
         { game::event_shot, 1, { shot, shot, shot }, 0.6, 1 },
         { game::event_menu, 1, { menu, menu, menu }, 0.8, 1 },

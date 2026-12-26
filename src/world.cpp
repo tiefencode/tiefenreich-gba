@@ -45,6 +45,7 @@ namespace
     constexpr int chest_empty = 25;
     constexpr int chest_key = 46;
     constexpr int chest_half_heart = 72;
+    constexpr int carrier = 60;                    // of a wave's colour
 
     constexpr unsigned char unreachable = 255;
 
@@ -327,9 +328,26 @@ namespace
         return enemy.state == EnemyState::entering || enemy.state == EnemyState::chasing;
     }
 
+    [[nodiscard]] bool is_skeleton(const Enemy& enemy)
+    {
+        return enemy.kind == EnemyKind::warrior || enemy.kind == EnemyKind::mage;
+    }
+
+    [[nodiscard]] int speed_of(const Enemy& enemy)
+    {
+        const int speed = enemy_types[int(enemy.kind)].speed;
+        return enemy.colour == EnemyColour::yellow ? speed * 11 / 5 : speed;
+    }
+
+    // In half hearts
+    [[nodiscard]] int damage_of(const Enemy& enemy)
+    {
+        return enemy.colour == EnemyColour::red ? 2 : 1;
+    }
+
     [[nodiscard]] Rect hurtbox_of(const Enemy& enemy)
     {
-        const int height = enemy.kind == EnemyKind::zombie ? 20 : 10;
+        const int height = enemy.kind == EnemyKind::slimelet ? 10 : 20;
         return { enemy.position.x / unit - 8, enemy.position.y / unit - height, 16, height + 3 };
     }
 
@@ -453,7 +471,7 @@ void World::enter(int new_room, Side side)
         boss.idle = idle_max_frames;
         events |= event_boss_appears;
     }
-    else
+    else if(layout().enemies)
     {
         Side candidates[4];
         int count = 0;
@@ -469,6 +487,15 @@ void World::enter(int new_room, Side side)
         }
 
         wave_left = layout().enemies;
+        _mage = _random.draw(2 * wave_left);
+        _colour = _random.draw(2) ? EnemyColour(1 + _random.draw(3)) : EnemyColour::none;
+        _carriers = 1u << _random.draw(wave_left);
+
+        for(int i = 0; i < wave_left; ++i)
+        {
+            _carriers |= unsigned(_random.draw(100) < carrier) << i;
+        }
+
         wave_side = count ? candidates[_random.draw(count)] : side;
     }
 
@@ -599,7 +626,7 @@ int World::fade() const
 int World::_pause(EnemyKind kind)
 {
     const int pause = idle_min_frames + _random.draw(idle_max_frames - idle_min_frames + 1);
-    return kind == EnemyKind::zombie ? 2 * pause : pause;
+    return kind == EnemyKind::slimelet ? pause : 2 * pause;
 }
 
 void World::step(const Input& input)
@@ -928,13 +955,8 @@ void World::_shoot(const Vec& from, const Vec& velocity, int lift)
 
 bool World::_stops_shot(const Vec& position) const
 {
-    return ! inside(body_at(position, shot_half, shot_half), playfield) || _in_the_way(position);
-}
-
-// Whether an obstacle too high to shoot over stands there
-bool World::_in_the_way(const Vec& position) const
-{
-    return hits_obstacle(layout(), body_at(position, shot_half, shot_half), true);
+    return ! inside(body_at(position, shot_half, shot_half), playfield) ||
+            hits_obstacle(layout(), body_at(position, shot_half, shot_half), true);
 }
 
 void World::_step_shots()
@@ -1005,14 +1027,40 @@ void World::_hurt_enemy(Enemy& enemy, const Vec& push, int damage)
 
     if(enemy.hit_points > 0)
     {
-        events |= event_enemy_hurt;
+        events |= is_skeleton(enemy) ? event_skeleton_hurt : event_enemy_hurt;
+        return;
+    }
+
+    events |= is_skeleton(enemy) ? event_skeleton_dies : enemy.kind == EnemyKind::zombie ? event_enemy_dies : event_slimelet_dies;
+
+    if(enemy.colour == EnemyColour::blue)
+    {
+        _split(enemy);
         return;
     }
 
     enemy.state = EnemyState::dying;
     enemy.timer = dying_frames;
-    events |= enemy.kind == EnemyKind::zombie ? event_enemy_dies : event_slimelet_dies;
     _check_cleared();
+}
+
+// It lives on as the first of the two, both without the colour, so they do not split again
+void World::_split(Enemy& enemy)
+{
+    enemy.colour = EnemyColour::none;
+    enemy.hit_points = enemy_types[int(enemy.kind)].hit_points / 3;
+    enemy.knockback = split_frames;
+    enemy.knockback_direction = { -knockback_speed, 0 };
+
+    for(Enemy& copy : enemies)
+    {
+        if(copy.state == EnemyState::none)
+        {
+            copy = enemy;
+            copy.knockback_direction = { knockback_speed, 0 };
+            return;
+        }
+    }
 }
 
 void World::_hurt_boss(int damage)
@@ -1037,11 +1085,6 @@ void World::_hurt_boss(int damage)
             enemy.state = EnemyState::dying;
             enemy.timer = dying_frames;
         }
-    }
-
-    for(EnemyShot& shot : enemy_shots)
-    {
-        shot.alive = false;
     }
 
     _check_cleared();
@@ -1073,6 +1116,41 @@ bool World::_strikes(const Rect& hurtbox) const
     const Vec direction = outwards(player.facing);
     const int x = player.position.x / unit;
     const int y = player.position.y / unit;
+    const Rect reach = body_at(player.position, sword_reach + shot_height, sword_reach + shot_height);
+
+    if(! overlaps(reach, hurtbox))
+    {
+        return false;
+    }
+
+    // Only what stands close can be in between, as looking at every obstacle for every point costs whole frames
+    const Obstacle* close[max_obstacles];
+    int close_count = 0;
+
+    for(int i = 0; i < layout().obstacle_count; ++i)
+    {
+        const Obstacle& obstacle = layout().obstacles[i];
+
+        if(! obstacle.shoot_over && overlaps(reach, obstacle.footprint))
+        {
+            close[close_count++] = &obstacle;
+        }
+    }
+
+    const auto blocked = [&](const Vec& position)
+    {
+        const Rect body = body_at(position, shot_half, shot_half);
+
+        for(int i = 0; i < close_count; ++i)
+        {
+            if(overlaps(body, close[i]->footprint))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    };
 
     for(int row = hurtbox.y; row <= hurtbox.y + hurtbox.h; row += 2)
     {
@@ -1092,7 +1170,7 @@ bool World::_strikes(const Rect& hurtbox) const
 
             for(int step = 1; step <= 4 && free; ++step)
             {
-                free = ! _in_the_way({ (x + dx * step / 4) * unit, (y + dy * step / 4) * unit });
+                free = ! blocked({ (x + dx * step / 4) * unit, (y + dy * step / 4) * unit });
             }
 
             if(free)
@@ -1114,6 +1192,11 @@ void World::_check_cleared()
 
     floor.rooms[room].cleared = true;
     events |= event_door_opens;
+
+    for(EnemyShot& shot : enemy_shots)
+    {
+        shot.alive = false;
+    }
 
     if(floor.rooms[room].layout == boss_layout)
     {
@@ -1215,7 +1298,9 @@ void World::_step_wave()
     --wave_left;
     const Vec inner = inside_door(wave_side);
     const Vec out = outwards(wave_side);
-    _spawn(EnemyKind::zombie, { inner.x + out.x * 24 * unit, inner.y + out.y * 24 * unit });
+    const EnemyKind kind = wave_left == _mage ? EnemyKind::mage : EnemyKind(_random.draw(2));
+    _spawn(kind, { inner.x + out.x * 24 * unit, inner.y + out.y * 24 * unit },
+           _carriers & (1u << wave_left) ? _colour : EnemyColour::none);
 
     if(! wave_left)
     {
@@ -1223,7 +1308,7 @@ void World::_step_wave()
     }
 }
 
-void World::_spawn(EnemyKind kind, const Vec& position)
+void World::_spawn(EnemyKind kind, const Vec& position, EnemyColour colour)
 {
     for(Enemy& enemy : enemies)
     {
@@ -1231,9 +1316,11 @@ void World::_spawn(EnemyKind kind, const Vec& position)
         {
             enemy = Enemy();
             enemy.kind = kind;
-            enemy.state = kind == EnemyKind::zombie ? EnemyState::entering : EnemyState::chasing;
+            enemy.colour = colour;
+            enemy.state = kind == EnemyKind::slimelet ? EnemyState::chasing : EnemyState::entering;
             enemy.position = position;
-            enemy.hit_points = kind == EnemyKind::zombie ? zombie_hit_points : slimelet_hit_points;
+            enemy.hit_points = enemy_types[int(kind)].hit_points;
+            enemy.reload = mage_interval;
             enemy.voice = _pause(kind);
             return;
         }
@@ -1286,8 +1373,9 @@ void World::_step_enemy(int index)
     {
         const Vec out = outwards(wave_side);
         const Vec inner = inside_door(wave_side);
-        enemy.position.x -= out.x * enemy_speed;
-        enemy.position.y -= out.y * enemy_speed;
+        const int speed = speed_of(enemy);
+        enemy.position.x -= out.x * speed;
+        enemy.position.y -= out.y * speed;
         enemy.facing = facing_of({ -out.x, -out.y }, enemy.facing);
 
         if((enemy.position.x - inner.x) * out.x + (enemy.position.y - inner.y) * out.y <= 0)
@@ -1300,6 +1388,11 @@ void World::_step_enemy(int index)
 
     case EnemyState::chasing:
         _chase(index);
+
+        if(enemy.kind == EnemyKind::mage && --enemy.reload <= 0)
+        {
+            _cast(enemy);
+        }
         break;
 
     case EnemyState::dying:
@@ -1316,17 +1409,32 @@ void World::_step_enemy(int index)
     if(--enemy.voice <= 0)
     {
         enemy.voice = _pause(enemy.kind);
-        events |= enemy.kind == EnemyKind::zombie ? event_enemy_idle : event_slimelet_idle;
+        events |= is_skeleton(enemy) ? event_skeleton_idle : enemy.kind == EnemyKind::zombie ? event_enemy_idle : event_slimelet_idle;
     }
 
-    if(_touch(body_at(enemy.position, enemy_half_width + 1, enemy_half_height + 1)))
+    if(_touch(body_at(enemy.position, enemy_half_width + 1, enemy_half_height + 1), damage_of(enemy)))
     {
         enemy.attack = attack_frames;
     }
 }
 
+void World::_cast(Enemy& enemy)
+{
+    const int staff = _target_of(enemy.position);
+    const Vec goal = staff >= 0 ? staffs[staff].position : player.position;
+    const Vec velocity = towards(enemy.position, goal, mage_shot_speed);
+    enemy.reload = mage_interval - mage_jitter + _random.draw(2 * mage_jitter + 1);
+
+    if(velocity.x || velocity.y)
+    {
+        enemy.attack = attack_frames;
+        enemy.facing = velocity.x < 0 ? Side::left : Side::right;
+        _shoot_enemy(enemy.position, velocity, mage_shot_range, damage_of(enemy));
+    }
+}
+
 // Hurts the player and the standing staffs a body touches
-bool World::_touch(const Rect& body)
+bool World::_touch(const Rect& body, int damage)
 {
     const bool player_hit = ! player.invulnerable &&
             overlaps(body, body_at(player.position, player_half_width, player_half_height));
@@ -1334,7 +1442,7 @@ bool World::_touch(const Rect& body)
 
     if(player_hit)
     {
-        _hurt_player();
+        _hurt_player(damage);
     }
 
     for(Staff& staff : staffs)
@@ -1343,21 +1451,21 @@ bool World::_touch(const Rect& body)
                 overlaps(body, body_at(staff.position, staff_half_width, staff_half_height)))
         {
             hit = true;
-            _hurt_staff(staff);
+            _hurt_staff(staff, damage);
         }
     }
 
     return hit;
 }
 
-void World::_hurt_player()
+void World::_hurt_player(int damage)
 {
     if(player.invulnerable || player.dead)
     {
         return;
     }
 
-    --player.half_hearts;
+    player.half_hearts -= damage;
     player.invulnerable = invulnerable_frames;
     player.hurt = hurt_frames;
     events |= event_player_hurt;
@@ -1374,9 +1482,9 @@ void World::_hurt_player()
     }
 }
 
-void World::_hurt_staff(Staff& staff)
+void World::_hurt_staff(Staff& staff, int damage)
 {
-    --staff.half_hearts;
+    staff.half_hearts -= damage;
     staff.invulnerable = invulnerable_frames;
 
     if(staff.half_hearts > 0)
@@ -1504,7 +1612,7 @@ void World::_chase(int index)
     }
 
     const Vec target = enemy.direct ? goal : enemy.way;
-    Vec movement = towards(enemy.position, target, enemy_speed);
+    Vec movement = towards(enemy.position, target, speed_of(enemy));
 
     // Close behind another one it falls back, or the two would hold each other up
     for(int i = 0; i < max_enemies; ++i)
@@ -1704,7 +1812,7 @@ void World::_step_boss()
         }
     }
 
-    _touch(body_at(boss.position, boss_half_width + 1, boss_half_height + 1));
+    _touch(body_at(boss.position, boss_half_width + 1, boss_half_height + 1), 1);
 }
 
 void World::_boss_attack()
@@ -1772,10 +1880,10 @@ void World::_boss_attack()
     events |= event_boss_shot;
 }
 
-void World::_shoot_enemy(const Vec& from, const Vec& velocity, int range)
+void World::_shoot_enemy(const Vec& from, const Vec& velocity, int range, int damage)
 {
     const int frames = range / square_root(velocity.x * velocity.x + velocity.y * velocity.y);
-    _add({ true, false, from, velocity, frames, frames });
+    _add({ true, false, from, velocity, frames, frames, damage });
 }
 
 void World::_throw_glob(const Vec& from, const Vec& to)
@@ -1847,7 +1955,7 @@ void World::_step_enemy_shots()
 
                 if(! staff.invulnerable)
                 {
-                    _hurt_staff(staff);
+                    _hurt_staff(staff, shot.damage);
                 }
             }
         }
@@ -1855,7 +1963,7 @@ void World::_step_enemy_shots()
         if(shot.alive && ! player.invulnerable && overlaps(orb, hurtbox))
         {
             shot.alive = false;
-            _hurt_player();
+            _hurt_player(shot.damage);
         }
     }
 }

@@ -108,14 +108,14 @@ static void test_every_door_and_middle_can_be_reached()
     }
 }
 
-static void check_catches(int layout, const Vec& from, const Vec& goal)
+static void check_catches(int layout, const Vec& from, const Vec& goal, EnemyColour colour = EnemyColour::none)
 {
     World world = around(layout);
     world.enter(0, Side::down);
     world.wave_left = 0;
     world.player.half_hearts = player_half_hearts;
     world.player.position = goal;
-    put_zombie(world, from);
+    put_enemy(world, colour == EnemyColour::none ? EnemyKind::zombie : EnemyKind::warrior, from, colour);
     const bool caught = run_until(world, 1500, "", [&]{ return world.player.half_hearts < player_half_hearts; });
     if(! caught) std::printf("room %d from %d %d to %d %d: at %d %d\n", layout, from.x / unit, from.y / unit, goal.x / unit, goal.y / unit,
                              world.enemies[0].position.x / unit, world.enemies[0].position.y / unit);
@@ -139,6 +139,8 @@ static void test_enemies_get_from_anywhere_to_anywhere()
         {
             const Vec from = { place(walkable[i]).x + 251, place(walkable[i]).y + 34 };
             check_catches(layout, from, place(walkable[(i * 7919) % count]));
+            // The fastest one does not overrun its way
+            if(i % 3 == 0) check_catches(layout, from, place(walkable[(i * 7919) % count]), EnemyColour::yellow);
         }
     }
 }
@@ -445,6 +447,216 @@ static void test_an_enemy_right_at_the_player_can_be_shot()
             run(world, 5, "b");
             CHECK(enemy.hit_points < zombie_hit_points);
         }
+    }
+}
+
+// --- kinds and colours of enemies
+
+static int distance_between(const Enemy& a, const Enemy& b)
+{
+    return std::abs(a.position.x - b.position.x) / unit + std::abs(a.position.y - b.position.y) / unit;
+}
+
+struct Wave
+{
+    int kinds[4] = {};
+    int colours[4] = {};
+};
+
+static Wave wave_of(unsigned seed)
+{
+    World world = around(3, seed);
+    world.enter(0, Side::down);
+    Wave wave;
+    int before = 0;
+    for(int i = 0; i < 6 * spawn_interval; ++i)
+    {
+        world.player.half_hearts = 1000;
+        world.step(Input());
+        if(living(world) == before) continue;
+        ++wave.kinds[int(world.enemies[before].kind)];
+        ++wave.colours[int(world.enemies[before].colour)];
+        ++before;
+    }
+    CHECK(before == world.layout().enemies);
+    return wave;
+}
+
+static void test_waves_mix_zombies_and_warriors_with_one_mage_at_most()
+{
+    int kinds[4] = {};
+    for(unsigned seed = 1; seed <= 200; ++seed)
+    {
+        const Wave wave = wave_of(seed);
+        for(int i = 0; i < 4; ++i) kinds[i] += wave.kinds[i];
+        CHECK(wave.kinds[int(EnemyKind::mage)] <= 1);
+    }
+    const int mages = kinds[int(EnemyKind::mage)];
+    const int both = kinds[int(EnemyKind::zombie)] + kinds[int(EnemyKind::warrior)];
+    CHECK(mages > 70 && mages < 130);
+    CHECK(std::abs(kinds[int(EnemyKind::zombie)] - kinds[int(EnemyKind::warrior)]) < both / 8);
+    CHECK(kinds[int(EnemyKind::slimelet)] == 0);
+}
+
+static void test_half_of_the_waves_wear_one_colour()
+{
+    int coloured = 0;
+    int waves[4] = {};
+    for(unsigned seed = 1; seed <= 200; ++seed)
+    {
+        const Wave wave = wave_of(seed);
+        int colours = 0;
+        for(int i = 1; i < 4; ++i) { colours += wave.colours[i] > 0; waves[i] += wave.colours[i] > 0; }
+        CHECK(colours <= 1);
+        coloured += colours;
+    }
+    CHECK(coloured > 75 && coloured < 125);
+    for(int i = 1; i < 4; ++i) CHECK(waves[i] > 15);
+}
+
+// How far an enemy walks in half a second
+static int pace_of(EnemyKind kind, EnemyColour colour = EnemyColour::none)
+{
+    World world = arena();
+    world.player.position = at(280, 90);
+    const Enemy& enemy = put_enemy(world, kind, at(60, 90), colour);
+    run(world, 30);
+    return enemy.position.x - 60 * unit;
+}
+
+static void test_warriors_are_faster_and_yellow_more_than_doubles_the_speed()
+{
+    CHECK(pace_of(EnemyKind::warrior) > pace_of(EnemyKind::zombie) * 5 / 4);
+    CHECK(enemy_types[int(EnemyKind::warrior)].hit_points < zombie_hit_points);
+    CHECK(pace_of(EnemyKind::mage) == pace_of(EnemyKind::zombie));
+    CHECK(pace_of(EnemyKind::zombie, EnemyColour::yellow) > 2 * pace_of(EnemyKind::zombie));
+}
+
+static void test_a_red_enemy_costs_a_full_heart()
+{
+    World world = arena();
+    put_enemy(world, EnemyKind::zombie, world.player.position, EnemyColour::red);
+    world.step(Input());
+    CHECK(world.player.half_hearts == player_half_hearts - 2);
+    // The last half heart is not overdrawn
+    world.player.half_hearts = 1;
+    world.player.invulnerable = 0;
+    world.step(Input());
+    CHECK(world.player.half_hearts == 0 && world.player.dead);
+    World shot_at = arena();
+    put_enemy(shot_at, EnemyKind::mage, at(160, 90), EnemyColour::red);
+    CHECK(run_until(shot_at, 200, "", [&]{ return shot_at.player.half_hearts < player_half_hearts; }));
+    CHECK(shot_at.player.half_hearts == player_half_hearts - 2);
+}
+
+static void test_a_blue_enemy_splits_once_into_two()
+{
+    World world = arena();
+    world.floor.rooms[0].cleared = false;
+    world.player.position = at(280, 150);
+    put_enemy(world, EnemyKind::warrior, at(100, 60), EnemyColour::blue);
+    put_deadly_shot(world, at(100, 60));
+    world.step(Input());
+    CHECK(living(world) == 2);
+    CHECK(world.combat());
+    for(int i = 0; i < 2; ++i)
+    {
+        CHECK(world.enemies[i].kind == EnemyKind::warrior);
+        CHECK(world.enemies[i].hit_points == enemy_types[int(EnemyKind::warrior)].hit_points / 3);
+    }
+    run(world, 30);
+    CHECK(distance_between(world.enemies[0], world.enemies[1]) >= 8);
+    put_deadly_shot(world, world.enemies[0].position);
+    world.step(Input());
+    CHECK(living(world) == 1);
+    put_deadly_shot(world, world.enemies[1].position);
+    world.step(Input());
+    CHECK(living(world) == 0);
+    CHECK(world.floor.rooms[0].cleared);
+}
+
+static void test_a_whole_blue_wave_finds_room_to_split()
+{
+    World world = arena();
+    world.player.position = at(280, 150);
+    for(int i = 4; i >= 0; --i)
+    {
+        const Enemy enemy = put_enemy(world, EnemyKind::zombie, at(60 + 30 * i, 50), EnemyColour::blue);
+        world.enemies[i] = enemy;
+    }
+    for(int i = 0; i < 5; ++i)
+    {
+        world.shots[i] = Shot();
+        world.shots[i].alive = true;
+        world.shots[i].position = world.enemies[i].position;
+        world.shots[i].damage = zombie_hit_points;
+    }
+    world.step(Input());
+    CHECK(living(world) == 10);
+}
+
+static void test_a_mage_shoots_at_the_player_or_the_nearer_staff()
+{
+    World world = arena();
+    world.player.position = at(280, 90);
+    world.player.half_hearts = 1000;
+    put_enemy(world, EnemyKind::mage, at(60, 90)).hit_points = 100000;
+    int shots = 0;
+    int before = 0;
+    int last = 0;
+    for(int i = 0; i < 20 * 60; ++i)
+    {
+        world.enemies[0].position = at(60, 90);
+        world.step(Input());
+        if(alive(world.enemy_shots) > before)
+        {
+            ++shots;
+            CHECK(world.enemy_shots[0].velocity.x > 0);
+            if(last) CHECK(i - last >= 100 && i - last <= 140);
+            last = i;
+        }
+        before = alive(world.enemy_shots);
+    }
+    CHECK(shots >= 8 && shots <= 11);
+    // A staff behind it draws its fire
+    world.staffs[0] = { true, at(30, 90), staff_half_hearts, 0, -100000, 0 };
+    CHECK(run_until(world, 300, "", [&]{ return world.staffs[0].half_hearts < staff_half_hearts; }));
+}
+
+static void test_the_shots_of_a_beaten_wave_vanish()
+{
+    World world = arena();
+    world.floor.rooms[0].cleared = false;
+    put_enemy(world, EnemyKind::mage, at(200, 60));
+    world.enemy_shots[0].alive = true;
+    world.enemy_shots[0].position = at(250, 140);
+    world.enemy_shots[0].left = 100;
+    put_deadly_shot(world, at(200, 60));
+    world.step(Input());
+    CHECK(alive(world.enemy_shots) == 0);
+}
+
+static void test_skeletons_have_their_own_voice()
+{
+    for(EnemyKind kind : { EnemyKind::warrior, EnemyKind::mage })
+    {
+        World world = arena();
+        world.player.half_hearts = 100000;
+        put_enemy(world, kind, at(250, 140)).hit_points = 100000;
+        unsigned heard = 0;
+        for(int i = 0; i < 20 * 60; ++i) { world.step(Input()); heard |= world.events; }
+        CHECK(heard & event_skeleton_idle);
+        CHECK(! (heard & event_enemy_idle));
+        world.shots[0] = Shot();
+        world.shots[0].alive = true;
+        world.shots[0].position = world.enemies[0].position;
+        world.shots[0].damage = 1;
+        world.step(Input());
+        CHECK(world.events & event_skeleton_hurt);
+        put_deadly_shot(world, world.enemies[0].position);
+        world.shots[0].damage = 200000;
+        world.step(Input());
+        CHECK(world.events & event_skeleton_dies);
     }
 }
 
@@ -1060,6 +1272,15 @@ int main()
     test_a_hit_costs_half_a_heart_and_protects_for_a_while();
     test_shots_wear_a_zombie_down();
     test_an_enemy_right_at_the_player_can_be_shot();
+    test_waves_mix_zombies_and_warriors_with_one_mage_at_most();
+    test_half_of_the_waves_wear_one_colour();
+    test_warriors_are_faster_and_yellow_more_than_doubles_the_speed();
+    test_a_red_enemy_costs_a_full_heart();
+    test_a_blue_enemy_splits_once_into_two();
+    test_a_whole_blue_wave_finds_room_to_split();
+    test_a_mage_shoots_at_the_player_or_the_nearer_staff();
+    test_the_shots_of_a_beaten_wave_vanish();
+    test_skeletons_have_their_own_voice();
     test_the_player_does_not_shoot_while_the_staff_stands();
     test_the_staff_shoots_at_enemies_in_any_direction();
     test_holding_the_button_takes_the_staff_back();

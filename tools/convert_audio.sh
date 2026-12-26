@@ -26,6 +26,10 @@ enemy_idle_1 enemy_idle_1.ogg
 enemy_idle_2 enemy_idle_2.ogg
 enemy_hurt enemy_hurt.ogg
 enemy_dies enemy_dies.ogg
+skeleton_idle_1 skeleton_warrior_idle_1.ogg
+skeleton_idle_2 skeleton_warrior_idle_2.ogg
+skeleton_hurt skeleton_warrior_hurt.ogg
+skeleton_dies skeleton_warrior_dies.ogg
 slimelet_dies slimelet_dies.ogg
 door door_1.ogg
 door_open door_open_1.ogg

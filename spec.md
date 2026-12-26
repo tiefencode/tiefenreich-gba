@@ -288,7 +288,11 @@ The rules are the original's. They extend the rules for the staff in stage 1.
   enemy:
   - Yellow: more than twice as fast.
   - Red: a hit costs a full heart.
-  - Blue: splits into two smaller-lived copies when it dies.
+  - Blue: splits into two smaller-lived copies when it dies. They are plain,
+    so a blue enemy splits once; the original's stay blue and may split again.
+- **ENEMY-6** Skeletons shall have the original's voice of their own: now and
+  then, when hurt and when dying.
+- **ENEMY-7** WHEN the last enemy of a wave dies, all enemy shots shall vanish.
 
 ### 2b: Music
 
@@ -351,7 +355,9 @@ comes filled.
 | Room reward: nothing, key, half heart, heart, crystal | 25 %, 20 %, 20 %, 15 %, 20 % | new; about 1.5 crystals a run, as many as in a run over the original's four floors |
 | Skeleton warrior: hit points, speed | 17.5, 42 px per s | original |
 | Skeleton mage: hit points, speed | 17.5, 30 px per s | original |
-| Mage shot: pace, speed, damage | every 2 s give or take 0.3 s, 90 px per s, half a heart | original |
+| Mage shot: pace, speed, range, damage | every 2 s give or take 0.3 s, 90 px per s, 120 px, half a heart | original |
+| Waves with a mage | 50 % | new |
+| Enemies of a coloured wave that wear the colour | 60 % each, at least one | original |
 | Yellow | speed x 2.2 | original |
 | Red | damage x 2 | original |
 | Blue | two copies with a third of the hit points | original |
@@ -363,6 +369,7 @@ comes filled.
 - A scripted run in mGBA goes from the title through a shuffled floor to the
   ending.
 - No frame is dropped in the fullest room with the snake, range and fire rate
-  items, three standing staffs and a mage.
+  items, three standing staffs and a mage, nor with a blue wave of five all
+  split.
 - The code stays small: a rule that needs a special case is simplified first.
 - The developer plays a run after each part.

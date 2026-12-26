@@ -180,6 +180,11 @@ def write_sprite(name, frames, size, palette=None):
     (OUT / f"{name}.json").write_text(json.dumps({"type": "sprite", "height": height}, indent=4) + "\n")
 
 
+def write_palette(name, palette):
+    write_bmp(OUT / f"{name}.bmp", [[0] * 8] * 8, ([KEY] + palette + [(0, 0, 0)] * 16)[:16])
+    (OUT / f"{name}.json").write_text(json.dumps({"type": "sprite_palette"}, indent=4) + "\n")
+
+
 def cells(image, width, height):
     return [[row[x:x + width] for row in image[y:y + height]]
             for y in range(0, len(image), height) for x in range(0, len(image[0]), width)]
@@ -363,7 +368,15 @@ def main():
     palette = shared_palette([staff_sheet] + [crystal] * 3)
     write_sprite("player", staff_sheet, (32, 32), palette)
     write_sprite("player_sword", sword_sheet, (32, 32))
-    write_sprite("zombie", cells(half("enemies/zombie.png"), 32, 32), (32, 32))
+
+    # One palette for all of them, so a wave's colour takes only one more; the tints are the original's
+    figures = {name: cells(half(f"enemies/{file}.png"), 32, 32)
+               for name, file in (("zombie", "zombie"), ("warrior", "skeleton_warrior"), ("mage", "skeleton_mage"))}
+    palette = shared_palette(list(figures.values()))
+    for name, figure in figures.items():
+        write_sprite(name, figure, (32, 32), palette)
+    for name, tint in (("yellow", (1, 0.9, 0.25)), ("red", (0.85, 0.2, 0.2)), ("blue", (0.45, 0.6, 1))):
+        write_palette(f"enemy_{name}", [tuple(round(v * t) for v, t in zip(colour, tint)) for colour in palette])
 
     boss = cells(half("bosses/slime_boss.png"), 64, 64)
     slimelet = [place(c, 32, 32) for c in cells(half("enemies/slimelet.png"), 20, 20)]
@@ -390,14 +403,15 @@ def main():
     staff = [place(half("player/staff.png"), 16, 32)]
     purple = [orb((255, 255, 255), (250, 200, 255), (222, 110, 255))]
     slime = [orb((255, 255, 255), (240, 240, 120), (200, 190, 40))]
+    red = [orb((255, 255, 255), (255, 120, 100), (200, 20, 24))]
     health = [bar(8, n, (190, 200, 50), 0, 0) for n in range(9)]
     palette = shared_palette([staff])
     write_sprite("staff", staff, (16, 32), palette)
     slashes = [slash(direction, width) for direction in ((1, 0), (0, 1)) for width in (5, 3)]
-    palette = shared_palette([purple, slime, health, slashes])
+    palette = shared_palette([purple, slime, red, health, slashes])
     write_sprite("slash", slashes, (32, 32), palette)
     write_sprite("shot", purple, (8, 8), palette)
-    write_sprite("enemy_shot", slime, (8, 8), palette)
+    write_sprite("enemy_shot", slime + red, (8, 8), palette)
     write_sprite("health_bar", health, (8, 8), palette)
     write_sprite("shadow", [ellipse(17, 6, 32, 16), ellipse(23, 8, 32, 16)], (32, 16))
     write_sprite("boss_shadow", [ellipse(56, 14, 64, 32)], (64, 32))

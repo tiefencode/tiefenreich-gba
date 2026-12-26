@@ -39,7 +39,14 @@ constexpr int death_frames = 100;
 
 constexpr int enemy_speed = 128;                   // 60 px/s in the original
 constexpr int zombie_hit_points = 84;
+constexpr int skeleton_hit_points = 70;
+constexpr int warrior_speed = 179;                 // 84 px/s in the original
 constexpr int slimelet_hit_points = 28;
+constexpr int mage_interval = 120;
+constexpr int mage_jitter = 18;
+constexpr int mage_shot_speed = 384;               // 180 px/s in the original
+constexpr int mage_shot_range = 120 * unit;
+constexpr int split_frames = 6;                    // for which the copies of a blue one part
 constexpr int flash_frames = 6;
 constexpr int knockback_frames = 3;
 constexpr int knockback_speed = 341;
@@ -68,7 +75,7 @@ constexpr int max_slimelets = 4;
 constexpr int fade_frames = 10;
 constexpr int found_frames = 180;
 
-constexpr int max_enemies = 8;
+constexpr int max_enemies = 10;                    // a wave of five, all split
 constexpr int max_shots = 12;
 constexpr int max_enemy_shots = 48;
 
@@ -115,7 +122,10 @@ enum Event : unsigned
     event_staff_charged = 1 << 24,
     event_swing = 1 << 25,
     event_staffs_gone = 1 << 26,
-    event_chest_opens = 1 << 27
+    event_chest_opens = 1 << 27,
+    event_skeleton_idle = 1 << 28,
+    event_skeleton_hurt = 1 << 29,
+    event_skeleton_dies = 1 << 30
 };
 
 struct Player
@@ -162,14 +172,28 @@ struct EnemyShot
     Vec velocity;
     int left;                                      // frames
     int duration;
+    int damage = 1;                                // in half hearts
 };
 
-enum class EnemyKind : unsigned char { zombie, slimelet };
+enum class EnemyKind : unsigned char { zombie, warrior, mage, slimelet };
+// Yellow is fast, red hits hard, blue splits
+enum class EnemyColour : unsigned char { none, yellow, red, blue };
 enum class EnemyState : unsigned char { none, entering, chasing, dying };
+
+struct EnemyType
+{
+    int hit_points;
+    int speed;
+};
+
+// In the order of EnemyKind
+constexpr EnemyType enemy_types[] = { { zombie_hit_points, enemy_speed }, { skeleton_hit_points, warrior_speed },
+                                      { skeleton_hit_points, enemy_speed }, { slimelet_hit_points, enemy_speed } };
 
 struct Enemy
 {
     EnemyKind kind;
+    EnemyColour colour;
     EnemyState state;
     Vec position;                                  // centre of the body
     Side facing;
@@ -183,6 +207,7 @@ struct Enemy
     Vec knockback_direction;
     int attack;
     int voice;                                     // frames to its next sound
+    int reload;                                    // frames to a mage's next shot
 };
 
 enum class BossState : unsigned char { none, fighting, dying };
@@ -267,6 +292,9 @@ private:
     bool _staff_used;
     int _frame;
     int _wave_timer;
+    int _mage;                                     // which enemy of the wave is one, counted down, or none of them
+    EnemyColour _colour;                           // of the wave
+    unsigned _carriers;                            // who wears it, as bits
     int _transition;
     int _next_room;
     Side _next_side;
@@ -297,18 +325,19 @@ private:
     void _swing();
     [[nodiscard]] bool _strikes(const Rect& hurtbox) const;
     void _hurt_enemy(Enemy& enemy, const Vec& push, int damage);
+    void _split(Enemy& enemy);
     void _hurt_boss(int damage);
-    void _shoot_enemy(const Vec& from, const Vec& velocity, int range);
+    void _shoot_enemy(const Vec& from, const Vec& velocity, int range, int damage = 1);
     void _throw_glob(const Vec& from, const Vec& to);
     void _add(const EnemyShot& added);
-    void _spawn(EnemyKind kind, const Vec& position);
-    void _hurt_player();
-    void _hurt_staff(Staff& staff);
-    bool _touch(const Rect& body);
+    void _spawn(EnemyKind kind, const Vec& position, EnemyColour colour = EnemyColour::none);
+    void _cast(Enemy& enemy);
+    void _hurt_player(int damage);
+    void _hurt_staff(Staff& staff, int damage);
+    bool _touch(const Rect& body, int damage);
     void _check_cleared();
     GAME_FAST void _update_field(Field& field, const Vec& goal);
     [[nodiscard]] bool _stops_shot(const Vec& position) const;
-    [[nodiscard]] bool _in_the_way(const Vec& position) const;
     [[nodiscard]] bool _reaches(const Vec& from, const Vec& to) const;
     void _slide(Vec& position, const Vec& movement, int half_width, int half_height) const;
     [[nodiscard]] int _nearest_staff(const Vec& position) const;
