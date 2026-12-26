@@ -40,9 +40,10 @@ art and is never changed from here.
   in 1/256 px, times are frames at 60 fps.
 - Values from the original are halved with the picture size and named as
   `constexpr`, with the original's number where the conversion is not obvious.
-- The target is real hardware, a physical small run on a 16 MB ROM-only
-  cartridge (`spec.md`, Target). So nothing may need save memory, a battery or
-  a clock, and an emulator run never replaces the check on the device.
+- The target is real hardware, a physical small run on the cartridge named in
+  `spec.md`, Target. The ROM stays below 16 MB, nothing may need save memory, a
+  battery or a clock, even where the cartridge has them, and an emulator run
+  never replaces the check on the device.
 - Hardware limits shape every feature: 128 sprites, 16 sprite palettes of 15
   colours, 32 KB of sprite tiles, sprites up to 64 x 64 px. A feature that
   draws or computes per frame is measured on its worst case: no dropped frame.

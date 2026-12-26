@@ -21,10 +21,10 @@ A native GBA demake for a physical small run of 10 to 25 cartridges.
 | | |
 |---|---|
 | Hardware | ARM7TDMI at 16.78 MHz, 288 KB RAM, 96 KB VRAM, 240 x 160 px at 60 Hz, at most 128 hardware sprites |
-| Cartridge | insideGadgets ROM-Only: 16 MB rewritable NOR flash, no save memory, no battery, no real-time clock |
+| Cartridge | ChisFlash 1.0V: 32 MB rewritable NOR flash; its 4 Mbit SRAM stays unused |
 | Unlocks | none for now: one mode and one floor need no password system |
-| Programming | GBxCart RW |
-| Runs on | original GBA hardware and Analogue Pocket |
+| Programming | GBFlash with FlashGBX on the Mac |
+| Runs on | original GBA hardware; Analogue Pocket is untested with this cartridge |
 
 ## Base
 
@@ -310,8 +310,9 @@ the requirements follow before 2c.
   player starts the wave. Closed says enough, so no door glows red as in the
   original.
 - Proposed: the wave starts when the player walks up to any closed door, and
-  enters through that one. The door the player came through counts only once the player has walked away
-  from it and back. A locked item room's door does not count.
+  enters through that one. The door the player came through counts only once
+  the player has walked away from it and back. A locked item room's door does
+  not count.
 - After the wave the doors are open, as WAVE-3 says.
 - Crates and barrels are pushed alike, as simply as possible: they move while
   the player walks against them and stop at once. The original's barrel rolls.
