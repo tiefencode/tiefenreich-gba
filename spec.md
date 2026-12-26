@@ -6,8 +6,8 @@ its boss, played in one go. Built in stages, each playable on its own.
 - **Stage 1** (approved 2026-12-25): the floor from title to ending, below.
 - **Stage 2** (approved 2026-12-26): a new run every time and more variety in
   the rooms, built in three parts, below.
-- **Stage 3** (not specified): consumables and crystal items, story pictures,
-  the well as the start of a run, English texts.
+- **Stage 3** (approved 2026-12-26): the story, three one-use items and English
+  texts, built in three parts, below.
 - **Later, in no stage yet:** light and lantern, status effects, coins and
   shop, hell and water temple.
 - **Out for good:** further floors, saving, water and puddles, all other shot
@@ -420,4 +420,79 @@ comes filled.
   the player. A scripted run in mGBA pushes crates, starts every wave at a door
   and reaches the ending.
 - The code stays small: a rule that needs a special case is simplified first.
+- The developer plays a run after each part.
+
+## Stage 3
+
+The story, three one-use items and English texts. Stages 1 and 2 stay valid
+unless a line here changes them. Built in three parts, each playable and
+accepted on its own:
+
+- **3a, story:** four still pictures, the well as the last one.
+- **3b, one-use items:** three items on R, after the changes to the waves.
+- **3c, English texts:** last, so the texts of 3b are included.
+
+Left out on purpose: the well as a room to play in, the original's moving
+pictures and the fall down the shaft, crystal items charged by staffs, the
+stat books as one-use items.
+
+### 3a: Story
+
+- **STORY-1** WHEN the title has shown for 8 s without a button, the story
+  shall start.
+- **STORY-2** The story shall show four still pictures: the forest, the ruins
+  and the breaking ground for 5 s each, then the bottom of the well. Between
+  them the screen fades through black.
+- **STORY-3** The breaking ground shall come with the original's sound of
+  breaking wood, the well with its splash. The story has no text but the
+  title's prompt in the well, and no music.
+- **STORY-4** The well shall stay until the player presses Start. The original
+  starts the run by itself; here the moment of the press draws the floor, and
+  a run nobody started would have the same one each time.
+- **STORY-5** WHEN the player presses Start during the story, a run shall start
+  at once.
+
+### 3b: One-use items
+
+- **USE-1** The player shall carry at most one one-use item. It shows next to
+  the keys. WHILE one is carried, another stays where it lies; the original
+  swaps them.
+- **USE-2** WHEN the player presses R, the carried item shall take effect once
+  and be gone.
+- **USE-3** Chests and room rewards can hold one, each of the three with equal
+  chance. They do not count as items found (ITEM-2) and can come again.
+- **USE-4** Heilkräuter shall fill all hearts. At full health R does nothing.
+- **USE-5** Räucherwerk shall stop all enemies in the room and the boss for
+  4 s: they neither move, attack nor hurt.
+- **USE-6** Schädelglocke shall throw all enemies near the player away, the
+  boss without the throw, and make enemy shots near the player vanish. The
+  original reflects the shots.
+- **USE-7** WHEN the player picks one up, its name and effect shall show as in
+  ITEM-3. A death shall take it.
+
+### 3c: English texts
+
+- **LANG-1** The title shall offer Deutsch and English, chosen with left and
+  right. German is chosen at power-on, since the game saves nothing.
+- **LANG-2** All texts shall show in the chosen language until power-off. This
+  replaces SCREEN-5.
+
+### Stage 3 values
+
+| Value | Stage 3 | Source |
+|---|---|---|
+| Title before the story, one picture | 8 s, 5 s | original |
+| Room reward: nothing, one-use item | 15 %, 10 %; all others unchanged | new; nothing was 25 % |
+| Open and locked chest: one-use item | 25 %, taken from the pickups | new; the original has 60 % |
+| Räucherwerk | 4 s | original |
+| Schädelglocke: reach, throw | 48 px, 32 px | original |
+
+### Stage 3 acceptance
+
+- Every rule has a host test that was red first.
+- The scripted run in mGBA also lets the story play to the well and skips it
+  once.
+- 3b: the fullest room with three staffs and an item in use drops no frame,
+  and the sprite palettes suffice with the item in the display. If not, 3b is
+  simplified before it is merged.
 - The developer plays a run after each part.
