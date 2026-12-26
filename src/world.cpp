@@ -1,5 +1,6 @@
 #include "world.h"
 
+#include <algorithm>
 #include <initializer_list>
 
 namespace game
@@ -486,6 +487,7 @@ void World::start(unsigned seed)
     _drawn = 0;
     _frame = 0;
     _transition = 0;
+    in_well = false;
     _resets = false;
     _climbs = false;
     _staff_used = false;
@@ -537,6 +539,32 @@ void World::_enter_floor(int next)
     _arrival = { 160 * unit, 98 * unit };
     player.position = _arrival;
     player.facing = Side::down;
+}
+
+void World::start_in_well(unsigned seed)
+{
+    start(seed);
+    in_well = true;
+    _transition = fade_frames;
+    waiting = false;
+    wave_left = 0;
+    player.position = { well_x * unit, well_y * unit };
+    floor.rooms[room].visited = false;
+
+    for(Standing& obstacle : obstacles)
+    {
+        obstacle = Standing();
+    }
+}
+
+void World::_leave_well()
+{
+    start(unsigned(_random.draw(1 << 24)) + unsigned(_frame));
+    enter(start_room, Side::down);
+    player.facing = Side::up;
+    staffs[0] = { true, { door_x * unit, (door_y - 8) * unit }, staff_half_hearts, 0, 0, 0 };
+    _staff_fields[0].goal = -1;
+    _transition = fade_frames;
 }
 
 void World::enter(int new_room, Side side)
@@ -679,6 +707,13 @@ DoorState World::door(Side side) const
 
 bool World::is_free(const Rect& body) const
 {
+    if(in_well)
+    {
+        const int x = std::max(well_x - body.x, body.x + body.w - well_x);
+        const int y = std::max(well_y - body.y, body.y + body.h - well_y);
+        return x * x + y * y <= well_radius * well_radius && ! overlaps(body, well_blocks[0]) && ! overlaps(body, well_blocks[1]);
+    }
+
     if(! inside(body, playfield))
     {
         bool in_door = false;
@@ -715,7 +750,7 @@ int World::helpers() const
 
 int World::staffs_held() const
 {
-    int count = staffs_owned;
+    int count = in_well ? 0 : staffs_owned;
 
     for(const Staff& staff : staffs)
     {
@@ -811,6 +846,13 @@ void World::step(const Input& input)
     }
 
     _step_player(input);
+
+    if(in_well)
+    {
+        _transition = player.position.y < well_door * unit ? 2 * fade_frames : 0;
+        return;
+    }
+
     _step_staffs(input);
     _step_waiting();
     _step_plan();
@@ -843,6 +885,10 @@ void World::_step_transition()
         _climbs = false;
         _enter_floor(level + 1);
     }
+    else if(_transition == fade_frames && in_well)
+    {
+        _leave_well();
+    }
     else if(_transition == fade_frames)
     {
         const Vec before = _arrival;
@@ -859,6 +905,13 @@ void World::_step_transition()
 
 void World::reset_room()
 {
+    if(in_well)
+    {
+        player.position = { well_x * unit, well_y * unit };
+        _transition = fade_frames;
+        return;
+    }
+
     if(! _transition && ! player.dead)
     {
         _next_room = room;
@@ -2534,6 +2587,24 @@ void World::_step_doors()
     _transition = 2 * fade_frames;
 }
 
+int Game::story_picture() const
+{
+    return std::min(_story / story_picture_frames, story_fall);
+}
+
+int Game::story_shown() const
+{
+    return _story - story_picture() * story_picture_frames;
+}
+
+int Game::story_fade() const
+{
+    const bool falls = story_picture() == story_fall;
+    const int left = (falls ? story_fall_frames : story_picture_frames) - 1 - story_shown();
+    const int clear = falls ? left * story_fade_frames / story_fall_fade_frames : left;
+    return std::max(0, story_fade_frames - std::min(story_shown(), clear));
+}
+
 void Game::step(const Input& input)
 {
     ++_clock;
@@ -2605,11 +2676,22 @@ void Game::step(const Input& input)
         break;
 
     default:
-        if(start)
+        _idle = input.any || screen == Screen::story ? 0 : _idle + 1;
+
+        if(start || _story == story_fall * story_picture_frames + story_fall_frames - 1)
         {
-            world.start(_clock);
+            world.start_in_well(_clock);
             screen = Screen::playing;
-            events = event_menu;
+            _story = 0;
+            events = start ? unsigned(event_menu) : 0;
+        }
+        else if(screen == Screen::story)
+        {
+            ++_story;
+        }
+        else if(_idle == title_idle_frames)
+        {
+            screen = Screen::story;
         }
         break;
     }

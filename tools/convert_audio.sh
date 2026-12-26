@@ -59,4 +59,6 @@ ratling_dies ratling_dies.ogg
 bag_split bag_split_1.ogg
 obstacle_break obstacle_break_1.ogg
 menu menu_bonk_1.ogg
+story_fall story_fall.ogg
+story_splash story_splash.ogg
 LIST

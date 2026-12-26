@@ -82,6 +82,19 @@ constexpr int rat_run_max = 180;
 constexpr int rat_bag_count = 3;
 
 constexpr int fade_frames = 10;
+constexpr int title_idle_frames = 8 * 60;
+constexpr int story_picture_frames = 5 * 60;
+constexpr int story_fall_frames = 7 * 60;
+constexpr int story_fall = 3;                      // after the pictures 0 to 2
+
+// The floor of the well a run starts in
+constexpr int well_x = 160;
+constexpr int well_y = 90;
+constexpr int well_radius = 62;
+constexpr int well_door = 36;
+constexpr Rect well_blocks[] = { { 143, 28, 5, 25 }, { 172, 28, 6, 25 } };   // beside its stairs
+constexpr int story_fade_frames = 30;
+constexpr int story_fall_fade_frames = 3 * 60;     // out of the fall
 constexpr int found_frames = 180;
 
 constexpr int max_enemies = 8;
@@ -268,6 +281,10 @@ public:
     explicit World(unsigned seed = 1) : _random(seed) { start(seed); }
 
     void start(unsigned seed);
+
+    // A run that begins in the well; the floor is laid out when the player leaves it
+    void start_in_well(unsigned seed);
+
     void step(const Input& input);
 
     // Puts the player into a room as if arriving through the door on that side
@@ -308,6 +325,7 @@ public:
     Enemy enemies[max_enemies];
     Shot shots[max_shots];
     EnemyShot enemy_shots[max_enemy_shots];
+    bool in_well = false;
     int room;
     bool finished;                                 // left through the exit
     Side wave_side;
@@ -361,6 +379,7 @@ private:
     void _track_direction(Side direction, bool held);
     void _step_transition();
     void _enter_floor(int next);
+    void _leave_well();
     void _step_player(const Input& input);
     void _step_staffs(const Input& input);
     void _set_staff();
@@ -409,12 +428,15 @@ private:
     [[nodiscard]] bool _nearest_enemy(const Vec& from, Vec& position) const;
 };
 
-enum class Screen : unsigned char { title, playing, paused, map, ending };
+enum class Screen : unsigned char { title, playing, paused, map, ending, story };
 
 class Game
 {
 public:
     void step(const Input& input);
+    [[nodiscard]] int story_picture() const;
+    [[nodiscard]] int story_shown() const;         // frames since the picture came
+    [[nodiscard]] int story_fade() const;          // 0 clear to story_fade_frames black
 
     Screen screen = Screen::title;
     int choice = 0;                                // in the pause: 0 continue, 1 map, 2 reset the room, 3 back to the title
@@ -423,6 +445,8 @@ public:
 
 private:
     unsigned _clock = 1;
+    int _idle = 0;                                 // frames of the title without a button
+    int _story = 0;                                // frames since the story began
     Input _last;
 };
 

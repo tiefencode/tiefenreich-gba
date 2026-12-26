@@ -1,4 +1,4 @@
--- Plays the ROM from the title to the ending in mGBA. tools/play.sh sets `dir`, `game`, `probe` and `at`.
+-- Plays the ROM from the title and its story to the ending in mGBA. tools/play.sh sets `dir`, `game`, `probe` and `at`.
 local A, B, START, RIGHT, LEFT, UP, DOWN = 0, 1, 3, 4, 5, 6, 7
 local COLUMNS, ROWS = 35, 17
 local SIDES = { [0] = "up", "right", "down", "left" }
@@ -245,7 +245,7 @@ local function hurt_is_playing()
     return false
 end
 
-local over, last_keys = false, 0
+local over, over_once, last_keys, story, well = false, false, 0, 0, 0
 local places, at_room, burst, resumed = {}, -1, -100, -100
 local helped = 0
 local stood, last_x, last_y = 0, 0, 0
@@ -276,7 +276,7 @@ local function on_frame()
     local screen, mask = emu:read8(game + at.screen), 0
     local level = int(at.level)
     if burst_bags and frame == burst_bags + 12 then shot("bags") end
-    if screen == 1 and level ~= last_level and int(at.transition) == 0 then
+    if screen == 1 and not over_once and level ~= last_level and int(at.transition) == 0 and emu:read8(game + at.in_well) == 0 then
         if first_level > level then
             -- A shorter run on a later floor
             emu:write32(game + at.level, first_level - 1)
@@ -312,8 +312,26 @@ local function on_frame()
             resumed = frame
         end
     elseif screen == 0 then
+        -- Left alone, so the story comes
         if frame == 100 then shot("title") end
-        if frame > 110 and frame % 20 < 3 then mask = 1 << START end
+        story = 0
+    elseif screen == 5 then
+        story = story + 1
+        if story % 100 == 50 then shot("story" .. story) end
+        -- Watched to its end the first time, skipped after the ending
+        if over_once and story == 400 then mask = 1 << START end
+    elseif over_once and screen == 1 then
+        over = true
+        finish("reached the ending and skipped the story after " .. frame .. " frames")
+    elseif emu:read8(game + at.in_well) == 1 and int(at.transition) == 0 then
+        -- Against the wall, a strike, then up the stairs
+        well = well + 1
+        if well % 60 == 0 then shot("well" .. well) end
+        if well == 150 and not over_once then
+            log:write(string.format("in the well: highest load %d %%, mean %.1f %%\n", emu:read32(probe),
+                emu:read32(probe + 4) / emu:read32(probe + 8)))
+        end
+        mask = well < 100 and 1 << DOWN or well < 160 and 1 << B or 1 << UP
     elseif screen == 4 then
         pressed = pressed + 1
         if pressed == 20 then
@@ -329,8 +347,8 @@ local function on_frame()
             log:write(string.format("changing rooms or screens: missed %d frames\n", value(4)))
             log:write(string.format("most in use: %d of 240 sprites, %d of 1024 sprite tiles, %d of 16 sprite palettes\n",
                 value(8), value(9), value(10)))
-            over = true
-            finish("reached the ending after " .. frame .. " frames")
+            over_once = true
+            mask = 1 << START
         end
     elseif int(at.transition) == 0 then
         if int(at.hearts) < 6 then

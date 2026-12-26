@@ -8,6 +8,7 @@ Only the standard library is used. Output: indexed BMP plus JSON in graphics/.
 
 import json
 import math
+import random
 import struct
 import sys
 import zlib
@@ -228,14 +229,14 @@ def resize(image, width, height):
     return result
 
 
-def write_background(name, picture, map_width):
-    """Centre a picture in a map of the given width and 256 px height, 15 colours per tile from 8 palettes."""
-    left, top = (map_width - len(picture[0])) // 2, (256 - len(picture)) // 2
-    full = [[(0, 0, 0)] * map_width for _ in range(256)]
+def write_background(name, picture, map_width, map_height=256):
+    """Centre a picture in a map of the given size, 15 colours per tile from 8 palettes."""
+    left, top = (map_width - len(picture[0])) // 2, (map_height - len(picture)) // 2
+    full = [[(0, 0, 0)] * map_width for _ in range(map_height)]
     paste(full, picture, left, top)
     full = [[gba(p) for p in row] for row in full]
     tiles = {}
-    for ty in range(32):
+    for ty in range(map_height // 8):
         for tx in range(map_width // 8):
             tiles[tx, ty] = histogram(full[ty * 8 + y][tx * 8 + x] for y in range(8) for x in range(8))
     used = [t for t in tiles if len(tiles[t]) > 1 or (0, 0, 0) not in tiles[t]]
@@ -258,7 +259,7 @@ def write_background(name, picture, map_width):
         for t in used:
             groups[t] = min(range(len(palettes)), key=lambda g: sum(
                 n * min(distance(c, p) for p in palettes[g]) for c, n in tiles[t].items()))
-    indices = [[0] * map_width for _ in range(256)]
+    indices = [[0] * map_width for _ in range(map_height)]
     for (tx, ty), counts in tiles.items():
         if (tx, ty) not in groups:
             continue
@@ -272,6 +273,49 @@ def write_background(name, picture, map_width):
         table += ([(0, 0, 0)] + p + [(0, 0, 0)] * 16)[:16]
     write_bmp(OUT / f"{name}.bmp", indices, table)
     (OUT / f"{name}.json").write_text(json.dumps({"type": "regular_bg", "bpp_mode": "bpp_4_manual"}, indent=4) + "\n")
+
+
+def noise(generator, cells):
+    """Smooth noise from 0 to 1 that repeats every 64 px."""
+    grid = [[generator.random() for _ in range(cells)] for _ in range(cells)]
+
+    def at(x, y):
+        x, y = x % 64 * cells / 64, y % 64 * cells / 64
+        i, j = int(x), int(y)
+        u, v = ((t * t * (3 - 2 * t)) for t in (x - i, y - j))
+        rows = [grid[(j + k) % cells][i] * (1 - u) + grid[(j + k) % cells][(i + 1) % cells] * u for k in (0, 1)]
+        return rows[0] * (1 - v) + rows[1] * v
+    return at
+
+
+WATER = (26, 46, 52)
+
+
+def wet(frames, depth=6):
+    """The same figures standing in water: their lowest rows are mixed with its colour."""
+    bottom = max(y for y, row in enumerate(frames[0]) if any(row))
+    top = min(y for y, row in enumerate(frames[0]) if any(row))
+    line = bottom + 1 - min(depth, (bottom + 1 - top) // 3)
+    return [[[p and tuple((a + b) // 2 for a, b in zip(p, WATER)) if y >= line else p for p in row]
+             for y, row in enumerate(frame)] for frame in frames]
+
+
+def write_water(name, covers):
+    """Water over a room picture where covers(x, y) says so: still, with a few streaks of light. The streaks are
+    phases of slow waves in the first 14 colours, which the game rotates; the last colour is the still water."""
+    steps, still = 14, 15
+    generator = random.Random(4)
+    bend, shines = noise(generator, 4), noise(generator, 8)
+    indices = [[0] * 512 for _ in range(256)]
+    for y in range(180):
+        for x in range(320):
+            if covers(x, y):
+                phase = 1 + int(((x + 4 * y) / 64 + bend(x, y)) * steps) % steps
+                indices[y + 38][x + 96] = still if shines(x, y) < 0.6 else phase
+    light = {0: 1, 1: 0.45, 13: 0.45}
+    palette = [tuple(round(a + (b - a) * light.get(i, 0)) for a, b in zip(WATER, (78, 112, 118))) for i in range(still)]
+    write_bmp(OUT / f"{name}.bmp", indices, [(0, 0, 0)] + palette)
+    (OUT / f"{name}.json").write_text(json.dumps({"type": "regular_bg", "bpp_mode": "bpp_4"}, indent=4) + "\n")
 
 
 def ellipse(width, height, cell_width, cell_height):
@@ -423,16 +467,22 @@ def main():
     sword_sheet = cells(half("player/player_sword.png"), 32, 32)
     # The few pixels of the staff's crystal count more, or the browns of the cloak take all colours
     crystal = [[[p for p in row if p and p[2] > p[1] + 50] for row in frame] for frame in staff_sheet]
-    palette = shared_palette([staff_sheet] + [crystal] * 3)
+    palette = shared_palette([staff_sheet, wet(staff_sheet)] + [crystal] * 6)
     write_sprite("player", staff_sheet, (32, 32), palette)
-    write_sprite("player_sword", sword_sheet, (32, 32))
+    write_sprite("player_wet", wet(staff_sheet), (32, 32), palette)
+    palette = shared_palette([sword_sheet, wet(sword_sheet)])
+    write_sprite("player_sword", sword_sheet, (32, 32), palette)
+    write_sprite("player_sword_wet", wet(sword_sheet), (32, 32), palette)
+    # What shows of it above the well's water
+    write_sprite("player_wading", [frame[:23] + [[None] * 32] * 9 for frame in sword_sheet], (32, 32), palette)
 
     # One palette for all of them, so a wave's colour takes only one more; the tints are the original's
     figures = {name: cells(half(f"enemies/{file}.png"), 32, 32)
                for name, file in (("zombie", "zombie"), ("warrior", "skeleton_warrior"), ("mage", "skeleton_mage"))}
-    palette = shared_palette(list(figures.values()))
+    palette = shared_palette(list(figures.values()) + [wet(figure) for figure in figures.values()])
     for name, figure in figures.items():
         write_sprite(name, figure, (32, 32), palette)
+        write_sprite(f"{name}_wet", wet(figure), (32, 32), palette)
     for name, tint in (("yellow", (1, 0.9, 0.25)), ("red", (0.85, 0.2, 0.2)), ("blue", (0.45, 0.6, 1))):
         write_palette(f"enemy_{name}", [tuple(round(v * t) for v, t in zip(colour, tint)) for colour in palette])
 
@@ -444,8 +494,9 @@ def main():
     write_sprite("slimelet", slimelet, (32, 32), palette)
     write_sprite("glob", glob, (16, 16), palette)
 
-    rat = cells(half("bosses/rat_boss.png"), 64, 64)
-    ratling = [place(c, 32, 32) for c in cells(half("enemies/ratling.png"), 24, 16)]
+    # They live in the water only
+    rat = wet(cells(half("bosses/rat_boss.png"), 64, 64))
+    ratling = wet([place(c, 32, 32) for c in cells(half("enemies/ratling.png"), 24, 16)], 3)
     bag = [place(half("enemies/projectiles/plague_bag.png"), 32, 32, bottom=False)]
     palette = shared_palette([rat, ratling, bag])
     write_sprite("rat", rat, (64, 64), palette)
@@ -471,8 +522,9 @@ def main():
     slime = [orb((255, 255, 255), (240, 240, 120), (200, 190, 40))]
     red = [orb((255, 255, 255), (255, 120, 100), (200, 20, 24))]
     health = [bar(8, n, (190, 200, 50), 0, 0) for n in range(9)]
-    palette = shared_palette([staff])
+    palette = shared_palette([staff, wet(staff)])
     write_sprite("staff", staff, (16, 32), palette)
+    write_sprite("staff_wet", wet(staff), (16, 32), palette)
     slashes = [slash(direction, width) for direction in ((1, 0), (0, 1)) for width in (5, 3)]
     drops_of_water = water_drop()
     palette = shared_palette([purple, slime, red, health, slashes, drops_of_water])
@@ -494,14 +546,18 @@ def main():
     for group in groups:
         pictures = {name: half(f"rooms/obstacles/{name}.png") for name in group}
         with_chests = "crate" in group
-        palette = shared_palette([list(pictures.values())] + ([chests] + [gold] * 6 if with_chests else []))
+        soaked = {name: wet([picture])[0] for name, picture in pictures.items()}
+        palette = shared_palette([list(pictures.values()), list(soaked.values())] +
+                                 ([chests, wet(chests)] + [gold] * 12 if with_chests else []))
         if with_chests:
             write_sprite("chest", chests, (32, 64), palette)
+            write_sprite("chest_wet", wet(chests), (32, 64), palette)
             write_sprite("splinter", splinters(), (8, 8), palette)
             write_sprite("dust", [dust(age) for age in range(4)], (32, 32), palette)
         for name, picture in pictures.items():
             width = 32 if len(picture[0]) <= 32 else 64
             write_sprite(name, [place(picture, width, 64)], (width, 64), palette)
+            write_sprite(f"{name}_wet", [place(soaked[name], width, 64)], (width, 64), palette)
 
     doors = [half(f"rooms/door_{state}.png") for state in ("closed", "locked", "open", "stairs")]
     palette = shared_palette([doors])
@@ -536,6 +592,18 @@ def main():
     title = [row[22:262] for row in title]
     paste(title, resize(read_png(assets / "ui/title.png"), 216, 72), 12, 2)
     write_background("title", title, 256)
+    for name, file in (("forest", "ui/story/forest"), ("ruins", "ui/story/ruins"), ("collapse", "ui/story/collapse")):
+        picture = solid(resize(read_png(assets / f"{file}.png"), 284, 160))
+        write_background(f"story_{name}", [row[22:262] for row in picture], 256)
+    write_background("well", solid(halve(read_png(assets / "rooms/well/background.png"))), 512)
+    write_water("cistern_water", lambda x, y: 17 <= x < 303 and 13 <= y < 160)
+    write_water("well_water", lambda x, y: (x - 160) ** 2 + (y - 90) ** 2 < 71 ** 2 and not (143 <= x < 178 and y < 47))
+    # The shaft falls on as long as wanted: below row 304 it repeats the 96 rows above, where its stones fit best
+    shaft = solid(resize(read_png(assets / "ui/story/shaft.png"), 192, 576))[:304]
+    while len(shaft) < 464:
+        shaft.append(shaft[-96])
+    write_background("story_shaft", shaft + [[(0, 0, 0)] * 192] * 48, 256, 512)
+    write_sprite("falling_figure", [place(half("ui/story/falling_figure.png"), 64, 64, bottom=False)], (64, 64))
     court = solid(halve(read_png(assets / "rooms/surface/background.png")))
     write_background("ending", [row[40:280] for row in court[10:170]], 256)
 

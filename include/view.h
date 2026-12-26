@@ -70,20 +70,28 @@ private:
     bn::vector<bn::sprite_ptr, 40> _text_sprites;
     bn::vector<bn::sprite_ptr, 3 * game::room_count> _map_sprites;
     bn::optional<bn::regular_bg_ptr> _background;
+    bn::optional<bn::regular_bg_ptr> _water;       // over the room's picture, under the figures
+    bn::optional<bn::sprite_ptr> _wader;           // what shows of the player above the water
+    bool _in_well = false;
     bn::optional<Stage> _stage;
+    bn::optional<bn::sprite_ptr> _falling;         // the figure in the shaft of the story
     game::Screen _screen = game::Screen::playing;
     int _choice = 0;
+    int _picture = 0;                              // of the story
     int _clock = 0;
     bn::random _random;
 
     void _change_screen(const game::Game& game);
+    void _make_background(const game::World& world);
+    void _draw_story(const game::Game& game);
     void _write(const game::Game& game);
     void _draw_map(const game::World& world);
     void _draw_world(const game::World& world);
     void _draw_room(const game::World& world);
-    void _make_background(const game::World& world);
     void _draw_drop(const game::World& world);
     void _draw_bursts(const game::World& world);
+    void _draw_wader(const game::World& world);
+    void _move_water();
     void _draw_player(const game::World& world);
     void _draw_enemies(const game::World& world);
     void _draw_boss(const game::World& world);

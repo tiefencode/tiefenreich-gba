@@ -1,9 +1,11 @@
 #include "view.h"
 
+#include "bn_bg_palette_ptr.h"
 #include "bn_bg_palettes.h"
 #include "bn_blending.h"
 #include "bn_color.h"
 #include "bn_core.h"
+#include "bn_display.h"
 #include "bn_music.h"
 #include "bn_music_items.h"
 #include "bn_sound.h"
@@ -17,10 +19,45 @@
 #include "common_variable_8x16_sprite_font.h"
 
 #include "bn_regular_bg_items_ending.h"
+#include "bn_regular_bg_items_cistern_water.h"
 #include "bn_regular_bg_items_room_cistern.h"
 #include "bn_regular_bg_items_room_depths.h"
 #include "bn_regular_bg_items_title.h"
+#include "bn_regular_bg_items_story_collapse.h"
+#include "bn_regular_bg_items_story_forest.h"
+#include "bn_regular_bg_items_story_ruins.h"
+#include "bn_regular_bg_items_story_shaft.h"
+#include "bn_regular_bg_items_well.h"
+#include "bn_regular_bg_items_well_water.h"
 #include "bn_sprite_items_arch.h"
+#include "bn_sprite_items_arch_wet.h"
+#include "bn_sprite_items_banner_wet.h"
+#include "bn_sprite_items_barrel_wet.h"
+#include "bn_sprite_items_block_moss_wet.h"
+#include "bn_sprite_items_block_overgrown_wet.h"
+#include "bn_sprite_items_block_stack_wet.h"
+#include "bn_sprite_items_chest_wet.h"
+#include "bn_sprite_items_column_base_wet.h"
+#include "bn_sprite_items_column_stump_wet.h"
+#include "bn_sprite_items_crate_wet.h"
+#include "bn_sprite_items_mage_wet.h"
+#include "bn_sprite_items_pillar_cross_wet.h"
+#include "bn_sprite_items_pillar_vine_wet.h"
+#include "bn_sprite_items_player_wet.h"
+#include "bn_sprite_items_player_sword_wet.h"
+#include "bn_sprite_items_pots_wet.h"
+#include "bn_sprite_items_rock_spire_wet.h"
+#include "bn_sprite_items_rocks_pile_wet.h"
+#include "bn_sprite_items_rocks_small_wet.h"
+#include "bn_sprite_items_ruin_fern_wet.h"
+#include "bn_sprite_items_sarcophagus_wet.h"
+#include "bn_sprite_items_staff_wet.h"
+#include "bn_sprite_items_statue_niche_wet.h"
+#include "bn_sprite_items_tablet_wet.h"
+#include "bn_sprite_items_wall_broken_wet.h"
+#include "bn_sprite_items_wall_niche_wet.h"
+#include "bn_sprite_items_warrior_wet.h"
+#include "bn_sprite_items_zombie_wet.h"
 #include "bn_sprite_items_bag.h"
 #include "bn_sprite_items_banner.h"
 #include "bn_sprite_items_barrel.h"
@@ -38,6 +75,7 @@
 #include "bn_sprite_items_door_side.h"
 #include "bn_sprite_items_drop.h"
 #include "bn_sprite_items_enemy_shot.h"
+#include "bn_sprite_items_falling_figure.h"
 #include "bn_sprite_items_font.h"
 #include "bn_sprite_items_glob.h"
 #include "bn_sprite_items_health_bar.h"
@@ -64,6 +102,7 @@
 #include "bn_sprite_items_pillar_vine.h"
 #include "bn_sprite_items_player.h"
 #include "bn_sprite_items_player_sword.h"
+#include "bn_sprite_items_player_wading.h"
 #include "bn_sprite_items_pots.h"
 #include "bn_sprite_items_rock_spire.h"
 #include "bn_sprite_items_rocks_pile.h"
@@ -101,6 +140,10 @@ namespace
     constexpr int shadow_order = 1000;
     constexpr int room_order = 500;                // figures and obstacles, less for what stands lower
     constexpr int status_order = 0;
+    constexpr int status_priority = 0;             // of the hardware's layers, 3 for the room and its figures
+    constexpr int wading_priority = 1;
+    constexpr int water_priority = 2;
+    constexpr int water_edge = 47;                 // the row of the well's stairs above which they are dry
     constexpr bn::fixed music_volume = 0.5;
     constexpr int music_pieces = 4;
     constexpr int music_parts = 20;                // of one piece in the module
@@ -176,6 +219,7 @@ namespace
     struct LevelLook
     {
         const bn::regular_bg_item& room;
+        const bn::regular_bg_item* water;          // over its floor, null where it is dry
         const bn::sprite_item& boss;
         const bn::sprite_item& helper;
         const bn::sprite_item& thrown;
@@ -184,10 +228,10 @@ namespace
     };
 
     constexpr LevelLook level_looks[] = {
-        { bn::regular_bg_items::room_depths, bn::sprite_items::boss, bn::sprite_items::slimelet, bn::sprite_items::glob,
+        { bn::regular_bg_items::room_depths, nullptr, bn::sprite_items::boss, bn::sprite_items::slimelet, bn::sprite_items::glob,
           "Die Tiefen", "Der Schleim ist besiegt." },
-        { bn::regular_bg_items::room_cistern, bn::sprite_items::rat, bn::sprite_items::ratling, bn::sprite_items::bag,
-          "Zisterne", "Die Ratte ist besiegt." },
+        { bn::regular_bg_items::room_cistern, &bn::regular_bg_items::cistern_water, bn::sprite_items::rat,
+          bn::sprite_items::ratling, bn::sprite_items::bag, "Zisterne", "Die Ratte ist besiegt." },
     };
     static_assert(sizeof(level_looks) / sizeof(level_looks[0]) == game::level_count);
 
@@ -203,7 +247,8 @@ namespace
         return room_order - (position.y / game::unit + offset);
     }
 
-    [[nodiscard]] const bn::sprite_item& item_of(game::Look look)
+    // In water the wet sheets show: the same figures, their lowest rows already mixed with its colour
+    [[nodiscard]] const bn::sprite_item& item_of(game::Look look, bool wet)
     {
         // In the order of game::Look
         static constexpr const bn::sprite_item* items[] = {
@@ -215,8 +260,19 @@ namespace
             &bn::sprite_items::ruin_fern, &bn::sprite_items::sarcophagus, &bn::sprite_items::statue_niche,
             &bn::sprite_items::tablet, &bn::sprite_items::wall_broken, &bn::sprite_items::wall_niche,
         };
+        static constexpr const bn::sprite_item* wet_items[] = {
+            &bn::sprite_items::arch_wet, &bn::sprite_items::banner_wet, &bn::sprite_items::barrel_wet,
+            &bn::sprite_items::block_moss_wet, &bn::sprite_items::block_overgrown_wet, &bn::sprite_items::block_stack_wet,
+            &bn::sprite_items::chest_wet, &bn::sprite_items::column_base_wet, &bn::sprite_items::column_stump_wet,
+            &bn::sprite_items::crate_wet, &bn::sprite_items::pillar_cross_wet, &bn::sprite_items::pillar_vine_wet,
+            &bn::sprite_items::pots_wet, &bn::sprite_items::rock_spire_wet, &bn::sprite_items::rocks_pile_wet,
+            &bn::sprite_items::rocks_small_wet, &bn::sprite_items::ruin_fern_wet, &bn::sprite_items::sarcophagus_wet,
+            &bn::sprite_items::statue_niche_wet, &bn::sprite_items::tablet_wet, &bn::sprite_items::wall_broken_wet,
+            &bn::sprite_items::wall_niche_wet,
+        };
         static_assert(sizeof(items) / sizeof(items[0]) == int(game::Look::wall_niche) + 1);
-        return *items[int(look)];
+        static_assert(sizeof(wet_items) == sizeof(items));
+        return *(wet ? wet_items : items)[int(look)];
     }
 
     [[nodiscard]] bn::sprite_ptr placed(const bn::sprite_item& item, const bn::camera_ptr& camera, int order = 0)
@@ -259,17 +315,22 @@ namespace
     {
         bn::sprite_ptr sprite = item.create_sprite(x, y);
         sprite.set_z_order(status_order);
+        sprite.set_bg_priority(status_priority);
         return sprite;
     }
 
-    [[nodiscard]] const bn::sprite_item& item_of(game::EnemyKind kind)
+    [[nodiscard]] const bn::sprite_item& item_of(game::EnemyKind kind, bool wet)
     {
         // In the order of game::EnemyKind
         static constexpr const bn::sprite_item* items[] = { &bn::sprite_items::zombie, &bn::sprite_items::warrior,
                                                             &bn::sprite_items::mage, &bn::sprite_items::slimelet,
                                                             &bn::sprite_items::ratling };
+        static constexpr const bn::sprite_item* wet_items[] = { &bn::sprite_items::zombie_wet, &bn::sprite_items::warrior_wet,
+                                                                &bn::sprite_items::mage_wet, &bn::sprite_items::slimelet,
+                                                                &bn::sprite_items::ratling };
         static_assert(sizeof(items) / sizeof(items[0]) == int(game::EnemyKind::ratling) + 1);
-        return *items[int(kind)];
+        static_assert(sizeof(wet_items) == sizeof(items));
+        return *(wet ? wet_items : items)[int(kind)];
     }
 
     [[nodiscard]] const bn::sprite_palette_item& palette_of(const game::Enemy& enemy)
@@ -283,7 +344,7 @@ namespace
         case game::EnemyColour::blue:
             return bn::sprite_palette_items::enemy_blue;
         default:
-            return enemy.flash ? white_palette : item_of(enemy.kind).palette_item();
+            return enemy.flash ? white_palette : item_of(enemy.kind, false).palette_item();
         }
     }
 
@@ -456,6 +517,7 @@ View::View() :
     bn::blending::set_transparency_alpha(0.5);
     _text.set_center_alignment();
     _text.set_z_order(text_order);
+    _text.set_bg_priority(status_priority);
 }
 
 void View::update(const game::Game& game)
@@ -471,7 +533,11 @@ void View::update(const game::Game& game)
         _write(game);
     }
 
-    if(game.screen == game::Screen::title)
+    if(game.screen == game::Screen::story)
+    {
+        _draw_story(game);
+    }
+    else if(game.screen == game::Screen::title)
     {
         for(bn::sprite_ptr& sprite : _text_sprites)
         {
@@ -490,22 +556,23 @@ void View::_change_screen(const game::Game& game)
 {
     const bool in_game = game.screen == game::Screen::playing || game.screen == game::Screen::paused;
     const bool was_in_game = _stage.has_value();
+    const bool starts = _screen == game::Screen::title || _screen == game::Screen::story;
     _screen = game.screen;
     bn::sound::stop_all();
 
     // It goes on where it stopped, also in the next run
-    if(game.screen != game::Screen::playing)
+    if(game.screen != game::Screen::playing && game.screen != game::Screen::story)
     {
         if(bn::music::playing() && ! bn::music::paused())
         {
             bn::music::pause();
         }
     }
-    else if(bn::music::playing())
+    else if(bn::music::paused())
     {
         bn::music::resume();
     }
-    else
+    else if(! bn::music::playing())
     {
         // Any piece can come first, as in the original: the time spent on the title decides
         bn::music_items::music.play(music_volume);
@@ -518,6 +585,9 @@ void View::_change_screen(const game::Game& game)
         _text_sprites.clear();
         _map_sprites.clear();
         _stage.reset();
+        _falling.reset();
+        _water.reset();
+        _wader.reset();
         _background.reset();
         bn::core::update();
 
@@ -527,11 +597,20 @@ void View::_change_screen(const game::Game& game)
             _stage.emplace(_camera);
             _draw_world(game.world);
         }
+        else if(game.screen == game::Screen::story)
+        {
+            _picture = -1;
+        }
         else if(game.screen != game::Screen::map)
         {
             const bool title = game.screen == game::Screen::title;
             _background = (title ? bn::regular_bg_items::title : bn::regular_bg_items::ending).create_bg(0, 0);
         }
+    }
+
+    if(starts && game.screen == game::Screen::playing)
+    {
+        bn::sound_items::story_splash.play();
     }
 
     bn::sprite_palettes::set_fade_intensity(0);
@@ -552,8 +631,78 @@ void View::_change_screen(const game::Game& game)
 
 void View::_make_background(const game::World& world)
 {
-    _background = level_looks[world.level].room.create_bg(0, 0);
+    _in_well = world.in_well;
+    _background = (_in_well ? bn::regular_bg_items::well : level_looks[world.level].room).create_bg(0, 0);
     _background->set_camera(_camera);
+
+    if(_in_well)
+    {
+        _water = bn::regular_bg_items::well_water.create_bg(0, 0);
+        _water->set_camera(_camera);
+        _water->set_priority(water_priority);
+        _water->set_blending_enabled(true);
+        _wader = placed(bn::sprite_items::player_wading, _camera);
+        _wader->set_bg_priority(wading_priority);
+    }
+    else if(const bn::regular_bg_item* water = level_looks[world.level].water)
+    {
+        // Between the picture and all sprites
+        _water = water->create_bg(0, 0);
+        _water->set_camera(_camera);
+        _water->set_z_order(-1);
+        _water->set_blending_enabled(true);
+    }
+}
+
+void View::_draw_story(const game::Game& game)
+{
+    if(game.story_picture() != _picture)
+    {
+        _picture = game.story_picture();
+        _background.reset();
+        _falling.reset();
+        bn::core::update();                        // two pictures do not fit into video memory
+
+        constexpr bn::regular_bg_item pictures[] = { bn::regular_bg_items::story_forest, bn::regular_bg_items::story_ruins,
+                                                     bn::regular_bg_items::story_collapse, bn::regular_bg_items::story_shaft };
+        _background = pictures[_picture].create_bg(0, 0);
+
+        if(_picture == game::story_fall)
+        {
+            bn::sound_items::story_fall.play();
+            _falling = bn::sprite_items::falling_figure.create_sprite(0, 0);
+        }
+    }
+
+    const bn::fixed black = bn::fixed(game.story_fade()) / game::story_fade_frames;
+
+    if(_falling)
+    {
+        // The shaft passes faster and faster and darkens, the figure sinks and turns slowly
+        constexpr int unique_rows = 304;
+        constexpr int repeated_rows = 96;
+        const int shown = game.story_shown();
+        const bn::fixed share = bn::fixed(shown) / game::story_fall_frames;
+        int row = shown / 4 + shown * shown / 360;
+
+        if(row >= unique_rows)
+        {
+            row = unique_rows - repeated_rows + (row - unique_rows) % repeated_rows;
+        }
+
+        _background->set_y(256 - bn::display::height() / 2 - row);
+        _falling->set_y(-30 + share * share * 140);
+        _falling->set_rotation_angle(6 + share * 24);
+        // The figure is nearly black after three fifths of the fall, as in the original
+        const bn::fixed gloom = bn::min(share * bn::fixed(1.6), bn::fixed(0.95));
+        bn::bg_palettes::set_fade_intensity(black + (1 - black) * share * bn::fixed(0.6));
+        bn::sprite_palettes::set_fade(bn::color(0, 0, 0), black + (1 - black) * gloom);
+    }
+    else
+    {
+        bn::bg_palettes::set_fade_intensity(black);
+        bn::sprite_palettes::set_fade_intensity(0);
+    }
 }
 
 void View::_write(const game::Game& game)
@@ -643,10 +792,36 @@ void View::_draw_map(const game::World& world)
 
 void View::_draw_world(const game::World& world)
 {
-    _draw_room(world);
-    _draw_drop(world);
+    if(_in_well != world.in_well)
+    {
+        // Out of the well, in the dark: its picture and water go before the room's comes
+        _water.reset();
+        _wader.reset();
+        _background.reset();
+        bn::core::update();
+        _make_background(world);
+        _stage->slash.set_bg_priority(3);
+    }
+
+    if(! _in_well)
+    {
+        _draw_room(world);
+        _draw_drop(world);
+    }
+
     _draw_bursts(world);
     _draw_player(world);
+
+    if(_in_well)
+    {
+        _draw_wader(world);
+    }
+
+    if(_water)
+    {
+        _move_water();
+    }
+
     _draw_enemies(world);
     _draw_boss(world);
     _draw_shots(world);
@@ -673,6 +848,7 @@ void View::_draw_room(const game::World& world)
 
             if(climbs)
             {
+                _water.reset();
                 _background.reset();
             }
 
@@ -693,12 +869,19 @@ void View::_draw_room(const game::World& world)
         stage.level = world.level;
         stage.drop_age = -60;
         stage.boss.set_item(level_looks[world.level].boss);
+        const bool flooded = _water.has_value();
+
+        for(bn::sprite_ptr& sprite : stage.staffs)
+        {
+            sprite.set_item(flooded ? bn::sprite_items::staff_wet : bn::sprite_items::staff);
+        }
+
         const game::RoomLayout& layout = world.layout();
 
         for(int i = 0; i < layout.obstacle_count; ++i)
         {
             const game::Obstacle& obstacle = layout.obstacles[i];
-            bn::sprite_ptr sprite = placed(item_of(obstacle.look), _camera, room_order);
+            bn::sprite_ptr sprite = placed(item_of(obstacle.look, flooded), _camera, room_order);
             stand(sprite, obstacle.footprint, obstacle.shoot_over);
             sprite.set_visible(true);
             stage.obstacles.push_back(bn::move(sprite));
@@ -778,7 +961,7 @@ void View::_draw_room(const game::World& world)
 
     if(room.chest != game::Chest::none)
     {
-        show_frame(stage.obstacles[world.layout().chest], bn::sprite_items::chest, int(room.chest) - 1);
+        show_frame(stage.obstacles[world.layout().chest], item_of(game::Look::chest, _water.has_value()), int(room.chest) - 1);
     }
 
     for(int i = 0; i < game::max_loot; ++i)
@@ -922,20 +1105,60 @@ void View::_draw_bursts(const game::World& world)
     stage.bursts = bursts;
 }
 
+// The player stands under the water, and what sticks out of it is drawn once more above
+void View::_draw_wader(const game::World& world)
+{
+    const game::Player& player = world.player;
+    const int x = player.position.x / game::unit;
+    const bool on_stairs = x >= game::well_blocks[0].x && x < game::well_blocks[1].x + game::well_blocks[1].w;
+    const bool wet = ! on_stairs || player.position.y / game::unit > water_edge;
+    const bn::sprite_item& item = wet ? bn::sprite_items::player_wading : bn::sprite_items::player_sword;
+    show_frame(*_wader, item, player_frame(player, false, _clock));
+    _wader->set_position(_stage->player.position());
+    _wader->set_horizontal_flip(_stage->player.horizontal_flip());
+    _wader->set_z_order(_stage->player.z_order());
+    _wader->set_visible(true);
+    _stage->player_shadow.set_visible(! wet);
+    _stage->slash.set_bg_priority(wading_priority);
+}
+
+void View::_move_water()
+{
+    // The light wanders through the first colours, the last one is the still water
+    constexpr int steps = 14;
+    constexpr int step_frames = 8;
+
+    if(_clock % step_frames == 0)
+    {
+        const bn::span<const bn::color> still = bn::regular_bg_items::well_water.palette_item().colors_ref();
+        bn::color colors[16];
+
+        for(int i = 0; i < 16; ++i)
+        {
+            colors[i] = i && i <= steps ? still[1 + (i - 1 + _clock / step_frames) % steps] : still[i];
+        }
+
+        bn::bg_palette_ptr palette = _water->palette();
+        palette.set_colors(colors);
+    }
+}
+
 void View::_draw_player(const game::World& world)
 {
     Stage& stage = *_stage;
     const game::Player& player = world.player;
     const bool armed = world.armed();
     stage.player.set_position(screen(player.position, 12));
-    const bn::sprite_item& item = armed ? bn::sprite_items::player : bn::sprite_items::player_sword;
+    const bool flooded = _water && ! _in_well;
+    const bn::sprite_item& item = flooded ? (armed ? bn::sprite_items::player_wet : bn::sprite_items::player_sword_wet) :
+                                            (armed ? bn::sprite_items::player : bn::sprite_items::player_sword);
     show_frame(stage.player, item, player_frame(player, armed, _clock));
     stage.player.set_palette(item.palette_item());
     stage.player.set_horizontal_flip(! player.dead && ! player.hurt && player.facing == game::Side::left);
     stage.player.set_z_order(depth_order(player.position, game::player_half_height));
     stage.player.set_visible(player.dead || player.hurt || (player.invulnerable / 6) % 2 == 0);
     stage.player_shadow.set_position(screen(player.position));
-    stage.player_shadow.set_visible(true);
+    stage.player_shadow.set_visible(! flooded);
 
     const bool swinging = ! armed && ! player.dead && player.since_swing < game::swing_frames;
     stage.slash.set_visible(swinging);
@@ -980,6 +1203,7 @@ void View::_draw_player(const game::World& world)
 void View::_draw_enemies(const game::World& world)
 {
     Stage& stage = *_stage;
+    const bool flooded = _water && ! _in_well;
 
     for(int i = 0; i < game::max_enemies; ++i)
     {
@@ -989,7 +1213,7 @@ void View::_draw_enemies(const game::World& world)
         const bool shown = enemy.state != game::EnemyState::none &&
                 (enemy.state != game::EnemyState::dying || (enemy.timer / 3) % 2);
         sprite.set_visible(shown);
-        ground.set_visible(shown);
+        ground.set_visible(shown && ! flooded);
 
         if(! shown)
         {
@@ -999,7 +1223,7 @@ void View::_draw_enemies(const game::World& world)
         // The slimelet's sheet looks to the left, all others to the right
         const bool looks_left = enemy.kind == game::EnemyKind::slimelet;
         sprite.set_position(screen(enemy.position, 12));
-        show_frame(sprite, item_of(enemy.kind), enemy_frame(enemy, _clock + i * 7));
+        show_frame(sprite, item_of(enemy.kind, flooded), enemy_frame(enemy, _clock + i * 7));
         sprite.set_palette(palette_of(enemy));
         sprite.set_horizontal_flip(looks_left != (enemy.facing == game::Side::left));
         sprite.set_z_order(depth_order(enemy.position, game::enemy_half_height));
@@ -1020,7 +1244,7 @@ void View::_draw_boss(const game::World& world)
     }
 
     stage.boss.set_visible(shown);
-    stage.boss_shadow.set_visible(shown);
+    stage.boss_shadow.set_visible(shown && ! _water);
 
     if(shown)
     {
