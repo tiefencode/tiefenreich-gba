@@ -290,7 +290,7 @@ def write_water(name, covers):
             if covers(x, y):
                 indices[y + 38][x + 96] = step[x % 64, y % 64]
     light = [max(0, math.cos(2 * math.pi * i / 15)) ** 2 for i in range(15)]
-    palette = [(round(12 + 34 * v), round(54 + 62 * v), round(68 + 62 * v)) for v in light]
+    palette = [(round(26 + 34 * v), round(46 + 46 * v), round(52 + 46 * v)) for v in light]
     write_bmp(OUT / f"{name}.bmp", indices, [(0, 0, 0)] + palette)
     (OUT / f"{name}.json").write_text(json.dumps({"type": "regular_bg", "bpp_mode": "bpp_4"}, indent=4) + "\n")
 
