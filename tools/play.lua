@@ -244,7 +244,7 @@ local function hurt_is_playing()
     return false
 end
 
-local over, over_once, last_keys, story = false, false, 0, 0
+local over, over_once, last_keys, story, well = false, false, 0, 0, 0
 local places, at_room, burst, resumed = {}, -1, -100, -100
 local helped = 0
 local stood, last_x, last_y = 0, 0, 0
@@ -301,11 +301,16 @@ local function on_frame()
     elseif screen == 5 then
         story = story + 1
         if story % 100 == 50 then shot("story" .. story) end
-        -- Watched to the well the first time, skipped after the ending
-        if story == (over_once and 400 or 1500) then mask = 1 << START end
+        -- Watched to its end the first time, skipped after the ending
+        if over_once and story == 400 then mask = 1 << START end
     elseif over_once and screen == 1 then
         over = true
         finish("reached the ending and skipped the story after " .. frame .. " frames")
+    elseif emu:read8(game + at.in_well) == 1 and int(at.transition) == 0 then
+        -- Against the wall, a strike, then up the stairs
+        well = well + 1
+        if well % 60 == 0 then shot("well" .. well) end
+        mask = well < 100 and 1 << DOWN or well < 160 and 1 << B or 1 << UP
     elseif screen == 4 then
         pressed = pressed + 1
         if pressed == 20 then

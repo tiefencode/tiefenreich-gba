@@ -10,7 +10,7 @@ its boss, played in one go. Built in stages, each playable on its own.
   texts, built in three parts, below.
 - **Later, in no stage yet:** light and lantern, status effects, coins and
   shop, hell and water temple.
-- **Out for good:** further floors, saving, water and puddles, all other shot
+- **Out for good:** further floors, saving, puddles, all other shot
   items, powder barrel, endless mode, madness, daily challenge, two players,
   3D view.
 
@@ -428,33 +428,49 @@ The story, three one-use items and English texts. Stages 1 and 2 stay valid
 unless a line here changes them. Built in three parts, each playable and
 accepted on its own:
 
-- **3a, story:** three still pictures, the fall and the well.
+- **3a, story:** three still pictures, the fall, and the well as the room a run
+  starts in.
 - **3b, one-use items:** three items on R, after the changes to the waves.
 - **3c, English texts:** last, so the texts of 3b are included.
 
-Left out on purpose: the well as a room to play in, the camera moves over the
-original's pictures, crystal items charged by staffs, the stat books as one-use
-items.
+Left out on purpose: the camera moves over the original's pictures, crystal
+items charged by staffs, the stat books as one-use items.
 
 ### 3a: Story
 
 - **STORY-1** WHEN the title has shown for 8 s without a button, the story
   shall start.
 - **STORY-2** The story shall show three still pictures for 5 s each, the
-  forest, the ruins and the breaking ground, then the fall, then the bottom of
-  the well. Between them the screen fades through black.
+  forest, the ruins and the breaking ground, then the fall. Between them the
+  screen fades through black.
 - **STORY-3** The fall shall last 7 s: the shaft passes faster and faster and
   darkens, while the figure sinks and turns slowly, with the original's drone.
-  The well comes with the splash. The breaking ground makes no sound; the
-  original's breaking wood was tried and dropped.
-- **STORY-4** The well shall stay until the player presses Start. The original
-  starts the run by itself; here the moment of the press draws the floor, and
-  a run nobody started would have the same one each time.
+  The breaking ground makes no sound; the original's breaking wood was tried
+  and dropped.
+- **STORY-4** WHEN the fall is over, a run shall start in the well.
 - **STORY-5** WHEN the player presses Start during the story, a run shall start
-  at once.
+  in the well at once.
 - **STORY-6** The music shall play through the story and on into the run. The
-  title stays quiet, as SOUND-2 says. The story has no text but the title's
-  prompt in the well.
+  title stays quiet, as SOUND-2 says. The story has no text.
+
+### 3a: Well
+
+- **WELL-1** WHEN a run starts from the title or the story, the player shall
+  stand in the well, a round room without enemies, with the sword and a splash.
+  After a death the new run starts in room 01, as SCREEN-3 says.
+- **WELL-2** The player shall walk only on the well's round floor and its
+  stairs.
+- **WELL-3** WHEN the player goes up the stairs through the door, room 01 shall
+  follow with the player at its lower edge and the staff standing in its
+  middle. There is no way back.
+- **WELL-4** The floor shall be laid out as the player leaves the well, drawn
+  from the time spent there too, so a run after an untouched title differs. The
+  map shows no room before that.
+- **WELL-5** WHEN the player resets the room in the well, the player shall
+  stand in its middle again.
+- **WELL-6** Water shall cover the well's floor up to the stairs: a second,
+  half transparent background between the room and the figures, moved only by
+  its palette. Leaving the well drops its picture and the water from memory.
 
 ### 3b: One-use items
 
@@ -488,14 +504,15 @@ items.
 | Title before the story, one picture, the fall | 8 s, 5 s, 7 s | original |
 | Room reward: nothing, one-use item | 15 %, 10 %; all others unchanged | new; nothing was 25 % |
 | Open and locked chest: one-use item | 25 %, taken from the pickups | new; the original has 60 % |
+| Well: middle and radius of its floor | (160, 90), 62 px | original |
 | Räucherwerk | 4 s | original |
 | Schädelglocke: reach, throw | 48 px, 32 px | original |
 
 ### Stage 3 acceptance
 
 - Every rule has a host test that was red first.
-- The scripted run in mGBA also lets the story play to the well and skips it
-  once.
+- The scripted run in mGBA also lets the story play to its end, walks out of the
+  well and skips the story once.
 - 3b: the fullest room with three staffs and an item in use drops no frame,
   and the sprite palettes suffice with the item in the display. If not, 3b is
   simplified before it is merged.

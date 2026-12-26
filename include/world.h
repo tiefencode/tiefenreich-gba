@@ -79,7 +79,13 @@ constexpr int title_idle_frames = 8 * 60;
 constexpr int story_picture_frames = 5 * 60;
 constexpr int story_fall_frames = 7 * 60;
 constexpr int story_fall = 3;                      // after the pictures 0 to 2
-constexpr int story_well = 4;
+
+// The floor of the well a run starts in
+constexpr int well_x = 160;
+constexpr int well_y = 90;
+constexpr int well_radius = 62;
+constexpr int well_door = 36;
+constexpr Rect well_blocks[] = { { 143, 28, 5, 25 }, { 172, 28, 6, 25 } };   // beside its stairs
 constexpr int story_fade_frames = 30;
 constexpr int found_frames = 180;
 
@@ -253,6 +259,10 @@ public:
     explicit World(unsigned seed = 1) : _random(seed) { start(seed); }
 
     void start(unsigned seed);
+
+    // A run that begins in the well; the floor is laid out when the player leaves it
+    void start_in_well(unsigned seed);
+
     void step(const Input& input);
 
     // Puts the player into a room as if arriving through the door on that side
@@ -291,6 +301,7 @@ public:
     Enemy enemies[max_enemies];
     Shot shots[max_shots];
     EnemyShot enemy_shots[max_enemy_shots];
+    bool in_well = false;
     int room;
     bool finished;                                 // left through the exit
     Side wave_side;
@@ -341,6 +352,7 @@ private:
     [[nodiscard]] int _pause(EnemyKind kind);
     void _track_direction(Side direction, bool held);
     void _step_transition();
+    void _leave_well();
     void _step_player(const Input& input);
     void _step_staffs(const Input& input);
     void _set_staff();

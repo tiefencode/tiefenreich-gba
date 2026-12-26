@@ -274,6 +274,27 @@ def write_background(name, picture, map_width, map_height=256):
     (OUT / f"{name}.json").write_text(json.dumps({"type": "regular_bg", "bpp_mode": "bpp_4_manual"}, indent=4) + "\n")
 
 
+def write_water(name, covers):
+    """Water over a room picture where covers(x, y) says so. Its 15 colours are steps of slow waves that repeat every
+    64 px, each covering the same area; the game rotates them, so the light wanders without a new picture."""
+    def wave(x, y):
+        turn = 2 * math.pi / 64
+        return (math.sin(turn * (x + 3 * y) + 1.7 * math.sin(turn * 2 * (y - x)))
+                + math.sin(turn * (3 * x - 2 * y) + 1.3 * math.sin(turn * 3 * y)))
+
+    order = sorted(((x, y) for y in range(64) for x in range(64)), key=lambda p: wave(*p))
+    step = {p: 1 + i * 15 // len(order) for i, p in enumerate(order)}
+    indices = [[0] * 512 for _ in range(256)]
+    for y in range(180):
+        for x in range(320):
+            if covers(x, y):
+                indices[y + 38][x + 96] = step[x % 64, y % 64]
+    light = [max(0, math.cos(2 * math.pi * i / 15)) ** 2 for i in range(15)]
+    palette = [(round(12 + 34 * v), round(54 + 62 * v), round(68 + 62 * v)) for v in light]
+    write_bmp(OUT / f"{name}.bmp", indices, [(0, 0, 0)] + palette)
+    (OUT / f"{name}.json").write_text(json.dumps({"type": "regular_bg", "bpp_mode": "bpp_4"}, indent=4) + "\n")
+
+
 def ellipse(width, height, cell_width, cell_height):
     result = [[None] * cell_width for _ in range(cell_height)]
     for y in range(cell_height):
@@ -510,10 +531,11 @@ def main():
     title = [row[22:262] for row in title]
     paste(title, resize(read_png(assets / "ui/title.png"), 216, 72), 12, 2)
     write_background("title", title, 256)
-    for name, file in (("forest", "ui/story/forest"), ("ruins", "ui/story/ruins"), ("collapse", "ui/story/collapse"),
-                       ("well", "rooms/well/background")):
+    for name, file in (("forest", "ui/story/forest"), ("ruins", "ui/story/ruins"), ("collapse", "ui/story/collapse")):
         picture = solid(resize(read_png(assets / f"{file}.png"), 284, 160))
         write_background(f"story_{name}", [row[22:262] for row in picture], 256)
+    write_background("well", solid(halve(read_png(assets / "rooms/well/background.png"))), 512)
+    write_water("well_water", lambda x, y: (x - 160) ** 2 + (y - 90) ** 2 < 62 ** 2 and not (143 <= x < 178 and y < 53))
     # The shaft falls on as long as wanted: below row 304 it repeats the 96 rows above, where its stones fit best
     shaft = solid(resize(read_png(assets / "ui/story/shaft.png"), 192, 576))[:304]
     while len(shaft) < 464:

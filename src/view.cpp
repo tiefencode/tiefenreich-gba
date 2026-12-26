@@ -1,5 +1,6 @@
 #include "view.h"
 
+#include "bn_bg_palette_ptr.h"
 #include "bn_bg_palettes.h"
 #include "bn_blending.h"
 #include "bn_color.h"
@@ -23,7 +24,8 @@
 #include "bn_regular_bg_items_story_forest.h"
 #include "bn_regular_bg_items_story_ruins.h"
 #include "bn_regular_bg_items_story_shaft.h"
-#include "bn_regular_bg_items_story_well.h"
+#include "bn_regular_bg_items_well.h"
+#include "bn_regular_bg_items_well_water.h"
 #include "bn_sprite_items_arch.h"
 #include "bn_sprite_items_banner.h"
 #include "bn_sprite_items_barrel.h"
@@ -437,8 +439,7 @@ void View::update(const game::Game& game)
     {
         _draw_story(game);
     }
-
-    if(game.screen == game::Screen::title || game.screen == game::Screen::story)
+    else if(game.screen == game::Screen::title)
     {
         for(bn::sprite_ptr& sprite : _text_sprites)
         {
@@ -457,6 +458,7 @@ void View::_change_screen(const game::Game& game)
 {
     const bool in_game = game.screen == game::Screen::playing || game.screen == game::Screen::paused;
     const bool was_in_game = _stage.has_value();
+    const bool starts = _screen == game::Screen::title || _screen == game::Screen::story;
     _screen = game.screen;
     bn::sound::stop_all();
 
@@ -486,13 +488,13 @@ void View::_change_screen(const game::Game& game)
         _map_sprites.clear();
         _stage.reset();
         _falling.reset();
+        _water.reset();
         _background.reset();
         bn::core::update();
 
         if(in_game)
         {
-            _background = bn::regular_bg_items::room.create_bg(0, 0);
-            _background->set_camera(_camera);
+            _make_background(game.world);
             _stage.emplace(_camera);
             _draw_world(game.world);
         }
@@ -505,6 +507,11 @@ void View::_change_screen(const game::Game& game)
             const bool title = game.screen == game::Screen::title;
             _background = (title ? bn::regular_bg_items::title : bn::regular_bg_items::ending).create_bg(0, 0);
         }
+    }
+
+    if(starts && game.screen == game::Screen::playing)
+    {
+        bn::sound_items::story_splash.play();
     }
 
     bn::sprite_palettes::set_fade_intensity(0);
@@ -523,6 +530,21 @@ void View::_change_screen(const game::Game& game)
     _write(game);
 }
 
+void View::_make_background(const game::World& world)
+{
+    _in_well = world.in_well;
+    _background = (_in_well ? bn::regular_bg_items::well : bn::regular_bg_items::room).create_bg(0, 0);
+    _background->set_camera(_camera);
+
+    if(_in_well)
+    {
+        _water = bn::regular_bg_items::well_water.create_bg(0, 0);
+        _water->set_camera(_camera);
+        _water->set_z_order(-1);
+        _water->set_blending_enabled(true);
+    }
+}
+
 void View::_draw_story(const game::Game& game)
 {
     if(game.story_picture() != _picture)
@@ -533,19 +555,13 @@ void View::_draw_story(const game::Game& game)
         bn::core::update();                        // two pictures do not fit into video memory
 
         constexpr bn::regular_bg_item pictures[] = { bn::regular_bg_items::story_forest, bn::regular_bg_items::story_ruins,
-                                                     bn::regular_bg_items::story_collapse, bn::regular_bg_items::story_shaft,
-                                                     bn::regular_bg_items::story_well };
+                                                     bn::regular_bg_items::story_collapse, bn::regular_bg_items::story_shaft };
         _background = pictures[_picture].create_bg(0, 0);
 
         if(_picture == game::story_fall)
         {
             bn::sound_items::story_fall.play();
             _falling = bn::sprite_items::falling_figure.create_sprite(0, 0);
-        }
-        else if(_picture == game::story_well)
-        {
-            bn::sound_items::story_splash.play();
-            _text.generate(0, 66, "START drücken", _text_sprites);
         }
     }
 
@@ -665,7 +681,25 @@ void View::_draw_map(const game::World& world)
 
 void View::_draw_world(const game::World& world)
 {
-    _draw_room(world);
+    if(_in_well != world.in_well)
+    {
+        // Out of the well, in the dark: its picture and water go before the room's comes
+        _water.reset();
+        _background.reset();
+        bn::core::update();
+        _make_background(world);
+    }
+
+    if(_in_well)
+    {
+        bn::bg_palette_ptr palette = _water->palette();
+        palette.set_rotate_count((_clock / 8) % 15);
+    }
+    else
+    {
+        _draw_room(world);
+    }
+
     _draw_bursts(world);
     _draw_player(world);
     _draw_enemies(world);

@@ -12,6 +12,7 @@ using namespace game;
 int main()
 {
     FIELD("screen", screen);
+    FIELD("in_well", world.in_well);
     FIELD("player", world.player);
     FIELD("hearts", world.player.half_hearts);
     FIELD("staffs", world.staffs);
