@@ -445,7 +445,8 @@ items charged by staffs, the stat books as one-use items.
   forest, the ruins and the breaking ground, then the fall. Between them the
   screen fades through black.
 - **STORY-3** The fall shall last 7 s: the shaft passes faster and faster and
-  darkens, while the figure sinks and turns slowly, with the original's drone.
+  darkens, while the figure sinks, turns slowly and is nearly black after three
+  fifths of it, with the original's drone. Its last 3 s fade to black.
   The breaking ground makes no sound; the original's breaking wood was tried
   and dropped.
 - **STORY-4** WHEN the fall is over, a run shall start in the well.

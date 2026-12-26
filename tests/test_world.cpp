@@ -1258,7 +1258,7 @@ static void test_the_time_in_the_well_draws_the_floor()
     {
         first.start_in_well(3);
         second.start_in_well(3);
-        run(second, wait);
+        run(second, fade_frames + wait);
         run(first, 200, "u");
         run(second, 200, "u");
         CHECK(! first.in_well && ! second.in_well);
@@ -1284,6 +1284,21 @@ static void test_a_death_starts_in_the_first_room()
     world.player.dead = 1;
     run(world, death_frames + 1);
     CHECK(! world.in_well && world.room == start_room && world.armed());
+}
+
+static void test_the_fall_fades_out_slowly_into_the_well()
+{
+    static Game game;
+    run(game, title_idle_frames + story_fall * story_picture_frames + story_fall_frames - story_fall_fade_frames - 1);
+    CHECK(game.story_picture() == story_fall && ! game.story_fade());
+    run(game, story_fall_fade_frames / 2);
+    CHECK(game.story_fade() == story_fade_frames / 2);
+    run(game, story_fall_fade_frames / 2);
+    CHECK(game.screen == Screen::story && game.story_fade() == story_fade_frames);
+    run(game, 1);
+    CHECK(game.world.in_well && game.world.fade() == fade_frames);
+    run(game, fade_frames);
+    CHECK(game.world.in_well && ! game.world.fade());
 }
 
 static void test_start_skips_the_story()
@@ -1451,6 +1466,7 @@ int main()
     test_the_boss_takes_its_slimelets_and_shots_along();
     test_death_starts_a_new_run();
     test_a_title_left_alone_tells_the_story();
+    test_the_fall_fades_out_slowly_into_the_well();
     test_start_skips_the_story();
     test_the_well_holds_the_player_until_the_door();
     test_the_time_in_the_well_draws_the_floor();

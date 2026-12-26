@@ -607,8 +607,10 @@ void View::_draw_story(const game::Game& game)
         _background->set_y(256 - bn::display::height() / 2 - row);
         _falling->set_y(-30 + share * share * 140);
         _falling->set_rotation_angle(6 + share * 24);
-        bn::bg_palettes::set_fade_intensity(bn::max(black, share * bn::fixed(0.7)));
-        bn::sprite_palettes::set_fade(bn::color(0, 0, 0), bn::max(black, share * bn::fixed(0.8)));
+        // The figure is nearly black after three fifths of the fall, as in the original
+        const bn::fixed gloom = bn::min(share * bn::fixed(1.6), bn::fixed(0.95));
+        bn::bg_palettes::set_fade_intensity(black + (1 - black) * share * bn::fixed(0.6));
+        bn::sprite_palettes::set_fade(bn::color(0, 0, 0), black + (1 - black) * gloom);
     }
     else
     {

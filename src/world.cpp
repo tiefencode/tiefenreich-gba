@@ -531,6 +531,7 @@ void World::start_in_well(unsigned seed)
 {
     start(seed);
     in_well = true;
+    _transition = fade_frames;
     waiting = false;
     wave_left = 0;
     player.position = { well_x * unit, well_y * unit };
@@ -2562,8 +2563,10 @@ int Game::story_shown() const
 
 int Game::story_fade() const
 {
-    const int frames = story_picture() == story_fall ? story_fall_frames : story_picture_frames;
-    return std::max(0, story_fade_frames - std::min(story_shown(), frames - 1 - story_shown()));
+    const bool falls = story_picture() == story_fall;
+    const int left = (falls ? story_fall_frames : story_picture_frames) - 1 - story_shown();
+    const int clear = falls ? left * story_fade_frames / story_fall_fade_frames : left;
+    return std::max(0, story_fade_frames - std::min(story_shown(), clear));
 }
 
 void Game::step(const Input& input)
