@@ -11,6 +11,8 @@ its boss, played in one go. Built in stages, each playable on its own.
 - **Later, in no stage yet:** light and lantern, status effects, coins and
   shop, hell and water temple. The well gets the light of the original's
   lantern, its cone of light without setting anything on fire.
+- **Dropped for now (2026-12-26):** items charged by staffs or crystals, as they
+  add too much complexity. The one-use items stay.
 - **Out for good:** further floors, saving, puddles, all other shot
   items, powder barrel, endless mode, madness, daily challenge, two players,
   3D view.
