@@ -278,8 +278,9 @@ The rules are the original's. They extend the rules for the staff in stage 1.
 
 - **ENEMY-1** Each enemy of a wave shall be a zombie or a skeleton warrior with
   equal chance, as in the original's Depths.
-- **ENEMY-2** The skeleton warrior shall walk faster than a zombie and hold out
-  less.
+- **ENEMY-2** Zombies, skeleton warriors and skeleton mages shall have the same
+  speed and hit points. The original's skeletons hold out less, and its
+  warrior is faster.
 - **ENEMY-3** At most one enemy of a wave shall be a skeleton mage. It walks
   like a zombie and fires single shots at the player or the nearer staff. The
   original has mages only from its second floor on.
@@ -287,7 +288,7 @@ The rules are the original's. They extend the rules for the staff in stage 1.
   shots, too.
 - **ENEMY-5** Half of all waves shall have one colour, worn by at least one
   enemy:
-  - Yellow: more than twice as fast.
+  - Yellow: half as fast again; the original's more than doubles the speed.
   - Red: a hit costs a full heart.
   - Blue: WHEN it has died, one more of its kind shall stand up on its spot
     with fewer hit points, by chance blue again, otherwise plain. The original
@@ -356,12 +357,11 @@ comes filled.
 | Locked chest | item 33 %, otherwise one or two pickups | original, without consumables |
 | Pickup in a chest: key, half heart, heart | 46 %, 26 %, 28 % | original, without coins |
 | Room reward: nothing, key, half heart, heart, crystal | 25 %, 20 %, 20 %, 15 %, 20 % | new; about 1.5 crystals a run, as many as in a run over the original's four floors |
-| Skeleton warrior: hit points, speed | 17.5, 42 px per s | original |
-| Skeleton mage: hit points, speed | 17.5, 30 px per s | original |
+| Zombie, skeleton warrior, skeleton mage: hit points, speed | 21, 30 px per s | the original's zombie |
 | Mage shot: pace, speed, range, damage | every 2 s give or take 0.3 s, 90 px per s, 120 px, half a heart | original |
 | Waves with a mage | 50 % | new |
 | Enemies of a coloured wave that wear the colour | 60 % each, at least one | original |
-| Yellow | speed x 2.2 | original |
+| Yellow | speed x 1.5 | slower than the original's 2.2 |
 | Red | damage x 2 | original |
 | The one after a blue enemy | a third of the hit points; blue again 30 % | original; new |
 

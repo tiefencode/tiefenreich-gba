@@ -335,8 +335,7 @@ namespace
 
     [[nodiscard]] int speed_of(const Enemy& enemy)
     {
-        const int speed = enemy_types[int(enemy.kind)].speed;
-        return enemy.colour == EnemyColour::yellow ? speed * 11 / 5 : speed;
+        return enemy.colour == EnemyColour::yellow ? enemy_speed * 3 / 2 : enemy_speed;
     }
 
     // In half hearts
@@ -1294,7 +1293,7 @@ void World::_spawn(EnemyKind kind, const Vec& position, EnemyColour colour)
             enemy.colour = colour;
             enemy.state = kind == EnemyKind::slimelet ? EnemyState::chasing : EnemyState::entering;
             enemy.position = position;
-            enemy.hit_points = enemy_types[int(kind)].hit_points;
+            enemy.hit_points = kind == EnemyKind::slimelet ? slimelet_hit_points : zombie_hit_points;
             enemy.reload = mage_interval;
             enemy.voice = _pause(kind);
             return;
@@ -1404,7 +1403,7 @@ void World::_stand_up(Enemy& enemy)
     const Rect body = body_at(enemy.position, enemy_walk_half_width, enemy_walk_half_height);
     enemy.state = inside(body, playfield) ? EnemyState::chasing : EnemyState::entering;
     enemy.colour = _random.draw(100) < blue_again ? EnemyColour::blue : EnemyColour::none;
-    enemy.hit_points = enemy_types[int(enemy.kind)].hit_points / 3;
+    enemy.hit_points = zombie_hit_points / 3;
     enemy.knockback = 0;
     enemy.way = {};
 }

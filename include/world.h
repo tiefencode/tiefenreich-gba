@@ -38,9 +38,7 @@ constexpr int hurt_frames = 15;
 constexpr int death_frames = 100;
 
 constexpr int enemy_speed = 128;                   // 60 px/s in the original
-constexpr int zombie_hit_points = 84;
-constexpr int skeleton_hit_points = 70;
-constexpr int warrior_speed = 179;                 // 84 px/s in the original
+constexpr int zombie_hit_points = 84;              // of skeletons, too
 constexpr int slimelet_hit_points = 28;
 constexpr int mage_interval = 120;
 constexpr int mage_jitter = 18;
@@ -179,16 +177,6 @@ enum class EnemyKind : unsigned char { zombie, warrior, mage, slimelet };
 // Yellow is fast, red hits hard, another one stands up after blue
 enum class EnemyColour : unsigned char { none, yellow, red, blue };
 enum class EnemyState : unsigned char { none, entering, chasing, dying };
-
-struct EnemyType
-{
-    int hit_points;
-    int speed;
-};
-
-// In the order of EnemyKind
-constexpr EnemyType enemy_types[] = { { zombie_hit_points, enemy_speed }, { skeleton_hit_points, warrior_speed },
-                                      { skeleton_hit_points, enemy_speed }, { slimelet_hit_points, enemy_speed } };
 
 struct Enemy
 {

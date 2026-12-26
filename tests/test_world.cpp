@@ -519,12 +519,13 @@ static int pace_of(EnemyKind kind, EnemyColour colour = EnemyColour::none)
     return enemy.position.x - 60 * unit;
 }
 
-static void test_warriors_are_faster_and_yellow_more_than_doubles_the_speed()
+static void test_only_yellow_enemies_are_faster()
 {
-    CHECK(pace_of(EnemyKind::warrior) > pace_of(EnemyKind::zombie) * 5 / 4);
-    CHECK(enemy_types[int(EnemyKind::warrior)].hit_points < zombie_hit_points);
-    CHECK(pace_of(EnemyKind::mage) == pace_of(EnemyKind::zombie));
-    CHECK(pace_of(EnemyKind::zombie, EnemyColour::yellow) > 2 * pace_of(EnemyKind::zombie));
+    const int pace = pace_of(EnemyKind::zombie);
+    CHECK(pace_of(EnemyKind::warrior) == pace);
+    CHECK(pace_of(EnemyKind::mage) == pace);
+    const int yellow = pace_of(EnemyKind::zombie, EnemyColour::yellow);
+    CHECK(yellow > pace * 5 / 4 && yellow < pace * 7 / 4);
 }
 
 static void test_a_red_enemy_costs_a_full_heart()
@@ -562,7 +563,7 @@ static void test_another_one_stands_up_where_a_blue_enemy_died()
         CHECK(run_until(world, dying_frames + 1, "", [&]{ return living(world) == 1; }));
         CHECK(enemy.position.x == place.x && enemy.position.y == place.y);
         CHECK(enemy.kind == EnemyKind::warrior);
-        CHECK(enemy.hit_points == skeleton_hit_points / 3);
+        CHECK(enemy.hit_points == zombie_hit_points / 3);
         blue += enemy.colour == EnemyColour::blue;
         CHECK(enemy.colour == EnemyColour::blue || enemy.colour == EnemyColour::none);
         world.enemies[0].colour = EnemyColour::none;
@@ -1267,7 +1268,7 @@ int main()
     test_an_enemy_right_at_the_player_can_be_shot();
     test_waves_mix_zombies_and_warriors_with_one_mage_at_most();
     test_half_of_the_waves_wear_one_colour();
-    test_warriors_are_faster_and_yellow_more_than_doubles_the_speed();
+    test_only_yellow_enemies_are_faster();
     test_a_red_enemy_costs_a_full_heart();
     test_another_one_stands_up_where_a_blue_enemy_died();
     test_one_that_stands_up_in_the_door_still_comes_in();
