@@ -1301,7 +1301,14 @@ void World::_step_shots()
             const bool along = _stops_shot({ shot.position.x, moved.y });
             shot.velocity.x = across || ! along ? -shot.velocity.x : shot.velocity.x;
             shot.velocity.y = along || ! across ? -shot.velocity.y : shot.velocity.y;
+            shot.pressed = pressed_frames;
+            shot.pressed_upright = across;
             moved = shot.position;
+        }
+
+        else if(shot.pressed)
+        {
+            --shot.pressed;
         }
 
         shot.position = moved;

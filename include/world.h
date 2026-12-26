@@ -92,6 +92,7 @@ constexpr int found_frames = 180;
 
 constexpr int max_enemies = 8;
 constexpr int max_shots = 12;
+constexpr int pressed_frames = 8;
 constexpr int max_enemy_shots = 48;
 
 struct Input
@@ -178,6 +179,8 @@ struct Shot
     int damage;
     unsigned hit;                                  // whom it went through: a bit per enemy
     bool hit_boss;
+    int pressed;                                   // frames it stays flat after a bounce
+    bool pressed_upright;                          // by a wall beside it, not above or below
 };
 
 struct EnemyShot

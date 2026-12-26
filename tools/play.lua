@@ -250,7 +250,7 @@ local helped = 0
 local stood, last_x, last_y = 0, 0, 0
 local last_missed, last_events = 0, 0
 -- The worst cases of the acceptance, forced or waited for: a blue wave of three with a mage, four slimelets with a ring, the fullest pause
-local FORCED = 1 << 8 | 1 << 9 | 1 << 10
+local FORCED = 1 << 5 | 1 << 8 | 1 << 9 | 1 << 10 | 1 << 11
 local most_enemies, seen_ring, pause_frame = 0, false, 0
 local quick, quick_done, quick_count = 0, {}, 0
 local function on_frame()
@@ -379,6 +379,7 @@ local function on_frame()
         emu:write32(game + at.stats + at.fire_interval, 48)
         emu:write32(game + at.stats + at.range, 140 * 256)
         emu:write8(game + at.stats + at.fans, 1)
+        emu:write8(game + at.stats + at.bounces, 1)
         if count >= 3 then shot("wave" .. room) end
         if count > most_enemies then most_enemies = count end
         if int(at.wave_left) == 3 then

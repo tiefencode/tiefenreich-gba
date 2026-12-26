@@ -135,8 +135,9 @@ the floor is said in stage 2, Random floor.
 
 - **SCREEN-1** The game shall start with the title picture. Start begins a run.
 - **SCREEN-2** Start shall pause and resume the game. The pause offers continue,
-  the map, resetting the room and back to the title, over the room, dimmed with
-  its figures and obstacles, so the menu stays readable.
+  the map, resetting the room and back to the title, over the room. As if
+  time stood still, the room loses its colours within 0.2 s, with its figures and
+  obstacles, and is dimmed, so the menu stays readable.
 - **SCREEN-3** WHEN the player dies, a new run shall start in room 01 after the
   death animation.
 - **SCREEN-4** WHEN the player leaves through the exit, one closing picture
@@ -394,13 +395,13 @@ comes filled.
 | Dörrfleisch | one more heart | original |
 | Eintopf mit Allem | damage +0.5, one more heart | original |
 | Power Brot | damage +0.5, one more heart | original |
-| Zauberbohne | damage +1, one more heart | original, without growing |
+| Zauberbohne | damage +1, one more heart | original; the player looks 1.5 times as large, but is hit and walks as before |
 | Blutnadel | damage x 1.5 | original, without Madness |
 | Zauberkasten | speed +10 %, damage +1, range +20 px, 0.5 shots per s more, one more heart | original, without Luck |
 | Zauberbuch: Schneller Zaubern | 0.5 shots per s more | original, there a consumable |
 | Zauberbuch: Auf Distanz schießen | range +20 px | original, there a consumable |
 | Dreizüngige Schlange | a fan of three shots 45° apart, half the fire rate | original |
-| Hüpfball | shots bounce off walls and high obstacles until their range ends | original, without the random angle |
+| Hüpfball | shots bounce off walls and high obstacles until their range ends; they look like a turning rubber ball that is pressed flat for a moment at each bounce | original, without the random angle; the look is new |
 | Geisterpfeil | shots pass through enemies and hit each once | original |
 | Kastanie | every sixth shot by chance does double damage | original, without Luck |
 

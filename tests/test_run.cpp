@@ -586,6 +586,29 @@ static void test_shots_bounce_off_walls_until_their_range_ends()
     CHECK(run_until(world, 100, "", [&]{ return ! alive(world.shots); }));
 }
 
+static void test_a_bounce_presses_a_shot_flat_for_a_moment()
+{
+    World world = with(bit(Item::ball));
+    const auto bounce = [&](const Vec& from, const Vec& velocity)
+    {
+        Shot& shot = world.shots[0];
+        shot = Shot();
+        shot.alive = true;
+        shot.position = from;
+        shot.velocity = velocity;
+        run(world, 2);
+        CHECK(! shot.pressed);
+        CHECK(run_until(world, 30, "", [&]{ return shot.pressed > 0; }));
+        CHECK(shot.velocity.x == -velocity.x && shot.velocity.y == -velocity.y);
+        const bool upright = shot.pressed_upright;
+        CHECK(run_until(world, pressed_frames, "", [&]{ return ! shot.pressed; }));
+        CHECK(shot.alive);
+        return upright;
+    };
+    CHECK(bounce(at(playfield.x + playfield.w - 30, 90), { shot_speed, 0 }));
+    CHECK(! bounce(at(160, playfield.y + 30), { 0, -shot_speed }));
+}
+
 static void test_bouncing_shots_stay_out_of_walls_and_high_obstacles()
 {
     for(int layout = 0; layout < layout_count; ++layout)
@@ -832,6 +855,7 @@ int main()
     test_items_are_drawn_evenly();
     test_half_of_the_chests_are_locked();
     test_shots_bounce_off_walls_until_their_range_ends();
+    test_a_bounce_presses_a_shot_flat_for_a_moment();
     test_bouncing_shots_stay_out_of_walls_and_high_obstacles();
     test_piercing_shots_hit_each_enemy_once();
     test_the_chestnut_makes_some_shots_hit_harder();
