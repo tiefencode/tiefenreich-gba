@@ -605,32 +605,20 @@ void View::_draw_story(const game::Game& game)
 
     const bn::fixed black = bn::fixed(game.story_fade()) / game::story_fade_frames;
 
+    bn::bg_palettes::set_fade_intensity(black);
+    bn::sprite_palettes::set_fade(bn::color(0, 0, 0), black);
+
     if(_falling)
     {
-        // The shaft passes faster and faster and darkens, the figure sinks and turns slowly
+        // One whole pixel per frame: uneven steps made the shaft judder
         constexpr int unique_rows = 304;
         constexpr int repeated_rows = 96;
         const int shown = game.story_shown();
         const bn::fixed share = bn::fixed(shown) / game::story_fall_frames;
-        int row = shown / 4 + shown * shown / 360;
-
-        if(row >= unique_rows)
-        {
-            row = unique_rows - repeated_rows + (row - unique_rows) % repeated_rows;
-        }
+        const int row = shown < unique_rows ? shown : unique_rows - repeated_rows + (shown - unique_rows) % repeated_rows;
 
         _background->set_y(256 - bn::display::height() / 2 - row);
         _falling->set_y(-30 + share * share * 140);
-        _falling->set_rotation_angle(6 + share * 24);
-        // The figure is nearly black after three fifths of the fall, as in the original
-        const bn::fixed gloom = bn::min(share * bn::fixed(1.6), bn::fixed(0.95));
-        bn::bg_palettes::set_fade_intensity(black + (1 - black) * share * bn::fixed(0.6));
-        bn::sprite_palettes::set_fade(bn::color(0, 0, 0), black + (1 - black) * gloom);
-    }
-    else
-    {
-        bn::bg_palettes::set_fade_intensity(black);
-        bn::sprite_palettes::set_fade_intensity(0);
     }
 }
 

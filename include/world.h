@@ -87,7 +87,6 @@ constexpr int well_radius = 62;
 constexpr int well_door = 36;
 constexpr Rect well_blocks[] = { { 143, 28, 5, 25 }, { 172, 28, 6, 25 } };   // beside its stairs
 constexpr int story_fade_frames = 30;
-constexpr int story_fall_fade_frames = 3 * 60;     // out of the fall
 constexpr int found_frames = 180;
 
 constexpr int max_enemies = 8;
