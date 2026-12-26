@@ -291,8 +291,8 @@ The rules are the original's. They extend the rules for the staff in stage 1.
   - Yellow: half as fast again; the original's more than doubles the speed.
   - Red: a hit costs a full heart.
   - Blue: WHEN it has died, one more of its kind shall stand up on its spot
-    with fewer hit points, by chance blue again, otherwise plain. The original
-    splits it into two or three.
+    with full hit points, by chance blue again, otherwise plain. The original
+    splits it into two or three weaker ones.
 - **ENEMY-6** Skeletons shall have the original's voice of their own: now and
   then, when hurt and when dying.
 - **ENEMY-7** WHEN the last enemy of a wave dies, all enemy shots shall vanish.
@@ -363,7 +363,7 @@ comes filled.
 | Enemies of a coloured wave that wear the colour | 60 % each, at least one | original |
 | Yellow | speed x 1.5 | slower than the original's 2.2 |
 | Red | damage x 2 | original |
-| The one after a blue enemy | a third of the hit points; blue again 30 % | original; new |
+| The one after a blue enemy | blue again 30 % | new |
 
 ### Stage 2 acceptance
 

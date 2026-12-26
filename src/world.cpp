@@ -1403,7 +1403,7 @@ void World::_stand_up(Enemy& enemy)
     const Rect body = body_at(enemy.position, enemy_walk_half_width, enemy_walk_half_height);
     enemy.state = inside(body, playfield) ? EnemyState::chasing : EnemyState::entering;
     enemy.colour = _random.draw(100) < blue_again ? EnemyColour::blue : EnemyColour::none;
-    enemy.hit_points = zombie_hit_points / 3;
+    enemy.hit_points = zombie_hit_points;
     enemy.knockback = 0;
     enemy.way = {};
 }

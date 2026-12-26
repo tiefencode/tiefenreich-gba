@@ -563,7 +563,7 @@ static void test_another_one_stands_up_where_a_blue_enemy_died()
         CHECK(run_until(world, dying_frames + 1, "", [&]{ return living(world) == 1; }));
         CHECK(enemy.position.x == place.x && enemy.position.y == place.y);
         CHECK(enemy.kind == EnemyKind::warrior);
-        CHECK(enemy.hit_points == zombie_hit_points / 3);
+        CHECK(enemy.hit_points == zombie_hit_points);
         blue += enemy.colour == EnemyColour::blue;
         CHECK(enemy.colour == EnemyColour::blue || enemy.colour == EnemyColour::none);
         world.enemies[0].colour = EnemyColour::none;
