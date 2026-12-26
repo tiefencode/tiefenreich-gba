@@ -589,15 +589,20 @@ static void test_nothing_breaks_in_a_room_left_as_it_is()
 
 // --- resetting the room
 
-static void reset(Game& game)
+static void choose(Game& game, int choice)
 {
     run(game, 1);
     run(game, 1, "s");
-    for(int i = 0; i < 2; ++i) { run(game, 1); run(game, 1, "d"); }
+    for(int i = 0; i < choice; ++i) { run(game, 1); run(game, 1, "d"); }
     run(game, 1);
     run(game, 1, "a");
     CHECK(game.screen == Screen::playing);
     run(game, 2 * fade_frames + 1);
+}
+
+static void reset(Game& game)
+{
+    choose(game, 2);
 }
 
 static void test_the_pause_resets_the_room_and_the_player()
@@ -675,8 +680,112 @@ static void test_a_reset_first_room_puts_the_player_into_its_middle()
     CHECK(game.world.room == start_room && ! std::memcmp(&floor.rooms[1], &game.world.floor.rooms[1], sizeof(Room)));
 }
 
+// --- debug menu
+
+static void test_the_debug_menu_leads_to_the_boss()
+{
+    // From the well, too, where a run starts
+    for(bool well : { true, false })
+    {
+        static Game game;
+        game = Game();
+        run(game, 1, "s");
+        if(! well) game.world.start(3);
+        run(game, fade_frames);
+        CHECK(game.world.in_well == well);
+        choose(game, 4);
+        const World& world = game.world;
+        CHECK(! world.in_well && world.layout().item == false && world.floor.rooms[world.room].layout == boss_layout);
+        CHECK(world.boss.state == BossState::fighting);
+        int doors = 0;
+        for(Side side : sides)
+        {
+            if(world.floor.rooms[world.room].next[int(side)] < 0) continue;
+            ++doors;
+            const Vec& place = world.player.position;
+            CHECK(side == Side::left ? place.x < at(60, 0).x : side == Side::right ? place.x > at(260, 0).x :
+                  side == Side::up ? place.y < at(0, 60).y : place.y > at(0, 120).y);
+        }
+        CHECK(doors == 1);
+    }
+}
+
+static void test_the_debug_menu_kills_all_enemies()
+{
+    static Game game;
+    run(game, 1, "s");
+    run(game, fade_frames);
+    // The well has none and is not cleared by it
+    choose(game, 5);
+    CHECK(game.world.in_well && ! game.world.floor.rooms[start_room].cleared);
+    // Before the wave, during it with a blue enemy, and the boss with a slimelet
+    for(int i = 0; i < 3; ++i)
+    {
+        game.world = i == 2 ? around(boss_layout) : in_room(pushing_layout);
+        World& world = game.world;
+        if(i == 1)
+        {
+            start_wave(world);
+            run(world, 60);
+            put_enemy(world, EnemyKind::zombie, at(160, 40), EnemyColour::blue);
+            CHECK(world.wave_left);
+        }
+        if(i == 2)
+        {
+            world.enter(0, Side::left);
+            put_enemy(world, EnemyKind::slimelet, at(160, 40));
+        }
+        CHECK(world.combat());
+        choose(game, 5);
+        CHECK(! world.combat() && world.floor.rooms[0].cleared);
+        run(game, 200);
+        CHECK(! living(world) && world.boss.state == BossState::none);
+    }
+}
+
+static void test_the_debug_menu_leads_to_every_floor()
+{
+    static Game game;
+    run(game, 1, "s");
+    run(game, fade_frames);
+    World& world = game.world;
+    // Often enough to run out of items if those left behind counted as found
+    for(int i = 0; i < 20 * level_count; ++i)
+    {
+        world.items = i % 2 ? (1u << item_count) - 1 : bit(Item::feather);
+        world.keys = 2;
+        world.player.half_hearts = 3;
+        world.staffs_owned = 2;
+        world.floor.rooms[start_room].cleared = true;
+        const unsigned items = world.items;
+        const int level = i % level_count;
+        choose(game, 6 + level);
+        CHECK(! world.in_well && world.level == level && world.room == start_room);
+        CHECK(world.waiting && ! world.floor.rooms[start_room].cleared);
+        CHECK(world.player.position.x == at(160, 98).x && world.player.position.y == at(160, 98).y);
+        CHECK(world.items == items && world.keys == 2 && world.player.half_hearts == 3 && world.staffs_owned == 2);
+    }
+}
+
+static void test_the_pause_goes_round_past_the_debug_menu()
+{
+    static Game game;
+    run(game, 1, "s");
+    run(game, fade_frames);
+    choose(game, 6 + level_count);
+    CHECK(game.world.in_well);
+    run(game, 1, "s");
+    run(game, 1);
+    run(game, 1, "u");
+    CHECK(game.choice == 5 + level_count);
+}
+
 int main()
 {
+    test_the_debug_menu_leads_to_the_boss();
+    test_the_debug_menu_kills_all_enemies();
+    test_the_debug_menu_leads_to_every_floor();
+    test_the_pause_goes_round_past_the_debug_menu();
     test_the_pause_resets_the_room_and_the_player();
     test_a_reset_first_room_puts_the_player_into_its_middle();
     test_no_enemy_comes_until_the_player_starts_the_wave();

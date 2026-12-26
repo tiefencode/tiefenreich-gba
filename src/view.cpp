@@ -718,12 +718,37 @@ void View::_write(const game::Game& game)
         break;
 
     case game::Screen::paused:
+    {
+        // The text on the lower edge would lie under the menu. The debug commands have a page of their own, as all lines
+        // at once do not fit into the sprites' video memory
+        _stage->name.clear();
+        _stage->named = -1;
         _text.generate(0, -38, "PAUSE", _text_sprites);
+
+        if(game::debug_menu && game.choice >= game::choice_boss)
+        {
+            const int level = game.choice - game::choice_floor;
+            bn::string<16> floor("Etage wählen");
+
+            if(level >= 0)
+            {
+                floor = "> Etage ";
+                floor += bn::to_string<2>(level + 1);
+                floor += " <";
+            }
+
+            _text.generate(0, -10, game.choice == game::choice_boss ? "> Bossraum <" : "Bossraum", _text_sprites);
+            _text.generate(0, 8, game.choice == game::choice_kill ? "> Alle töten <" : "Alle töten", _text_sprites);
+            _text.generate(0, 26, floor, _text_sprites);
+            break;
+        }
+
         _text.generate(0, -10, game.choice == 0 ? "> Weiter <" : "Weiter", _text_sprites);
         _text.generate(0, 8, game.choice == 1 ? "> Karte <" : "Karte", _text_sprites);
         _text.generate(0, 26, game.choice == 2 ? "> Raum zurücksetzen <" : "Raum zurücksetzen", _text_sprites);
         _text.generate(0, 44, game.choice == 3 ? "> Zum Titel <" : "Zum Titel", _text_sprites);
         break;
+    }
 
     case game::Screen::map:
         _text.generate(0, -66, "Karte", _text_sprites);

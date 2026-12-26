@@ -293,6 +293,11 @@ public:
     // Puts the room and the player back to how it was entered, behind a fade
     void reset_room();
 
+    // The commands of the debug menu
+    void go_to_boss();
+    void kill_all();
+    void go_to_floor(int next);
+
     // The staff button counts again only after it was let go
     void release_staff_button();
 
@@ -428,6 +433,16 @@ private:
     [[nodiscard]] bool _nearest_enemy(const Vec& from, Vec& position) const;
 };
 
+#ifdef CARTRIDGE
+constexpr bool debug_menu = false;
+#else
+constexpr bool debug_menu = true;
+#endif
+
+// What the pause offers, in its order; the last ones are the floors
+enum PauseChoice { choice_continue, choice_map, choice_reset, choice_title, choice_boss, choice_kill, choice_floor };
+constexpr int pause_choices = debug_menu ? choice_floor + level_count : choice_boss;
+
 enum class Screen : unsigned char { title, playing, paused, map, ending, story };
 
 class Game
@@ -439,7 +454,7 @@ public:
     [[nodiscard]] int story_fade() const;          // 0 clear to story_fade_frames black
 
     Screen screen = Screen::title;
-    int choice = 0;                                // in the pause: 0 continue, 1 map, 2 reset the room, 3 back to the title
+    int choice = 0;                                // in the pause, a PauseChoice
     unsigned events = 0;
     World world;
 

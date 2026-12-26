@@ -79,3 +79,10 @@ ifeq ($(BUILD),$(notdir $(CURDIR)))
 $(shell echo '$(USERFLAGS)' | cmp -s - flags || echo '$(USERFLAGS)' > flags)
 $(OFILES)	:	flags
 endif
+
+#---------------------------------------------------------------------------------------------------------------------
+# The ROM for the cartridge, without the debug menu:
+#---------------------------------------------------------------------------------------------------------------------
+.PHONY: cartridge
+cartridge:
+	@$(MAKE) BUILD=build-cartridge TARGET=tiefenreich-gba-cartridge EXTRAFLAGS=-DCARTRIDGE

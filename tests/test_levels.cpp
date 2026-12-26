@@ -225,8 +225,16 @@ static void test_ratlings_are_fast_and_go_with_the_rat()
     CHECK(last.helpers() == 0);
 }
 
+static void test_no_name_shows_in_the_well()
+{
+    World world;
+    world.start_in_well(1);
+    CHECK(! world.level_left);
+}
+
 int main()
 {
+    test_no_name_shows_in_the_well();
     test_the_exit_leads_to_the_middle_of_the_next_floor();
     test_the_player_keeps_everything_on_the_way_up();
     test_the_name_of_a_floor_shows_for_a_while();

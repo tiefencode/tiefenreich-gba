@@ -1,6 +1,7 @@
 #include "world.h"
 
 #include <algorithm>
+#include <bit>
 #include <initializer_list>
 
 namespace game
@@ -545,6 +546,7 @@ void World::start_in_well(unsigned seed)
 {
     start(seed);
     in_well = true;
+    level_left = 0;
     _transition = fade_frames;
     waiting = false;
     wave_left = 0;
@@ -919,6 +921,83 @@ void World::reset_room()
         _resets = true;
         _transition = 2 * fade_frames;
     }
+}
+
+void World::go_to_boss()
+{
+    events = 0;
+
+    if(_transition || player.dead)
+    {
+        return;
+    }
+
+    in_well = false;
+
+    for(int i = 0; i < room_count; ++i)
+    {
+        const Room& place = floor.rooms[i];
+
+        for(Side side : { Side::up, Side::right, Side::down, Side::left })
+        {
+            if(place.layout == boss_layout && place.next[int(side)] >= 0)
+            {
+                enter(i, side);
+                _transition = fade_frames;
+                return;
+            }
+        }
+    }
+}
+
+// Ends the room's fight, also with those still to come
+void World::kill_all()
+{
+    events = 0;
+
+    if(_transition || player.dead || in_well)
+    {
+        return;
+    }
+
+    wave_left = 0;
+    waiting = false;
+    countdown = 0;
+
+    for(Enemy& enemy : enemies)
+    {
+        enemy.colour = EnemyColour::none;          // so no other stands up after a blue one
+
+        if(fights(enemy))
+        {
+            _hurt_enemy(enemy, {}, enemy.hit_points);
+        }
+    }
+
+    if(boss.state == BossState::fighting)
+    {
+        _hurt_boss(boss.hit_points);
+    }
+
+    _check_cleared();
+}
+
+// The player keeps everything
+void World::go_to_floor(int next)
+{
+    events = 0;
+
+    if(_transition || player.dead)
+    {
+        return;
+    }
+
+    // What lay on the floor left behind can come again, and found items too before there are none left to draw
+    constexpr int most_on_a_floor = 5;
+    _drawn = std::popcount(items) + most_on_a_floor > item_count ? 0 : items;
+    in_well = false;
+    _enter_floor(next);
+    _transition = fade_frames;
 }
 
 void World::_track_direction(Side direction, bool held)
@@ -2637,26 +2716,47 @@ void Game::step(const Input& input)
     case Screen::paused:
         if((input.up && ! _last.up) || (input.down && ! _last.down))
         {
-            choice = (choice + (input.up ? 3 : 1)) % 4;
+            choice = (choice + (input.up ? pause_choices - 1 : 1)) % pause_choices;
             events = event_menu;
         }
 
-        if(start || (confirm && (! choice || choice == 2)))
+        if(! confirm)
         {
-            if(! start && choice)
+            break;
+        }
+
+        events = event_menu;
+
+        if(! start && (choice == choice_map || choice == choice_title))
+        {
+            screen = choice == choice_map ? Screen::map : Screen::title;
+            break;
+        }
+
+        if(! start && choice == choice_reset)
+        {
+            world.reset_room();
+        }
+        else if(debug_menu && ! start && choice >= choice_boss)
+        {
+            if(choice == choice_boss)
             {
-                world.reset_room();
+                world.go_to_boss();
+            }
+            else if(choice == choice_kill)
+            {
+                world.kill_all();
+            }
+            else
+            {
+                world.go_to_floor(choice - choice_floor);
             }
 
-            world.release_staff_button();
-            screen = Screen::playing;
-            events = event_menu;
+            events |= world.events;
         }
-        else if(confirm)
-        {
-            screen = choice == 1 ? Screen::map : Screen::title;
-            events = event_menu;
-        }
+
+        world.release_staff_button();
+        screen = Screen::playing;
         break;
 
     case Screen::map:
