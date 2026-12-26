@@ -123,7 +123,7 @@ the floor is said in stage 2, Random floor.
 
 - **SCREEN-1** The game shall start with the title picture. Start begins a run.
 - **SCREEN-2** Start shall pause and resume the game. The pause offers continue,
-  the map and back to the title, over the room, dimmed with
+  the map, resetting the room and back to the title, over the room, dimmed with
   its figures and obstacles, so the menu stays readable.
 - **SCREEN-3** WHEN the player dies, a new run shall start in room 01 after the
   death animation.
@@ -215,7 +215,7 @@ effects; enemy sizes.
 
 ### 2a: Floor map
 
-- **MAP-1** The pause shall offer the map as a third choice. It fills the
+- **MAP-1** The pause shall offer the map. It fills the
   screen, and any button leads back.
 - **MAP-2** The map shall show visited rooms, rooms next to them as unknown,
   and where the player is.
@@ -348,14 +348,19 @@ doors open.
 - **PUSH-7** Enemies shall also reach a player who stands where a crate or
   barrel stood in the plan.
 - **PUSH-8** Players who wall themselves in shall have to push their way out;
-  the player breaks nothing. Whoever jams the crates for good has only the
-  pause, which leads back to the title.
-- **PUSH-9** A breaking crate or barrel shall blink briefly and vanish with the
-  original's sound, without its flying pieces.
+  the player breaks nothing. Whoever jams the crates for good resets the room.
+- **PUSH-9** A breaking crate or barrel shall burst into a puff of dust and
+  five splinters that fly, bounce once and vanish within 0.6 s, with the
+  original's sound.
 - **PUSH-10** WHEN the player enters a room, all its crates and barrels shall
   stand in their first places, broken ones too. The original keeps them moved
   and broken.
 - **PUSH-11** Pushing shall make no sound.
+- **PUSH-12** WHEN the player resets the room in the pause, also during a wave
+  or the boss fight, the room shall start anew as on entering it, with the
+  player where they came in, in the first room its middle. A cleared room
+  stays cleared; hearts, keys, items, opened chests and what lies on the floor
+  stay as they are.
 
 ### Stage 2 values
 

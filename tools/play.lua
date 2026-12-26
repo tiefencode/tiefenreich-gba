@@ -245,7 +245,7 @@ local function hurt_is_playing()
 end
 
 local over, last_keys = false, 0
-local places, at_room = {}, -1
+local places, at_room, burst, resumed = {}, -1, -100, -100
 local stood, last_x, last_y = 0, 0, 0
 local last_missed, last_events = 0, 0
 -- The worst cases of the acceptance, forced or waited for: a blue wave of five with a mage, four slimelets with a ring, the fullest pause
@@ -263,7 +263,12 @@ local function on_frame()
     if last_events & 1 << 31 ~= 0 then
         broken = broken + 1
         shot("breaks" .. int(at.room))
+        burst = frame
     end
+    for _, age in ipairs({ 2, 8, 14, 24 }) do
+        if frame == burst + age then shot("burst" .. age) end
+    end
+    if frame == resumed + 40 then shot("reset") end
     if int(at.found_left) == 100 then shot("named" .. frame) end
     local screen, mask = emu:read8(game + at.screen), 0
     if frame % 1200 == 0 then
@@ -274,7 +279,7 @@ local function on_frame()
         log:flush()
     end
     if (screen == 1 and pause_frame < 5 and rooms_cleared() >= 4) or screen == 2 or screen == 3 then
-        -- Pause in the middle of the run, look at the map, go back and resume
+        -- Pause in the middle of the run, look at the map, go back and reset the room
         pause_frame = pause_frame + 1
         if pause_frame < 5 then mask = 1 << START
         elseif pause_frame >= 15 and pause_frame < 18 then mask = 1 << DOWN
@@ -282,8 +287,12 @@ local function on_frame()
         elseif pause_frame == 45 then shot("map")
         elseif pause_frame >= 50 and pause_frame < 53 then mask = 1 << B
         elseif pause_frame == 65 then shot("pause")
-        elseif pause_frame >= 70 and pause_frame < 73 then mask = 1 << UP
-        elseif pause_frame >= 85 and pause_frame < 88 then mask = 1 << A end
+        elseif pause_frame >= 70 and pause_frame < 73 then mask = 1 << DOWN
+        elseif pause_frame == 80 then shot("pause_reset")
+        elseif pause_frame >= 85 and pause_frame < 88 then
+            mask = 1 << A
+            resumed = frame
+        end
     elseif screen == 0 then
         if frame == 100 then shot("title") end
         if frame > 110 and frame % 20 < 3 then mask = 1 << START end
@@ -300,7 +309,7 @@ local function on_frame()
                 pushed, broken, tostring(boxed), longest_delay))
             log:write(string.format("hurt sound: played on %d of %d hits\n", hits_heard, hits))
             log:write(string.format("changing rooms or screens: missed %d frames\n", value(4)))
-            log:write(string.format("most in use: %d of 208 sprites, %d of 1024 sprite tiles, %d of 16 sprite palettes\n",
+            log:write(string.format("most in use: %d of 240 sprites, %d of 1024 sprite tiles, %d of 16 sprite palettes\n",
                 value(8), value(9), value(10)))
             over = true
             finish("reached the ending after " .. frame .. " frames")

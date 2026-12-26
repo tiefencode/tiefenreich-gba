@@ -1172,6 +1172,8 @@ static void test_the_screens_follow_the_start_button()
     run(game, 1);
     run(game, 1, "d");
     run(game, 1);
+    run(game, 1, "d");
+    run(game, 1);
     run(game, 1, "a");
     CHECK(game.screen == Screen::title);
     run(game, 1);

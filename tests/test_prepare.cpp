@@ -416,8 +416,81 @@ static void test_nothing_breaks_in_a_room_left_as_it_is()
     }
 }
 
+// --- resetting the room
+
+static void reset(Game& game)
+{
+    run(game, 1);
+    run(game, 1, "s");
+    for(int i = 0; i < 2; ++i) { run(game, 1); run(game, 1, "d"); }
+    run(game, 1);
+    run(game, 1, "a");
+    CHECK(game.screen == Screen::playing);
+    run(game, 2 * fade_frames + 1);
+}
+
+static void test_the_pause_resets_the_room_and_the_player()
+{
+    static Game game;
+    run(game, 1, "s");
+    game.world = in_room(pushing_layout);
+    World& world = game.world;
+    const Vec entry = world.player.position;
+    world.player.half_hearts = 3;
+    world.keys = 2;
+    const Rect before = world.obstacles[barrel].footprint;
+    CHECK(stand_beside(world, barrel, Side::right));
+    run(game, 10, "r");
+    world.obstacles[find_movable(world, 0)].broken = true;
+    start_wave(world);
+    run(game, 60);
+    CHECK(living(world));
+    world.player.half_hearts = 3;
+    world.player.position = at(160, 90);
+    reset(game);
+    CHECK(world.room == 0);
+    CHECK(world.waiting && ! living(world));
+    CHECK(world.player.position.x == entry.x && world.player.position.y == entry.y);
+    CHECK(world.obstacles[barrel].footprint.x == before.x);
+    for(const Standing& obstacle : world.obstacles) CHECK(! obstacle.broken);
+    CHECK(world.keys == 2);
+    CHECK(world.player.half_hearts <= 3);
+    // The door behind counts again only after leaving it
+    run(game, 100);
+    CHECK(world.waiting);
+    start_wave(world, Side::down);
+    CHECK(! world.waiting);
+    // Cleared, the room stays so, and what lies there stays
+    kill_all(world);
+    world.floor.rooms[0].loot[0] = { PickupKind::crystal, Item(), at(100, 90) };
+    world.player.position = at(160, 90);
+    reset(game);
+    CHECK(! world.combat() && world.floor.rooms[0].cleared);
+    CHECK(world.floor.rooms[0].loot[0].kind == PickupKind::crystal);
+    CHECK(world.player.position.y == entry.y);
+}
+
+static void test_a_reset_first_room_puts_the_player_into_its_middle()
+{
+    static Game game;
+    run(game, 1, "s");
+    const Vec first = game.world.player.position;
+    const Floor floor = game.world.floor;
+    run(game, 30, "d");
+    CHECK(game.world.player.position.y != first.y);
+    for(int i = 0; i < 2; ++i)
+    {
+        game.world.player.position = at(160, 60);
+        reset(game);
+        CHECK(game.world.player.position.x == first.x && game.world.player.position.y == first.y);
+    }
+    CHECK(game.world.room == start_room && ! std::memcmp(&floor.rooms[1], &game.world.floor.rooms[1], sizeof(Room)));
+}
+
 int main()
 {
+    test_the_pause_resets_the_room_and_the_player();
+    test_a_reset_first_room_puts_the_player_into_its_middle();
     test_no_enemy_comes_until_the_player_starts_the_wave();
     test_the_wave_comes_through_the_door_the_player_walks_up_to();
     test_the_door_the_player_came_through_counts_after_leaving_it();

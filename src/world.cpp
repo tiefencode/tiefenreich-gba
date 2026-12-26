@@ -450,6 +450,7 @@ void World::start(unsigned seed)
     _drawn = 0;
     _frame = 0;
     _transition = 0;
+    _resets = false;
     _staff_used = false;
     events = 0;
     keys = first_keys;
@@ -487,7 +488,8 @@ void World::start(unsigned seed)
     }
 
     enter(start_room, Side::down);
-    player.position = { 160 * unit, 98 * unit };
+    _arrival = { 160 * unit, 98 * unit };
+    player.position = _arrival;
     player.facing = Side::down;
 }
 
@@ -495,7 +497,9 @@ void World::enter(int new_room, Side side)
 {
     room = new_room;
     floor.rooms[room].visited = true;
-    player.position = inside_door(side);
+    _arrived = side;
+    _arrival = inside_door(side);
+    player.position = _arrival;
     wave_left = 0;
     wave_side = side;
     _wave_timer = spawn_interval;
@@ -773,7 +777,26 @@ void World::_step_transition()
 
     if(_transition == fade_frames)
     {
+        const Vec before = _arrival;
         enter(_next_room, _next_side);
+
+        if(_resets)
+        {
+            _resets = false;
+            _arrival = before;
+            player.position = before;
+        }
+    }
+}
+
+void World::reset_room()
+{
+    if(! _transition && ! player.dead)
+    {
+        _next_room = room;
+        _next_side = _arrived;
+        _resets = true;
+        _transition = 2 * fade_frames;
     }
 }
 
@@ -2416,12 +2439,17 @@ void Game::step(const Input& input)
     case Screen::paused:
         if((input.up && ! _last.up) || (input.down && ! _last.down))
         {
-            choice = (choice + (input.up ? 2 : 1)) % 3;
+            choice = (choice + (input.up ? 3 : 1)) % 4;
             events = event_menu;
         }
 
-        if(start || (confirm && ! choice))
+        if(start || (confirm && (! choice || choice == 2)))
         {
+            if(! start && choice)
+            {
+                world.reset_room();
+            }
+
             world.release_staff_button();
             screen = Screen::playing;
             events = event_menu;

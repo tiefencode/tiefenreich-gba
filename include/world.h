@@ -250,6 +250,9 @@ public:
     // Puts the player into a room as if arriving through the door on that side
     void enter(int room, Side side);
 
+    // Puts the room and the player back to how it was entered, behind a fade
+    void reset_room();
+
     // The staff button counts again only after it was let go
     void release_staff_button();
 
@@ -312,6 +315,9 @@ private:
     int _transition;
     int _next_room;
     Side _next_side;
+    bool _resets;                                  // the room, instead of going to the next
+    Vec _arrival;                                  // where and through which door the player came in
+    Side _arrived;
     bool _left_door;                               // the one the player came through
     Cell _plan[cells];                             // the enemies' walk map, with the crates where they stood as the wave started
     Rect _planned[max_obstacles];
@@ -377,7 +383,7 @@ public:
     void step(const Input& input);
 
     Screen screen = Screen::title;
-    int choice = 0;                                // in the pause: 0 continue, 1 map, 2 back to the title
+    int choice = 0;                                // in the pause: 0 continue, 1 map, 2 reset the room, 3 back to the title
     unsigned events = 0;
     World world;
 

@@ -310,6 +310,33 @@ def slash(direction, width):
     return result
 
 
+SPLINTERS = ("        |  ooooo |oLLLLMo |oMMMMDo | ooooo  |        |        |        ",
+             "        |     oo |    oLo |   oLMo |  oLMo  | oLMo   | oDo    |  o     ",
+             "   oo   |  oLMo  |  oLMo  |  oLMo  |  oLMo  |  oMDo  |   oo   |        ",
+             "        |        |   oo   |  oLMo  |  oMDo  |   oo   |        |        ")
+
+
+def splinters():
+    """Bits of a broken crate: a plank lying, slanted and upright, and a chunk."""
+    wood = {"o": (36, 22, 16), "D": (92, 58, 30), "M": (140, 92, 44), "L": (190, 136, 70)}
+    return [[[wood.get(c) for c in row] for row in frame.split("|")] for frame in SPLINTERS]
+
+
+def dust(age):
+    """A puff of dust in four steps: rings of small clouds that spread and thin out."""
+    result = [[None] * 32 for _ in range(32)]
+    spread, size = (4, 7, 9, 11)[age], (6, 5, 3.4, 1.8)[age]
+    for i in range(7):
+        angle = 2 * math.pi * i / 7 + 0.4 * (i % 2)
+        cx, cy = 15.5 + 1.15 * spread * math.cos(angle), 18 + 0.6 * spread * math.sin(angle) - age
+        for y in range(32):
+            for x in range(32):
+                r = math.hypot(x - cx, y - cy)
+                if r < size:
+                    result[y][x] = (146, 104, 60) if r < size - 1.5 and y < cy + 1 else result[y][x] or (92, 62, 38)
+    return result
+
+
 def bar(width, share, colour, left=1, right=1):
     """One cell of a bar: dark frame, filled up to share pixels."""
     result = [[None] * width for _ in range(8)]
@@ -429,6 +456,8 @@ def main():
         palette = shared_palette([list(pictures.values())] + ([chests] + [gold] * 6 if with_chests else []))
         if with_chests:
             write_sprite("chest", chests, (32, 64), palette)
+            write_sprite("splinter", splinters(), (8, 8), palette)
+            write_sprite("dust", [dust(age) for age in range(4)], (32, 32), palette)
         for name, picture in pictures.items():
             width = 32 if len(picture[0]) <= 32 else 64
             write_sprite(name, [place(picture, width, 64)], (width, 64), palette)

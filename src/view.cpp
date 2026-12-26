@@ -69,6 +69,8 @@
 #include "bn_sprite_items_shadow.h"
 #include "bn_sprite_items_shot.h"
 #include "bn_sprite_items_slash.h"
+#include "bn_sprite_items_splinter.h"
+#include "bn_sprite_items_dust.h"
 #include "bn_sprite_items_slimelet.h"
 #include "bn_sprite_items_staff.h"
 #include "bn_sprite_items_statue_niche.h"
@@ -388,7 +390,7 @@ void View::Stage::fade(bn::fixed intensity)
     }
 
     const bn::ivector<bn::sprite_ptr>* groups[] = { &hearts, &staffs, &crystals, &loot, &health, &doors, &enemies,
-                                                    &enemy_shadows, &shots, &enemy_shots, &obstacles };
+                                                    &enemy_shadows, &shots, &enemy_shots, &obstacles, &dust, &splinters };
 
     for(const bn::ivector<bn::sprite_ptr>* group : groups)
     {
@@ -513,10 +515,11 @@ void View::_write(const game::Game& game)
         break;
 
     case game::Screen::paused:
-        _text.generate(0, -28, "PAUSE", _text_sprites);
-        _text.generate(0, 0, game.choice == 0 ? "> Weiter <" : "Weiter", _text_sprites);
-        _text.generate(0, 18, game.choice == 1 ? "> Karte <" : "Karte", _text_sprites);
-        _text.generate(0, 36, game.choice == 2 ? "> Zum Titel <" : "Zum Titel", _text_sprites);
+        _text.generate(0, -38, "PAUSE", _text_sprites);
+        _text.generate(0, -10, game.choice == 0 ? "> Weiter <" : "Weiter", _text_sprites);
+        _text.generate(0, 8, game.choice == 1 ? "> Karte <" : "Karte", _text_sprites);
+        _text.generate(0, 26, game.choice == 2 ? "> Raum zurücksetzen <" : "Raum zurücksetzen", _text_sprites);
+        _text.generate(0, 44, game.choice == 3 ? "> Zum Titel <" : "Zum Titel", _text_sprites);
         break;
 
     case game::Screen::map:
@@ -587,6 +590,7 @@ void View::_draw_map(const game::World& world)
 void View::_draw_world(const game::World& world)
 {
     _draw_room(world);
+    _draw_bursts(world);
     _draw_player(world);
     _draw_enemies(world);
     _draw_boss(world);
@@ -611,6 +615,8 @@ void View::_draw_room(const game::World& world)
         if(stage.room >= 0)
         {
             stage.obstacles.clear();
+            stage.dust.clear();
+            stage.splinters.clear();
             bn::core::update();
         }
 
@@ -624,6 +630,17 @@ void View::_draw_room(const game::World& world)
             stand(sprite, obstacle.footprint, obstacle.shoot_over);
             sprite.set_visible(true);
             stage.obstacles.push_back(bn::move(sprite));
+        }
+
+        // Made with the room, in the dark, as making them when a crate breaks costs a quarter of a frame
+        for(int i = 0; i < max_bursts && layout.obstacle_count; ++i)
+        {
+            stage.dust.push_back(placed(bn::sprite_items::dust, _camera));
+
+            for(int j = 0; j < burst_splinters; ++j)
+            {
+                stage.splinters.push_back(placed(bn::sprite_items::splinter, _camera));
+            }
         }
 
         // Hidden ones would hold on to the palettes of items from other rooms
@@ -651,10 +668,11 @@ void View::_draw_room(const game::World& world)
 
         if(obstacle.broken)
         {
-            stage.obstacles[i].set_visible(obstacle.breaking / 4 % 2);
+            stage.obstacles[i].set_visible(false);
         }
         else if(obstacle.movable)
         {
+            stage.obstacles[i].set_visible(true);
             stand(stage.obstacles[i], obstacle.footprint, obstacle.shoot_over);
         }
     }
@@ -706,6 +724,77 @@ void View::_draw_room(const game::World& world)
             sprite.set_palette(look.palette_item());
             sprite.set_z_order(depth_order(pickup.position, 3));
         }
+    }
+}
+
+// A broken crate bursts into splinters that fly, bounce once and lie, and a puff of dust. All follows from its age.
+void View::_draw_bursts(const game::World& world)
+{
+    Stage& stage = *_stage;
+    int bursts = 0;
+
+    for(int i = 0; i < world.layout().obstacle_count && bursts < max_bursts; ++i)
+    {
+        const game::Standing& obstacle = world.obstacles[i];
+
+        if(! obstacle.breaking)
+        {
+            continue;
+        }
+
+        const int age = game::breaking_frames - obstacle.breaking;
+        const game::Rect& size = world.layout().obstacles[i].footprint;
+        const int x = obstacle.position.x / game::unit + size.w / 2 - room_centre_x;
+        const int y = obstacle.position.y / game::unit + size.h / 2 - room_centre_y;
+        const int order = room_order - (y + room_centre_y + size.h);
+        bn::sprite_ptr& cloud = stage.dust[bursts];
+        cloud.set_visible(age < 20);
+
+        if(age % 5 <= 1)
+        {
+            cloud.set_position(x, y - 6);
+            cloud.set_z_order(order);
+            cloud.set_tiles(bn::sprite_items::dust.tiles_item(), bn::min(age / 5, 3));
+        }
+
+        for(int j = 0; j < burst_splinters; ++j)
+        {
+            // Sixteenths of a pixel per frame, and how high it is thrown
+            constexpr struct { signed char x; signed char y; signed char up; } throws[burst_splinters] = {
+                { -21, -4, 34 }, { 18, -7, 38 }, { -10, 7, 28 }, { 23, 4, 30 }, { 2, -5, 46 } };
+            constexpr int pull = 3;
+            const int up = throws[j].up;
+            const int flight = 2 * up / pull;
+            const int second = age - flight;
+            const int height = second < 0 ? up * age - pull * age * age / 2 :
+                                            bn::max(up / 2 * second - pull * second * second / 2, 0);
+            const int way = bn::min(age, flight + flight / 2);
+            const bool flies = second < flight / 2;
+            const int turn = (flies ? (age + j) / 3 : flight / 6) + j;
+            bn::sprite_ptr& splinter = stage.splinters[bursts * burst_splinters + j];
+            splinter.set_visible(age < game::breaking_frames - 10 || age % 4 < 2);
+            splinter.set_position(x + throws[j].x * way / 16, y + (throws[j].y * way - height) / 16);
+
+            // One in three changes its look in a frame, as finding tiles costs more than moving
+            if(age <= 1 || (age + j) % 3 == 0)
+            {
+                splinter.set_z_order(order);
+                splinter.set_horizontal_flip(turn / 4 % 2);
+                splinter.set_tiles(bn::sprite_items::splinter.tiles_item(), j % 4 == 3 ? 3 : turn % 3);
+            }
+        }
+
+        ++bursts;
+    }
+
+    for(int i = bursts; i < stage.dust.size() && stage.dust[i].visible(); ++i)
+    {
+        stage.dust[i].set_visible(false);
+    }
+
+    for(int i = bursts * burst_splinters; i < stage.splinters.size(); ++i)
+    {
+        stage.splinters[i].set_visible(false);
     }
 }
 

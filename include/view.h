@@ -21,6 +21,8 @@ public:
 private:
     static constexpr int max_hearts = 8;           // with every item that adds one
     static constexpr int health_cells = 8;
+    static constexpr int max_bursts = 3;           // crates seen breaking at once
+    static constexpr int burst_splinters = 5;
 
     // The sprites of a running game, made when it starts and dropped with it
     struct Stage
@@ -46,6 +48,8 @@ private:
         bn::vector<bn::sprite_ptr, game::max_shots> shots;
         bn::vector<bn::sprite_ptr, game::max_enemy_shots> enemy_shots;
         bn::vector<bn::sprite_ptr, game::max_obstacles> obstacles;
+        bn::vector<bn::sprite_ptr, max_bursts> dust;
+        bn::vector<bn::sprite_ptr, max_bursts * burst_splinters> splinters;
         bool globs[game::max_enemy_shots] = {};
         int room = -1;
         int named = -1;                            // the item whose text shows
@@ -70,6 +74,7 @@ private:
     void _draw_map(const game::World& world);
     void _draw_world(const game::World& world);
     void _draw_room(const game::World& world);
+    void _draw_bursts(const game::World& world);
     void _draw_player(const game::World& world);
     void _draw_enemies(const game::World& world);
     void _draw_boss(const game::World& world);
