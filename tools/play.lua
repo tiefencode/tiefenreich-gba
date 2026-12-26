@@ -313,8 +313,10 @@ local function on_frame()
         quick_count = quick_count + 1
     end
     if quick > 0 then
-        mask = (quick < 3 or quick > 12) and 1 << START or 0
-        quick = quick < 14 and quick + 1 or 0
+        -- Down to its longest line
+        mask = (quick < 3 or quick > 24) and 1 << START or (quick // 2 == 4 or quick // 2 == 8) and 1 << DOWN or 0
+        if quick == 22 and level == 1 then shot("fight" .. int(at.room)) end
+        quick = quick < 26 and quick + 1 or 0
     elseif (screen == 1 and pause_frame < 5 and rooms_cleared() >= 4) or screen == 2 or screen == 3 then
         -- Pause in the middle of the run, look at the map, go back and reset the room
         pause_frame = pause_frame + 1

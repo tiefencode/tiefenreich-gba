@@ -42,10 +42,10 @@ A native GBA demake for a physical small run of 10 to 25 cartridges.
 
 ## Debug menu
 
-- **DEBUG-1** The pause of every build but the cartridge's shall offer three
-  more commands on a second page, reached by moving on past the last line:
-  boss room, kill all enemies, choose a floor. Each closes the
-  pause and does nothing while the screen fades or the player dies.
+- **DEBUG-1** The pause of every build but the cartridge's shall lead to a debug
+  menu with three commands: boss room, kill all enemies, choose a floor. Each
+  closes the pause and does nothing while the screen fades or the player dies.
+  Its last entry and B lead back to the pause.
 - **DEBUG-2** The boss room shall be entered as through its door, also from the
   well.
 - **DEBUG-3** Killing all enemies shall end the room's fight as if won: those
