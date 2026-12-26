@@ -6,11 +6,11 @@ its boss, played in one go. Built in stages, each playable on its own.
 - **Stage 1** (approved 2026-12-25): the floor from title to ending, below.
 - **Stage 2** (approved 2026-12-26): a new run every time and more variety in
   the rooms, built in three parts, below.
-- **Stage 3** (not specified): consumables and crystal items, story pictures,
-  the well as the start of a run, English texts.
+- **Stage 3** (approved 2026-12-26): the story, three one-use items and English
+  texts, built in three parts, below.
 - **Later, in no stage yet:** light and lantern, status effects, coins and
   shop, hell and water temple.
-- **Out for good:** further floors, saving, water and puddles, all other shot
+- **Out for good:** further floors, saving, puddles, all other shot
   items, powder barrel, endless mode, madness, daily challenge, two players,
   3D view.
 
@@ -37,6 +37,21 @@ A native GBA demake for a physical small run of 10 to 25 cartridges.
 - A zombie finds its way around obstacles and hurts by touch. Close behind
   another enemy it falls back instead of pushing. Shots push it back.
 - The player can push crates and barrels (stage 2c); all other obstacles are fixed.
+
+## Debug menu
+
+- **DEBUG-1** The pause of every build but the cartridge's shall lead to a debug
+  menu with three commands: boss room, kill all enemies, choose a floor. Each
+  closes the pause and does nothing while the screen fades or the player dies.
+  Its last entry and B lead back to the pause.
+- **DEBUG-2** The boss room shall be entered as through its door, also from the
+  well.
+- **DEBUG-3** Killing all enemies shall end the room's fight as if won: those
+  still to come, the boss, and no other after a blue one.
+- **DEBUG-4** Each floor of the game shall be offered by its number, chosen with left
+  and right, and laid out anew. The player keeps hearts, items, keys and staffs.
+- **DEBUG-5** `make cartridge` shall build `tiefenreich-gba-cartridge.gba`
+  without the debug menu.
 
 ## Stage 1
 
@@ -421,4 +436,105 @@ comes filled.
   the player. A scripted run in mGBA pushes crates, starts every wave at a door
   and reaches the ending.
 - The code stays small: a rule that needs a special case is simplified first.
+- The developer plays a run after each part.
+
+## Stage 3
+
+The story, three one-use items and English texts. Stages 1 and 2 stay valid
+unless a line here changes them. Built in three parts, each playable and
+accepted on its own:
+
+- **3a, story:** three still pictures, the fall, and the well as the room a run
+  starts in.
+- **3b, one-use items:** three items on R, after the changes to the waves.
+- **3c, English texts:** last, so the texts of 3b are included.
+
+Left out on purpose: the camera moves over the original's pictures, crystal
+items charged by staffs, the stat books as one-use items.
+
+### 3a: Story
+
+- **STORY-1** WHEN the title has shown for 8 s without a button, the story
+  shall start.
+- **STORY-2** The story shall show three still pictures for 5 s each, the
+  forest, the ruins and the breaking ground, then the fall. Between them the
+  screen fades through black.
+- **STORY-3** The fall shall last 7 s: the shaft passes faster and faster and
+  darkens, while the figure sinks, turns slowly and is nearly black after three
+  fifths of it, with the original's drone. Its last 3 s fade to black.
+  The breaking ground makes no sound; the original's breaking wood was tried
+  and dropped.
+- **STORY-4** WHEN the fall is over, a run shall start in the well.
+- **STORY-5** WHEN the player presses Start during the story, a run shall start
+  in the well at once.
+- **STORY-6** The music shall play through the story and on into the run. The
+  title stays quiet, as SOUND-2 says. The story has no text. After an untouched
+  title the first piece is always the same.
+
+### 3a: Well
+
+- **WELL-1** WHEN a run starts from the title or the story, the player shall
+  stand in the well, a round room without enemies, with the sword and a splash.
+  After a death the new run starts in room 01, as SCREEN-3 says.
+- **WELL-2** The player shall walk only on the well's round floor and its
+  stairs.
+- **WELL-3** WHEN the player goes up the stairs through the door, room 01 shall
+  follow with the player at its lower edge and the staff standing in its
+  middle. There is no way back.
+- **WELL-4** The floor shall be laid out as the player leaves the well, drawn
+  from the time spent there too, so a run after an untouched title differs. The
+  map shows no room before that.
+- **WELL-5** WHEN the player resets the room in the well, the player shall
+  stand in its middle again.
+- **WELL-6** Water shall stand in the well: half transparent, a little up its
+  walls and over the lowest step, and up to the hips of the player, who is
+  drawn above it from there on. On the stairs the player is dry. It is a second
+  background moved only by its palette. Leaving the well drops its picture and
+  the water from memory.
+
+### 3b: One-use items
+
+- **USE-1** The player shall carry at most one one-use item. It shows next to
+  the keys. WHILE one is carried, another stays where it lies; the original
+  swaps them.
+- **USE-2** WHEN the player presses R, the carried item shall take effect once
+  and be gone.
+- **USE-3** Chests and room rewards can hold one, each of the three with equal
+  chance. They do not count as items found (ITEM-2) and can come again.
+- **USE-4** Heilkräuter shall fill all hearts. At full health R does nothing.
+- **USE-5** Räucherwerk shall stop all enemies in the room and the boss for
+  4 s: they neither move, attack nor hurt.
+- **USE-6** Schädelglocke shall throw all enemies near the player away, the
+  boss without the throw, and make enemy shots near the player vanish. The
+  original reflects the shots.
+- **USE-7** WHEN the player picks one up, its name and effect shall show as in
+  ITEM-3. A death shall take it.
+
+### 3c: English texts
+
+- **LANG-1** The title shall offer Deutsch and English, chosen with left and
+  right. German is chosen at power-on, since the game saves nothing.
+- **LANG-2** All texts shall show in the chosen language until power-off. This
+  replaces SCREEN-5.
+
+### Stage 3 values
+
+| Value | Stage 3 | Source |
+|---|---|---|
+| Title before the story, one picture, the fall | 8 s, 5 s, 7 s | original |
+| Room reward: nothing, one-use item | 15 %, 10 %; all others unchanged | new; nothing was 25 % |
+| Open and locked chest: one-use item | 25 %, taken from the pickups | new; the original has 60 % |
+| Well: middle and radius of its floor | (160, 90), 62 px | original |
+| Well: height of its water on the walls, on the player | 9 px, 6 px | original, about |
+| Räucherwerk | 4 s | original |
+| Schädelglocke: reach, throw | 48 px, 32 px | original |
+
+### Stage 3 acceptance
+
+- Every rule has a host test that was red first.
+- The scripted run in mGBA also lets the story play to its end, walks out of the
+  well and skips the story once.
+- 3b: the fullest room with three staffs and an item in use drops no frame,
+  and the sprite palettes suffice with the item in the display. If not, 3b is
+  simplified before it is merged.
 - The developer plays a run after each part.

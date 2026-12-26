@@ -1185,10 +1185,162 @@ static void test_the_screens_follow_the_start_button()
     CHECK(game.screen == Screen::title);
 }
 
+static void test_a_title_left_alone_tells_the_story()
+{
+    static Game game;
+    run(game, title_idle_frames - 1);
+    CHECK(game.screen == Screen::title);
+    run(game, 1, "l");
+    run(game, title_idle_frames - 1);
+    CHECK(game.screen == Screen::title);
+    run(game, 1);
+    CHECK(game.screen == Screen::story);
+    CHECK(game.story_picture() == 0 && game.story_fade() == story_fade_frames);
+
+    // The three pictures, then the fall
+    for(int picture = 0; picture <= story_fall; ++picture)
+    {
+        const int frames = picture == story_fall ? story_fall_frames : story_picture_frames;
+        CHECK(! game.story_shown());
+        run(game, story_fade_frames);
+        CHECK(game.story_picture() == picture && ! game.story_fade());
+        CHECK(game.story_shown() == story_fade_frames);
+        run(game, frames - story_fade_frames - 1);
+        CHECK(game.story_picture() == picture && game.story_fade() == story_fade_frames);
+        run(game, 1);
+    }
+
+    CHECK(game.screen == Screen::playing);
+    CHECK(game.world.in_well);
+}
+
+static void test_the_well_holds_the_player_until_the_door()
+{
+    static World world;
+    world.start_in_well(3);
+    CHECK(world.in_well && ! world.armed() && ! world.combat());
+
+    // Neither its wall nor the staff button lets go
+    for(const char* keys : { "l", "ld", "d", "rd", "r", "ru", "a", "lu" })
+    {
+        run(world, 200, keys);
+        const int x = world.player.position.x / unit - well_x;
+        const int y = world.player.position.y / unit - well_y;
+        CHECK(world.in_well && x * x + y * y <= well_radius * well_radius);
+        CHECK(world.staffs_held() == 0 && ! world.staffs[0].standing);
+    }
+
+    run(world, 30, "b");
+    CHECK(world.player.since_swing < 30 && ! world.shots[0].alive);
+
+    for(int i = 0; i < room_count; ++i)
+    {
+        CHECK(! world.on_map(i));
+    }
+
+    // The blocks beside the stairs stand in the way
+    CHECK(world.is_free(body_at({ well_x * unit, 45 * unit }, player_half_width, player_half_height)));
+    CHECK(! world.is_free(body_at({ 145 * unit, 45 * unit }, player_half_width, player_half_height)));
+    CHECK(! world.is_free(body_at({ 175 * unit, 45 * unit }, player_half_width, player_half_height)));
+
+    // Also when the reset comes while the picture already fades out
+    world.player.position = { well_x * unit, (well_door + 1) * unit };
+    run(world, 2, "u");
+    CHECK(world.fade());
+    world.reset_room();
+    run(world, 2 * fade_frames);
+    CHECK(world.in_well && ! world.fade());
+
+    world.reset_room();
+    CHECK(world.in_well && world.player.position.x == well_x * unit && world.player.position.y == well_y * unit);
+    for(int i = 0; i < 300 && (world.in_well || world.fade()); ++i)
+    {
+        run(world, 1, "u");
+    }
+
+    CHECK(! world.in_well && ! world.fade() && world.player.position.y > 145 * unit);
+    CHECK(world.room == start_room && world.waiting);
+    CHECK(world.staffs[0].standing && world.staffs_owned == 1 && ! world.armed());
+    CHECK(world.staffs[0].position.x == 160 * unit && world.staffs[0].position.y == 82 * unit);
+    CHECK(world.is_free(body_at(world.player.position, player_half_width, player_half_height)));
+}
+
+static void test_the_time_in_the_well_draws_the_floor()
+{
+    static World first;
+    static World second;
+    int same = 0;
+
+    for(int wait = 1; wait <= 10; ++wait)
+    {
+        first.start_in_well(3);
+        second.start_in_well(3);
+        run(second, fade_frames + wait);
+        run(first, 200, "u");
+        run(second, 200, "u");
+        CHECK(! first.in_well && ! second.in_well);
+        bool equal = true;
+
+        for(int i = 0; i < room_count; ++i)
+        {
+            equal &= first.floor.rooms[i].x == second.floor.rooms[i].x && first.floor.rooms[i].y == second.floor.rooms[i].y;
+        }
+
+        same += equal;
+    }
+
+    CHECK(same < 3);
+}
+
+static void test_a_death_starts_in_the_first_room()
+{
+    static World world;
+    world.start_in_well(5);
+    run(world, 200, "u");
+    world.player.half_hearts = 0;
+    world.player.dead = 1;
+    run(world, death_frames + 1);
+    CHECK(! world.in_well && world.room == start_room && world.armed());
+}
+
+static void test_the_fall_fades_out_slowly_into_the_well()
+{
+    static Game game;
+    run(game, title_idle_frames + story_fall * story_picture_frames + story_fall_frames - story_fall_fade_frames - 1);
+    CHECK(game.story_picture() == story_fall && ! game.story_fade());
+    run(game, story_fall_fade_frames / 2);
+    CHECK(game.story_fade() == story_fade_frames / 2);
+    run(game, story_fall_fade_frames / 2);
+    CHECK(game.screen == Screen::story && game.story_fade() == story_fade_frames);
+    run(game, 1);
+    CHECK(game.world.in_well && game.world.fade() == fade_frames);
+    run(game, fade_frames);
+    CHECK(game.world.in_well && ! game.world.fade());
+}
+
+static void test_start_skips_the_story()
+{
+    static Game game;
+    run(game, title_idle_frames);
+    run(game, story_picture_frames + 30);
+    CHECK(game.screen == Screen::story);
+    run(game, 1, "s");
+    CHECK(game.screen == Screen::playing && game.world.in_well);
+
+    game.world.in_well = false;
+    game.world.finished = true;
+    run(game, 1);
+    run(game, 1, "s");
+    CHECK(game.screen == Screen::title);
+    run(game, title_idle_frames);
+    CHECK(game.screen == Screen::story && game.story_picture() == 0);
+}
+
 static void test_confirming_the_pause_does_not_set_the_staff()
 {
     static Game game;
     run(game, 1, "s");
+    game.world.start(1);
     run(game, 1);
     run(game, 1, "s");
     run(game, 1);
@@ -1330,6 +1482,12 @@ int main()
     test_shots_do_not_push_the_boss();
     test_the_boss_takes_its_slimelets_and_shots_along();
     test_death_starts_a_new_run();
+    test_a_title_left_alone_tells_the_story();
+    test_the_fall_fades_out_slowly_into_the_well();
+    test_start_skips_the_story();
+    test_the_well_holds_the_player_until_the_door();
+    test_the_time_in_the_well_draws_the_floor();
+    test_a_death_starts_in_the_first_room();
     test_confirming_the_pause_does_not_set_the_staff();
     test_the_screens_follow_the_start_button();
     test_enemies_are_heard_now_and_then();

@@ -1,4 +1,4 @@
--- Plays the ROM from the title to the ending in mGBA. tools/play.sh sets `dir`, `game`, `probe` and `at`.
+-- Plays the ROM from the title and its story to the ending in mGBA. tools/play.sh sets `dir`, `game`, `probe` and `at`.
 local A, B, START, RIGHT, LEFT, UP, DOWN = 0, 1, 3, 4, 5, 6, 7
 local COLUMNS, ROWS = 35, 17
 local SIDES = { [0] = "up", "right", "down", "left" }
@@ -244,7 +244,7 @@ local function hurt_is_playing()
     return false
 end
 
-local over, last_keys = false, 0
+local over, over_once, last_keys, story, well = false, false, 0, 0, 0
 local places, at_room, burst, resumed = {}, -1, -100, -100
 local helped = 0
 local stood, last_x, last_y = 0, 0, 0
@@ -252,6 +252,7 @@ local last_missed, last_events = 0, 0
 -- The worst cases of the acceptance, forced or waited for: a blue wave of three with a mage, four slimelets with a ring, the fullest pause
 local FORCED = 1 << 8 | 1 << 9 | 1 << 10
 local most_enemies, seen_ring, pause_frame = 0, false, 0
+local quick, quick_done, quick_count = 0, {}, 0
 local function on_frame()
     if over then return end
     frame = frame + 1
@@ -272,6 +273,14 @@ local function on_frame()
     if frame == resumed + 40 then shot("reset") end
     if int(at.found_left) == 100 then shot("named" .. frame) end
     local screen, mask = emu:read8(game + at.screen), 0
+    rom_size = rom_size or emu:romSize()
+    if emu:romSize() ~= rom_size then
+        -- Somebody opened another ROM in this emulator, which is theirs now
+        over = true
+        emu:setKeys(0)
+        io.open(dir .. "taken", "w"):close()
+        return finish("another ROM was opened in this emulator")
+    end
     if frame % 1200 == 0 then
         local x, y = px(at.player)
         log:write(string.format("frame %d screen %d room %d layout %d player %d,%d staffs %d wave %d enemies %d pad %d keys %d\n",
@@ -279,7 +288,20 @@ local function on_frame()
             select(3, nearest_enemy(x, y)), last_keys, int(at.keys)))
         log:flush()
     end
-    if (screen == 1 and pause_frame < 5 and rooms_cleared() >= 4) or screen == 2 or screen == 3 then
+    local fighters = select(3, nearest_enemy(px(at.player)))
+    if quick == 0 and screen == 1 and int(at.transition) == 0 and not quick_done[int(at.room)] and
+            fighters >= (int(at.room) == at.boss_room and 4 or math.min(2 + (int(at.wave_left) > 0 and 1 or 0), 3)) then
+        -- A short pause in the fight of every room, through the debug menu and back: its texts need the most sprite tiles
+        quick, quick_done[int(at.room)] = 1, true
+        quick_count = quick_count + 1
+    end
+    if quick > 0 then
+        local keys = { START, UP, A, DOWN, DOWN, B, START }
+        mask = quick % 4 < 2 and 1 << keys[quick // 4 + 1] or 0
+        -- An item's text comes back as the menu goes
+        if quick == 24 then emu:write32(game + at.found_left, 120) end
+        quick = quick < 27 and quick + 1 or 0
+    elseif (screen == 1 and pause_frame < 5 and rooms_cleared() >= 4) or screen == 2 or screen == 3 then
         -- Pause in the middle of the run, look at the map, go back and reset the room
         pause_frame = pause_frame + 1
         if pause_frame < 5 then mask = 1 << START
@@ -295,8 +317,26 @@ local function on_frame()
             resumed = frame
         end
     elseif screen == 0 then
+        -- Left alone, so the story comes
         if frame == 100 then shot("title") end
-        if frame > 110 and frame % 20 < 3 then mask = 1 << START end
+        story = 0
+    elseif screen == 5 then
+        story = story + 1
+        if story % 100 == 50 then shot("story" .. story) end
+        -- Watched to its end the first time, skipped after the ending
+        if over_once and story == 400 then mask = 1 << START end
+    elseif over_once and screen == 1 then
+        over = true
+        finish("reached the ending and skipped the story after " .. frame .. " frames")
+    elseif emu:read8(game + at.in_well) == 1 and int(at.transition) == 0 then
+        -- Against the wall, a strike, then up the stairs
+        well = well + 1
+        if well % 60 == 0 then shot("well" .. well) end
+        if well == 150 and not over_once then
+            log:write(string.format("in the well: highest load %d %%, mean %.1f %%\n", emu:read32(probe),
+                emu:read32(probe + 4) / emu:read32(probe + 8)))
+        end
+        mask = well < 100 and 1 << DOWN or well < 160 and 1 << B or 1 << UP
     elseif screen == 4 then
         pressed = pressed + 1
         if pressed == 20 then
@@ -304,16 +344,16 @@ local function on_frame()
             local function value(i) return emu:read32(probe + 4 * i) end
             log:write(string.format("playing: highest load %d %% in room %d with %d enemy shots and events %x, mean %.1f %%, missed %d of %d frames\n",
                 value(0), value(5), value(6), value(7), value(1) / value(2), value(3), value(2)))
-            log:write(string.format("seen: %d enemies at once, ring among four slimelets %s, pause %s\n", most_enemies,
-                tostring(seen_ring), tostring(taken["pause"])))
+            log:write(string.format("seen: %d enemies at once, ring among four slimelets %s, pause %s and in %d fights\n", most_enemies,
+                tostring(seen_ring), tostring(taken["pause"]), quick_count))
             log:write(string.format("crates: pushed in %d frames, %d broken, boxed in %s, at most %d frames from the door to the first enemy, jammed ones removed %d times\n",
                 pushed, broken, tostring(boxed), longest_delay, helped))
             log:write(string.format("hurt sound: played on %d of %d hits\n", hits_heard, hits))
             log:write(string.format("changing rooms or screens: missed %d frames\n", value(4)))
             log:write(string.format("most in use: %d of 240 sprites, %d of 1024 sprite tiles, %d of 16 sprite palettes\n",
                 value(8), value(9), value(10)))
-            over = true
-            finish("reached the ending after " .. frame .. " frames")
+            over_once = true
+            mask = 1 << START
         end
     elseif int(at.transition) == 0 then
         if int(at.hearts) < 6 then

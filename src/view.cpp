@@ -1,9 +1,11 @@
 #include "view.h"
 
+#include "bn_bg_palette_ptr.h"
 #include "bn_bg_palettes.h"
 #include "bn_blending.h"
 #include "bn_color.h"
 #include "bn_core.h"
+#include "bn_display.h"
 #include "bn_music.h"
 #include "bn_music_items.h"
 #include "bn_sound.h"
@@ -19,6 +21,12 @@
 #include "bn_regular_bg_items_ending.h"
 #include "bn_regular_bg_items_room.h"
 #include "bn_regular_bg_items_title.h"
+#include "bn_regular_bg_items_story_collapse.h"
+#include "bn_regular_bg_items_story_forest.h"
+#include "bn_regular_bg_items_story_ruins.h"
+#include "bn_regular_bg_items_story_shaft.h"
+#include "bn_regular_bg_items_well.h"
+#include "bn_regular_bg_items_well_water.h"
 #include "bn_sprite_items_arch.h"
 #include "bn_sprite_items_banner.h"
 #include "bn_sprite_items_barrel.h"
@@ -35,6 +43,7 @@
 #include "bn_sprite_items_door.h"
 #include "bn_sprite_items_door_side.h"
 #include "bn_sprite_items_enemy_shot.h"
+#include "bn_sprite_items_falling_figure.h"
 #include "bn_sprite_items_font.h"
 #include "bn_sprite_items_glob.h"
 #include "bn_sprite_items_health_bar.h"
@@ -61,6 +70,7 @@
 #include "bn_sprite_items_pillar_vine.h"
 #include "bn_sprite_items_player.h"
 #include "bn_sprite_items_player_sword.h"
+#include "bn_sprite_items_player_wading.h"
 #include "bn_sprite_items_pots.h"
 #include "bn_sprite_items_rock_spire.h"
 #include "bn_sprite_items_rocks_pile.h"
@@ -96,10 +106,16 @@ namespace
     constexpr int shadow_order = 1000;
     constexpr int room_order = 500;                // figures and obstacles, less for what stands lower
     constexpr int status_order = 0;
+    constexpr int status_priority = 0;             // of the hardware's layers, 3 for the room and its figures
+    constexpr int wading_priority = 1;
+    constexpr int water_priority = 2;
+    constexpr int water_edge = 47;                 // the row of the well's stairs above which they are dry
     constexpr bn::fixed music_volume = 0.5;
     constexpr int music_pieces = 4;
     constexpr int music_parts = 20;                // of one piece in the module
     constexpr int text_order = -100;               // the text generator keeps only 8 bits
+    constexpr int menu_top = -10;
+    constexpr int menu_step = 18;
 
     // Rows of the player sheet, four frames each
     enum PlayerRow { idle_front, walk_front, shoot_front, idle_right, walk_right, shoot_right,
@@ -235,6 +251,7 @@ namespace
     {
         bn::sprite_ptr sprite = item.create_sprite(x, y);
         sprite.set_z_order(status_order);
+        sprite.set_bg_priority(status_priority);
         return sprite;
     }
 
@@ -424,6 +441,7 @@ View::View() :
     bn::blending::set_transparency_alpha(0.5);
     _text.set_center_alignment();
     _text.set_z_order(text_order);
+    _text.set_bg_priority(status_priority);
 }
 
 void View::update(const game::Game& game)
@@ -434,12 +452,26 @@ void View::update(const game::Game& game)
     {
         _change_screen(game);
     }
-    else if(game.choice != _choice)
+    else if(game.choice != _choice || game.chosen_level != _chosen_level)
     {
-        _write(game);
+        const bool same_page = (game.choice >= game::choice_boss) == (_choice >= game::choice_boss);
+
+        if(same_page && game.chosen_level == _chosen_level)
+        {
+            _choice = game.choice;
+            _mark(_choice);
+        }
+        else
+        {
+            _write(game);
+        }
     }
 
-    if(game.screen == game::Screen::title)
+    if(game.screen == game::Screen::story)
+    {
+        _draw_story(game);
+    }
+    else if(game.screen == game::Screen::title)
     {
         for(bn::sprite_ptr& sprite : _text_sprites)
         {
@@ -458,22 +490,23 @@ void View::_change_screen(const game::Game& game)
 {
     const bool in_game = game.screen == game::Screen::playing || game.screen == game::Screen::paused;
     const bool was_in_game = _stage.has_value();
+    const bool starts = _screen == game::Screen::title || _screen == game::Screen::story;
     _screen = game.screen;
     bn::sound::stop_all();
 
     // It goes on where it stopped, also in the next run
-    if(game.screen != game::Screen::playing)
+    if(game.screen != game::Screen::playing && game.screen != game::Screen::story)
     {
         if(bn::music::playing() && ! bn::music::paused())
         {
             bn::music::pause();
         }
     }
-    else if(bn::music::playing())
+    else if(bn::music::paused())
     {
         bn::music::resume();
     }
-    else
+    else if(! bn::music::playing())
     {
         // Any piece can come first, as in the original: the time spent on the title decides
         bn::music_items::music.play(music_volume);
@@ -486,21 +519,32 @@ void View::_change_screen(const game::Game& game)
         _text_sprites.clear();
         _map_sprites.clear();
         _stage.reset();
+        _falling.reset();
+        _water.reset();
+        _wader.reset();
         _background.reset();
         bn::core::update();
 
         if(in_game)
         {
-            _background = bn::regular_bg_items::room.create_bg(0, 0);
-            _background->set_camera(_camera);
+            _make_background(game.world);
             _stage.emplace(_camera);
             _draw_world(game.world);
+        }
+        else if(game.screen == game::Screen::story)
+        {
+            _picture = -1;
         }
         else if(game.screen != game::Screen::map)
         {
             const bool title = game.screen == game::Screen::title;
             _background = (title ? bn::regular_bg_items::title : bn::regular_bg_items::ending).create_bg(0, 0);
         }
+    }
+
+    if(starts && game.screen == game::Screen::playing)
+    {
+        bn::sound_items::story_splash.play();
     }
 
     bn::sprite_palettes::set_fade_intensity(0);
@@ -519,10 +563,122 @@ void View::_change_screen(const game::Game& game)
     _write(game);
 }
 
+void View::_make_background(const game::World& world)
+{
+    _in_well = world.in_well;
+    _background = (_in_well ? bn::regular_bg_items::well : bn::regular_bg_items::room).create_bg(0, 0);
+    _background->set_camera(_camera);
+
+    if(_in_well)
+    {
+        _water = bn::regular_bg_items::well_water.create_bg(0, 0);
+        _water->set_camera(_camera);
+        _water->set_priority(water_priority);
+        _water->set_blending_enabled(true);
+        _wader = placed(bn::sprite_items::player_wading, _camera);
+        _wader->set_bg_priority(wading_priority);
+    }
+}
+
+void View::_draw_story(const game::Game& game)
+{
+    if(game.story_picture() != _picture)
+    {
+        _picture = game.story_picture();
+        _background.reset();
+        _falling.reset();
+        bn::core::update();                        // two pictures do not fit into video memory
+
+        constexpr bn::regular_bg_item pictures[] = { bn::regular_bg_items::story_forest, bn::regular_bg_items::story_ruins,
+                                                     bn::regular_bg_items::story_collapse, bn::regular_bg_items::story_shaft };
+        _background = pictures[_picture].create_bg(0, 0);
+
+        if(_picture == game::story_fall)
+        {
+            bn::sound_items::story_fall.play();
+            _falling = bn::sprite_items::falling_figure.create_sprite(0, 0);
+        }
+    }
+
+    const bn::fixed black = bn::fixed(game.story_fade()) / game::story_fade_frames;
+
+    if(_falling)
+    {
+        // The shaft passes faster and faster and darkens, the figure sinks and turns slowly
+        constexpr int unique_rows = 304;
+        constexpr int repeated_rows = 96;
+        const int shown = game.story_shown();
+        const bn::fixed share = bn::fixed(shown) / game::story_fall_frames;
+        int row = shown / 4 + shown * shown / 360;
+
+        if(row >= unique_rows)
+        {
+            row = unique_rows - repeated_rows + (row - unique_rows) % repeated_rows;
+        }
+
+        _background->set_y(256 - bn::display::height() / 2 - row);
+        _falling->set_y(-30 + share * share * 140);
+        _falling->set_rotation_angle(6 + share * 24);
+        // The figure is nearly black after three fifths of the fall, as in the original
+        const bn::fixed gloom = bn::min(share * bn::fixed(1.6), bn::fixed(0.95));
+        bn::bg_palettes::set_fade_intensity(black + (1 - black) * share * bn::fixed(0.6));
+        bn::sprite_palettes::set_fade(bn::color(0, 0, 0), black + (1 - black) * gloom);
+    }
+    else
+    {
+        bn::bg_palettes::set_fade_intensity(black);
+        bn::sprite_palettes::set_fade_intensity(0);
+    }
+}
+
+void View::_write_menu(const game::Game& game)
+{
+    // Its text and what showed on the lower edge leave the video memory before the new text comes: in a full room
+    // there is no place for both
+    _stage->name.clear();
+    _stage->named = -1;
+    bn::core::update();
+
+    const bool debug = game::debug_menu && game.choice >= game::choice_boss;
+    bn::string<16> floor("Etage ");
+    floor += bn::to_string<2>(game.chosen_level + 1);
+
+    const bn::string_view pause_lines[] = { "Weiter", "Karte", "Raum zurücksetzen", "Zum Titel", "Debug" };
+    const bn::string_view debug_lines[] = { "Bossraum", "Alle töten", floor, "Zurück" };
+    const int count = debug ? 4 : game::debug_menu ? 5 : 4;
+    _text.generate(0, menu_top - 28, debug ? "DEBUG" : "PAUSE", _text_sprites);
+
+    for(int i = 0; i < count; ++i)
+    {
+        const bn::string_view& line = debug ? debug_lines[i] : pause_lines[i];
+        _menu_widths[i] = _text.width(line);
+        _text.generate(0, menu_top + i * menu_step, line, _text_sprites);
+    }
+
+    _text.generate(0, 0, ">", _marks);
+    _text.generate(0, 0, "<", _marks);
+    _mark(game.choice);
+}
+
+// Puts the two marks around the chosen line, pointing outwards where left and right choose
+void View::_mark(int choice)
+{
+    const int line = choice < game::choice_boss ? choice : choice - game::choice_boss;
+    const bool outwards = choice == game::choice_floor;
+    const int side = _menu_widths[line] / 2;
+    constexpr int gap = 6;
+    constexpr int mark_width = 6;
+    constexpr int middle = 16;                     // of the sprite, whose left edge the letter stands at
+    _marks[outwards].set_position(middle - side - gap - mark_width, menu_top + line * menu_step);
+    _marks[! outwards].set_position(middle + side + gap, menu_top + line * menu_step);
+}
+
 void View::_write(const game::Game& game)
 {
     _choice = game.choice;
+    _chosen_level = game.chosen_level;
     _text_sprites.clear();
+    _marks.clear();
     _map_sprites.clear();
 
     switch(game.screen)
@@ -532,11 +688,7 @@ void View::_write(const game::Game& game)
         break;
 
     case game::Screen::paused:
-        _text.generate(0, -38, "PAUSE", _text_sprites);
-        _text.generate(0, -10, game.choice == 0 ? "> Weiter <" : "Weiter", _text_sprites);
-        _text.generate(0, 8, game.choice == 1 ? "> Karte <" : "Karte", _text_sprites);
-        _text.generate(0, 26, game.choice == 2 ? "> Raum zurücksetzen <" : "Raum zurücksetzen", _text_sprites);
-        _text.generate(0, 44, game.choice == 3 ? "> Zum Titel <" : "Zum Titel", _text_sprites);
+        _write_menu(game);
         break;
 
     case game::Screen::map:
@@ -606,9 +758,30 @@ void View::_draw_map(const game::World& world)
 
 void View::_draw_world(const game::World& world)
 {
-    _draw_room(world);
+    if(_in_well != world.in_well)
+    {
+        // Out of the well, in the dark: its picture and water go before the room's comes
+        _water.reset();
+        _wader.reset();
+        _background.reset();
+        bn::core::update();
+        _make_background(world);
+        _stage->slash.set_bg_priority(3);
+    }
+
+    if(! _in_well)
+    {
+        _draw_room(world);
+    }
+
     _draw_bursts(world);
     _draw_player(world);
+
+    if(_in_well)
+    {
+        _draw_wader(world);
+    }
+
     _draw_enemies(world);
     _draw_boss(world);
     _draw_shots(world);
@@ -671,6 +844,11 @@ void View::_draw_room(const game::World& world)
         {
             sprite.set_item(bn::sprite_items::zombie);
         }
+
+        // Hidden in all other rooms, the boss would hold on to a tenth of the video memory there
+        const bool boss_here = world.room == game::boss_room;
+        stage.boss.set_item(boss_here ? bn::sprite_items::boss : bn::sprite_items::zombie);
+        stage.boss_shadow.set_item(boss_here ? bn::sprite_items::boss_shadow : bn::sprite_items::shadow);
 
         // The boss spits yellow, a mage shoots red
         for(int i = 0; i < game::max_enemy_shots; ++i)
@@ -816,6 +994,41 @@ void View::_draw_bursts(const game::World& world)
     }
 
     stage.bursts = bursts;
+}
+
+// The player stands under the water, and what sticks out of it is drawn once more above
+void View::_draw_wader(const game::World& world)
+{
+    const game::Player& player = world.player;
+    const int x = player.position.x / game::unit;
+    const bool on_stairs = x >= game::well_blocks[0].x && x < game::well_blocks[1].x + game::well_blocks[1].w;
+    const bool wet = ! on_stairs || player.position.y / game::unit > water_edge;
+    const bn::sprite_item& item = wet ? bn::sprite_items::player_wading : bn::sprite_items::player_sword;
+    show_frame(*_wader, item, player_frame(player, false, _clock));
+    _wader->set_position(_stage->player.position());
+    _wader->set_horizontal_flip(_stage->player.horizontal_flip());
+    _wader->set_z_order(_stage->player.z_order());
+    _wader->set_visible(true);
+    _stage->player_shadow.set_visible(! wet);
+    _stage->slash.set_bg_priority(wading_priority);
+
+    // The light wanders through the first colours, the last one is the still water
+    constexpr int steps = 14;
+    constexpr int step_frames = 8;
+
+    if(_clock % step_frames == 0)
+    {
+        const bn::span<const bn::color> still = bn::regular_bg_items::well_water.palette_item().colors_ref();
+        bn::color colors[16];
+
+        for(int i = 0; i < 16; ++i)
+        {
+            colors[i] = i && i <= steps ? still[1 + (i - 1 + _clock / step_frames) % steps] : still[i];
+        }
+
+        bn::bg_palette_ptr palette = _water->palette();
+        palette.set_colors(colors);
+    }
 }
 
 void View::_draw_player(const game::World& world)

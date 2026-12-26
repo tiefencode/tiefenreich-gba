@@ -75,6 +75,19 @@ constexpr int boss_glob_count = 5;
 constexpr int max_slimelets = 4;
 
 constexpr int fade_frames = 10;
+constexpr int title_idle_frames = 8 * 60;
+constexpr int story_picture_frames = 5 * 60;
+constexpr int story_fall_frames = 7 * 60;
+constexpr int story_fall = 3;                      // after the pictures 0 to 2
+
+// The floor of the well a run starts in
+constexpr int well_x = 160;
+constexpr int well_y = 90;
+constexpr int well_radius = 62;
+constexpr int well_door = 36;
+constexpr Rect well_blocks[] = { { 143, 28, 5, 25 }, { 172, 28, 6, 25 } };   // beside its stairs
+constexpr int story_fade_frames = 30;
+constexpr int story_fall_fade_frames = 3 * 60;     // out of the fall
 constexpr int found_frames = 180;
 
 constexpr int max_enemies = 8;
@@ -247,6 +260,10 @@ public:
     explicit World(unsigned seed = 1) : _random(seed) { start(seed); }
 
     void start(unsigned seed);
+
+    // A run that begins in the well; the floor is laid out when the player leaves it
+    void start_in_well(unsigned seed);
+
     void step(const Input& input);
 
     // Puts the player into a room as if arriving through the door on that side
@@ -254,6 +271,11 @@ public:
 
     // Puts the room and the player back to how it was entered, behind a fade
     void reset_room();
+
+    // The commands of the debug menu
+    void go_to_boss();
+    void kill_all();
+    void go_to_floor(int next);
 
     // The staff button counts again only after it was let go
     void release_staff_button();
@@ -280,11 +302,13 @@ public:
     Item found;                                    // the last one, named for a while
     int found_left;
     int keys;
+    int level;                                     // which floor of the run this is, from 0
     Floor floor;
     Boss boss;
     Enemy enemies[max_enemies];
     Shot shots[max_shots];
     EnemyShot enemy_shots[max_enemy_shots];
+    bool in_well = false;
     int room;
     bool finished;                                 // left through the exit
     Side wave_side;
@@ -335,6 +359,8 @@ private:
     [[nodiscard]] int _pause(EnemyKind kind);
     void _track_direction(Side direction, bool held);
     void _step_transition();
+    void _leave_well();
+    void _enter_floor(int next);
     void _step_player(const Input& input);
     void _step_staffs(const Input& input);
     void _set_staff();
@@ -383,20 +409,36 @@ private:
     [[nodiscard]] bool _nearest_enemy(const Vec& from, Vec& position) const;
 };
 
-enum class Screen : unsigned char { title, playing, paused, map, ending };
+#ifdef CARTRIDGE
+constexpr bool debug_menu = false;
+#else
+constexpr bool debug_menu = true;
+#endif
+
+// What the pause offers, in its order, then the debug menu behind its last entry
+enum PauseChoice { choice_continue, choice_map, choice_reset, choice_title, choice_debug,
+                   choice_boss, choice_kill, choice_floor, choice_back };
+
+enum class Screen : unsigned char { title, playing, paused, map, ending, story };
 
 class Game
 {
 public:
     void step(const Input& input);
+    [[nodiscard]] int story_picture() const;
+    [[nodiscard]] int story_shown() const;         // frames since the picture came
+    [[nodiscard]] int story_fade() const;          // 0 clear to story_fade_frames black
 
     Screen screen = Screen::title;
-    int choice = 0;                                // in the pause: 0 continue, 1 map, 2 reset the room, 3 back to the title
+    int choice = 0;                                // in the pause, a PauseChoice
+    int chosen_level = 0;                          // in the debug menu
     unsigned events = 0;
     World world;
 
 private:
     unsigned _clock = 1;
+    int _idle = 0;                                 // frames of the title without a button
+    int _story = 0;                                // frames since the story began
     Input _last;
 };
 

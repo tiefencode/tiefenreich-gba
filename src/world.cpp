@@ -1,5 +1,7 @@
 #include "world.h"
 
+#include <algorithm>
+#include <bit>
 #include <initializer_list>
 
 namespace game
@@ -482,6 +484,7 @@ void World::start(unsigned seed)
     _drawn = 0;
     _frame = 0;
     _transition = 0;
+    in_well = false;
     _resets = false;
     _staff_used = false;
     events = 0;
@@ -490,6 +493,25 @@ void World::start(unsigned seed)
     found_left = 0;
     stats = stats_of(items);
     finished = false;
+    player = Player();
+    player.half_hearts = stats.half_hearts;
+    player.since_shot = stats.fire_interval;
+    player.since_swing = swing_interval;
+    staffs_owned = first_staffs;
+    recharge = 0;
+
+    for(Staff& staff : staffs)
+    {
+        staff = Staff();
+    }
+
+    _enter_floor(0);
+}
+
+// Lays out a floor and puts the player into the middle of its first room
+void World::_enter_floor(int next)
+{
+    level = next;
     lay_out(floor, _random);
 
     for(Room& place : floor.rooms)
@@ -507,22 +529,36 @@ void World::start(unsigned seed)
         }
     }
 
-    player = Player();
-    player.half_hearts = stats.half_hearts;
-    player.since_shot = stats.fire_interval;
-    player.since_swing = swing_interval;
-    staffs_owned = first_staffs;
-    recharge = 0;
-
-    for(Staff& staff : staffs)
-    {
-        staff = Staff();
-    }
-
     enter(start_room, Side::down);
     _arrival = { 160 * unit, 98 * unit };
     player.position = _arrival;
     player.facing = Side::down;
+}
+
+void World::start_in_well(unsigned seed)
+{
+    start(seed);
+    in_well = true;
+    _transition = fade_frames;
+    waiting = false;
+    wave_left = 0;
+    player.position = { well_x * unit, well_y * unit };
+    floor.rooms[room].visited = false;
+
+    for(Standing& obstacle : obstacles)
+    {
+        obstacle = Standing();
+    }
+}
+
+void World::_leave_well()
+{
+    start(unsigned(_random.draw(1 << 24)) + unsigned(_frame));
+    enter(start_room, Side::down);
+    player.facing = Side::up;
+    staffs[0] = { true, { door_x * unit, (door_y - 8) * unit }, staff_half_hearts, 0, 0, 0 };
+    _staff_fields[0].goal = -1;
+    _transition = fade_frames;
 }
 
 void World::enter(int new_room, Side side)
@@ -664,6 +700,13 @@ DoorState World::door(Side side) const
 
 bool World::is_free(const Rect& body) const
 {
+    if(in_well)
+    {
+        const int x = std::max(well_x - body.x, body.x + body.w - well_x);
+        const int y = std::max(well_y - body.y, body.y + body.h - well_y);
+        return x * x + y * y <= well_radius * well_radius && ! overlaps(body, well_blocks[0]) && ! overlaps(body, well_blocks[1]);
+    }
+
     if(! inside(body, playfield))
     {
         bool in_door = false;
@@ -700,7 +743,7 @@ int World::slimelets() const
 
 int World::staffs_held() const
 {
-    int count = staffs_owned;
+    int count = in_well ? 0 : staffs_owned;
 
     for(const Staff& staff : staffs)
     {
@@ -789,6 +832,13 @@ void World::step(const Input& input)
     }
 
     _step_player(input);
+
+    if(in_well)
+    {
+        _transition = player.position.y < well_door * unit ? 2 * fade_frames : 0;
+        return;
+    }
+
     _step_staffs(input);
     _step_waiting();
     _step_plan();
@@ -816,7 +866,11 @@ void World::_step_transition()
 {
     --_transition;
 
-    if(_transition == fade_frames)
+    if(_transition == fade_frames && in_well)
+    {
+        _leave_well();
+    }
+    else if(_transition == fade_frames)
     {
         const Vec before = _arrival;
         enter(_next_room, _next_side);
@@ -832,6 +886,13 @@ void World::_step_transition()
 
 void World::reset_room()
 {
+    if(in_well)
+    {
+        player.position = { well_x * unit, well_y * unit };
+        _transition = fade_frames;
+        return;
+    }
+
     if(! _transition && ! player.dead)
     {
         _next_room = room;
@@ -839,6 +900,83 @@ void World::reset_room()
         _resets = true;
         _transition = 2 * fade_frames;
     }
+}
+
+void World::go_to_boss()
+{
+    events = 0;
+
+    if(_transition || player.dead)
+    {
+        return;
+    }
+
+    in_well = false;
+
+    for(int i = 0; i < room_count; ++i)
+    {
+        const Room& place = floor.rooms[i];
+
+        for(Side side : { Side::up, Side::right, Side::down, Side::left })
+        {
+            if(place.layout == boss_layout && place.next[int(side)] >= 0)
+            {
+                enter(i, side);
+                _transition = fade_frames;
+                return;
+            }
+        }
+    }
+}
+
+// Ends the room's fight, also with those still to come
+void World::kill_all()
+{
+    events = 0;
+
+    if(_transition || player.dead || in_well)
+    {
+        return;
+    }
+
+    wave_left = 0;
+    waiting = false;
+    countdown = 0;
+
+    for(Enemy& enemy : enemies)
+    {
+        enemy.colour = EnemyColour::none;          // so no other stands up after a blue one
+
+        if(fights(enemy))
+        {
+            _hurt_enemy(enemy, {}, enemy.hit_points);
+        }
+    }
+
+    if(boss.state == BossState::fighting)
+    {
+        _hurt_boss(boss.hit_points);
+    }
+
+    _check_cleared();
+}
+
+// The player keeps everything
+void World::go_to_floor(int next)
+{
+    events = 0;
+
+    if(_transition || player.dead)
+    {
+        return;
+    }
+
+    // What lay on the floor left behind can come again, and found items too before there are none left to draw
+    constexpr int most_on_a_floor = 5;
+    _drawn = std::popcount(items) + most_on_a_floor > item_count ? 0 : items;
+    in_well = false;
+    _enter_floor(next);
+    _transition = fade_frames;
 }
 
 void World::_track_direction(Side direction, bool held)
@@ -1992,9 +2130,9 @@ void World::_chase(int index)
 
     const Vec before = enemy.position;
     const Side side = facing_of(movement, enemy.facing);
-    const bool level = enemy.facing == Side::left || enemy.facing == Side::right;
-    const int along = absolute(level ? movement.x : movement.y);
-    const int across = absolute(level ? movement.y : movement.x);
+    const bool sideways = enemy.facing == Side::left || enemy.facing == Side::right;
+    const int along = absolute(sideways ? movement.x : movement.y);
+    const int across = absolute(sideways ? movement.y : movement.x);
 
     // On a slant it keeps its facing until the other axis clearly leads
     if(side == opposite(enemy.facing) || across > along + along / 2)
@@ -2499,6 +2637,24 @@ void World::_step_doors()
     _transition = 2 * fade_frames;
 }
 
+int Game::story_picture() const
+{
+    return std::min(_story / story_picture_frames, story_fall);
+}
+
+int Game::story_shown() const
+{
+    return _story - story_picture() * story_picture_frames;
+}
+
+int Game::story_fade() const
+{
+    const bool falls = story_picture() == story_fall;
+    const int left = (falls ? story_fall_frames : story_picture_frames) - 1 - story_shown();
+    const int clear = falls ? left * story_fade_frames / story_fall_fade_frames : left;
+    return std::max(0, story_fade_frames - std::min(story_shown(), clear));
+}
+
 void Game::step(const Input& input)
 {
     ++_clock;
@@ -2531,26 +2687,70 @@ void Game::step(const Input& input)
     case Screen::paused:
         if((input.up && ! _last.up) || (input.down && ! _last.down))
         {
-            choice = (choice + (input.up ? 3 : 1)) % 4;
+            const bool in_debug = choice >= choice_boss;
+            const int first = in_debug ? choice_boss : choice_continue;
+            const int last = in_debug ? choice_back : debug_menu ? choice_debug : choice_title;
+            choice = input.up ? (choice == first ? last : choice - 1) : choice == last ? first : choice + 1;
             events = event_menu;
         }
 
-        if(start || (confirm && (! choice || choice == 2)))
+        if(choice == choice_floor && ((input.left && ! _last.left) || (input.right && ! _last.right)))
         {
-            if(! start && choice)
+            chosen_level = (chosen_level + (input.left ? level_count - 1 : 1)) % level_count;
+            events = event_menu;
+        }
+
+        if(choice >= choice_boss && ((input.shoot && ! _last.shoot) || (choice == choice_back && confirm && ! start)))
+        {
+            choice = choice_debug;
+            events = event_menu;
+            break;
+        }
+
+        if(! confirm)
+        {
+            break;
+        }
+
+        events = event_menu;
+
+        if(! start && (choice == choice_map || choice == choice_title))
+        {
+            screen = choice == choice_map ? Screen::map : Screen::title;
+            break;
+        }
+
+        if(! start && choice == choice_debug)
+        {
+            choice = choice_boss;
+            chosen_level = world.level;
+            break;
+        }
+
+        if(! start && choice == choice_reset)
+        {
+            world.reset_room();
+        }
+        else if(debug_menu && ! start && choice >= choice_boss)
+        {
+            if(choice == choice_boss)
             {
-                world.reset_room();
+                world.go_to_boss();
+            }
+            else if(choice == choice_kill)
+            {
+                world.kill_all();
+            }
+            else
+            {
+                world.go_to_floor(chosen_level);
             }
 
-            world.release_staff_button();
-            screen = Screen::playing;
-            events = event_menu;
+            events |= world.events;
         }
-        else if(confirm)
-        {
-            screen = choice == 1 ? Screen::map : Screen::title;
-            events = event_menu;
-        }
+
+        world.release_staff_button();
+        screen = Screen::playing;
         break;
 
     case Screen::map:
@@ -2570,11 +2770,22 @@ void Game::step(const Input& input)
         break;
 
     default:
-        if(start)
+        _idle = input.any || screen == Screen::story ? 0 : _idle + 1;
+
+        if(start || _story == story_fall * story_picture_frames + story_fall_frames - 1)
         {
-            world.start(_clock);
+            world.start_in_well(_clock);
             screen = Screen::playing;
-            events = event_menu;
+            _story = 0;
+            events = start ? unsigned(event_menu) : 0;
+        }
+        else if(screen == Screen::story)
+        {
+            ++_story;
+        }
+        else if(_idle == title_idle_frames)
+        {
+            screen = Screen::story;
         }
         break;
     }
