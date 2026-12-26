@@ -1185,6 +1185,53 @@ static void test_the_screens_follow_the_start_button()
     CHECK(game.screen == Screen::title);
 }
 
+static void test_a_title_left_alone_tells_the_story()
+{
+    static Game game;
+    run(game, title_idle_frames - 1);
+    CHECK(game.screen == Screen::title);
+    run(game, 1, "l");
+    run(game, title_idle_frames - 1);
+    CHECK(game.screen == Screen::title);
+    run(game, 1);
+    CHECK(game.screen == Screen::story);
+    CHECK(game.story_picture() == 0 && game.story_fade() == story_fade_frames);
+
+    for(int picture = 0; picture < story_pictures - 1; ++picture)
+    {
+        run(game, story_fade_frames);
+        CHECK(game.story_picture() == picture && ! game.story_fade());
+        run(game, story_picture_frames - story_fade_frames - 1);
+        CHECK(game.story_picture() == picture && game.story_fade() == story_fade_frames);
+        run(game, 1);
+        CHECK(game.story_picture() == picture + 1 && game.story_fade() == story_fade_frames);
+    }
+
+    run(game, 100000, "b");
+    CHECK(game.screen == Screen::story);
+    CHECK(game.story_picture() == story_pictures - 1 && ! game.story_fade());
+    run(game, 1, "s");
+    CHECK(game.screen == Screen::playing);
+    CHECK(game.world.room == start_room);
+}
+
+static void test_start_skips_the_story()
+{
+    static Game game;
+    run(game, title_idle_frames);
+    run(game, story_picture_frames + 30);
+    CHECK(game.screen == Screen::story);
+    run(game, 1, "s");
+    CHECK(game.screen == Screen::playing);
+
+    game.world.finished = true;
+    run(game, 1);
+    run(game, 1, "s");
+    CHECK(game.screen == Screen::title);
+    run(game, title_idle_frames);
+    CHECK(game.screen == Screen::story && game.story_picture() == 0);
+}
+
 static void test_confirming_the_pause_does_not_set_the_staff()
 {
     static Game game;
@@ -1330,6 +1377,8 @@ int main()
     test_shots_do_not_push_the_boss();
     test_the_boss_takes_its_slimelets_and_shots_along();
     test_death_starts_a_new_run();
+    test_a_title_left_alone_tells_the_story();
+    test_start_skips_the_story();
     test_confirming_the_pause_does_not_set_the_staff();
     test_the_screens_follow_the_start_button();
     test_enemies_are_heard_now_and_then();

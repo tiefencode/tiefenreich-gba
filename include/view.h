@@ -67,10 +67,12 @@ private:
     bn::optional<Stage> _stage;
     game::Screen _screen = game::Screen::playing;
     int _choice = 0;
+    int _picture = 0;                              // of the story
     int _clock = 0;
     bn::random _random;
 
     void _change_screen(const game::Game& game);
+    void _draw_story(const game::Game& game);
     void _write(const game::Game& game);
     void _draw_map(const game::World& world);
     void _draw_world(const game::World& world);

@@ -75,6 +75,10 @@ constexpr int boss_glob_count = 5;
 constexpr int max_slimelets = 4;
 
 constexpr int fade_frames = 10;
+constexpr int title_idle_frames = 8 * 60;
+constexpr int story_picture_frames = 5 * 60;
+constexpr int story_pictures = 4;
+constexpr int story_fade_frames = 30;
 constexpr int found_frames = 180;
 
 constexpr int max_enemies = 8;
@@ -383,12 +387,14 @@ private:
     [[nodiscard]] bool _nearest_enemy(const Vec& from, Vec& position) const;
 };
 
-enum class Screen : unsigned char { title, playing, paused, map, ending };
+enum class Screen : unsigned char { title, playing, paused, map, ending, story };
 
 class Game
 {
 public:
     void step(const Input& input);
+    [[nodiscard]] int story_picture() const;
+    [[nodiscard]] int story_fade() const;          // 0 clear to story_fade_frames black
 
     Screen screen = Screen::title;
     int choice = 0;                                // in the pause: 0 continue, 1 map, 2 reset the room, 3 back to the title
@@ -397,6 +403,8 @@ public:
 
 private:
     unsigned _clock = 1;
+    int _idle = 0;                                 // frames of the title without a button
+    int _story = 0;                                // frames since the story began
     Input _last;
 };
 

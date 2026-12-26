@@ -18,6 +18,10 @@
 #include "bn_regular_bg_items_ending.h"
 #include "bn_regular_bg_items_room.h"
 #include "bn_regular_bg_items_title.h"
+#include "bn_regular_bg_items_story_collapse.h"
+#include "bn_regular_bg_items_story_forest.h"
+#include "bn_regular_bg_items_story_ruins.h"
+#include "bn_regular_bg_items_story_well.h"
 #include "bn_sprite_items_arch.h"
 #include "bn_sprite_items_banner.h"
 #include "bn_sprite_items_barrel.h"
@@ -426,7 +430,12 @@ void View::update(const game::Game& game)
         _write(game);
     }
 
-    if(game.screen == game::Screen::title)
+    if(game.screen == game::Screen::story)
+    {
+        _draw_story(game);
+    }
+
+    if(game.screen == game::Screen::title || game.screen == game::Screen::story)
     {
         for(bn::sprite_ptr& sprite : _text_sprites)
         {
@@ -483,6 +492,10 @@ void View::_change_screen(const game::Game& game)
             _stage.emplace(_camera);
             _draw_world(game.world);
         }
+        else if(game.screen == game::Screen::story)
+        {
+            _picture = -1;
+        }
         else if(game.screen != game::Screen::map)
         {
             const bool title = game.screen == game::Screen::title;
@@ -504,6 +517,32 @@ void View::_change_screen(const game::Game& game)
     }
 
     _write(game);
+}
+
+void View::_draw_story(const game::Game& game)
+{
+    if(game.story_picture() != _picture)
+    {
+        _picture = game.story_picture();
+        _background.reset();
+        bn::core::update();                        // two pictures do not fit into video memory
+
+        constexpr bn::regular_bg_item pictures[] = { bn::regular_bg_items::story_forest, bn::regular_bg_items::story_ruins,
+                                                     bn::regular_bg_items::story_collapse, bn::regular_bg_items::story_well };
+        _background = pictures[_picture].create_bg(0, 0);
+
+        if(_picture == game::story_pictures - 2)
+        {
+            bn::sound_items::story_break.play();
+        }
+        else if(_picture == game::story_pictures - 1)
+        {
+            bn::sound_items::story_splash.play();
+            _text.generate(0, 66, "START drücken", _text_sprites);
+        }
+    }
+
+    bn::bg_palettes::set_fade_intensity(bn::fixed(game.story_fade()) / game::story_fade_frames);
 }
 
 void View::_write(const game::Game& game)

@@ -1,5 +1,6 @@
 #include "world.h"
 
+#include <algorithm>
 #include <initializer_list>
 
 namespace game
@@ -2499,6 +2500,18 @@ void World::_step_doors()
     _transition = 2 * fade_frames;
 }
 
+int Game::story_picture() const
+{
+    return _story / story_picture_frames;
+}
+
+int Game::story_fade() const
+{
+    const int shown = _story % story_picture_frames;
+    const int left = story_picture() < story_pictures - 1 ? story_picture_frames - 1 - shown : story_fade_frames;
+    return std::max(0, story_fade_frames - std::min(shown, left));
+}
+
 void Game::step(const Input& input)
 {
     ++_clock;
@@ -2570,11 +2583,22 @@ void Game::step(const Input& input)
         break;
 
     default:
+        _idle = input.any || screen == Screen::story ? 0 : _idle + 1;
+
         if(start)
         {
             world.start(_clock);
             screen = Screen::playing;
             events = event_menu;
+        }
+        else if(screen == Screen::story)
+        {
+            _story = std::min(_story + 1, (story_pictures - 1) * story_picture_frames + story_fade_frames);
+        }
+        else if(_idle == title_idle_frames)
+        {
+            screen = Screen::story;
+            _story = 0;
         }
         break;
     }

@@ -510,6 +510,10 @@ def main():
     title = [row[22:262] for row in title]
     paste(title, resize(read_png(assets / "ui/title.png"), 216, 72), 12, 2)
     write_background("title", title, 256)
+    for name, file in (("forest", "ui/story/forest"), ("ruins", "ui/story/ruins"), ("collapse", "ui/story/collapse"),
+                       ("well", "rooms/well/background")):
+        picture = solid(resize(read_png(assets / f"{file}.png"), 284, 160))
+        write_background(f"story_{name}", [row[22:262] for row in picture], 256)
     court = solid(halve(read_png(assets / "rooms/surface/background.png")))
     write_background("ending", [row[40:280] for row in court[10:170]], 256)
 

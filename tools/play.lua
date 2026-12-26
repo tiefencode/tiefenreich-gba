@@ -1,4 +1,4 @@
--- Plays the ROM from the title to the ending in mGBA. tools/play.sh sets `dir`, `game`, `probe` and `at`.
+-- Plays the ROM from the title and its story to the ending in mGBA. tools/play.sh sets `dir`, `game`, `probe` and `at`.
 local A, B, START, RIGHT, LEFT, UP, DOWN = 0, 1, 3, 4, 5, 6, 7
 local COLUMNS, ROWS = 35, 17
 local SIDES = { [0] = "up", "right", "down", "left" }
@@ -244,7 +244,7 @@ local function hurt_is_playing()
     return false
 end
 
-local over, last_keys = false, 0
+local over, over_once, last_keys, story = false, false, 0, 0
 local places, at_room, burst, resumed = {}, -1, -100, -100
 local helped = 0
 local stood, last_x, last_y = 0, 0, 0
@@ -295,8 +295,17 @@ local function on_frame()
             resumed = frame
         end
     elseif screen == 0 then
+        -- Left alone, so the story comes
         if frame == 100 then shot("title") end
-        if frame > 110 and frame % 20 < 3 then mask = 1 << START end
+        story = 0
+    elseif screen == 5 then
+        story = story + 1
+        if story % 300 == 150 then shot("story" .. story // 300) end
+        -- Watched to the well the first time, skipped after the ending
+        if story == (over_once and 400 or 1100) then mask = 1 << START end
+    elseif over_once and screen == 1 then
+        over = true
+        finish("reached the ending and skipped the story after " .. frame .. " frames")
     elseif screen == 4 then
         pressed = pressed + 1
         if pressed == 20 then
@@ -312,8 +321,8 @@ local function on_frame()
             log:write(string.format("changing rooms or screens: missed %d frames\n", value(4)))
             log:write(string.format("most in use: %d of 240 sprites, %d of 1024 sprite tiles, %d of 16 sprite palettes\n",
                 value(8), value(9), value(10)))
-            over = true
-            finish("reached the ending after " .. frame .. " frames")
+            over_once = true
+            mask = 1 << START
         end
     elseif int(at.transition) == 0 then
         if int(at.hearts) < 6 then
