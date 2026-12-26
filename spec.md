@@ -121,8 +121,8 @@ the floor is said in stage 2, Random floor.
 
 - **SCREEN-1** The game shall start with the title picture. Start begins a run.
 - **SCREEN-2** Start shall pause and resume the game. The pause offers continue,
-  the map and back to the title, over the dimmed room without its figures and
-  obstacles, which would shine through the menu.
+  the map and back to the title, over the room, dimmed with
+  its figures and obstacles, so the menu stays readable.
 - **SCREEN-3** WHEN the player dies, a new run shall start in room 01 after the
   death animation.
 - **SCREEN-4** WHEN the player leaves through the exit, one closing picture

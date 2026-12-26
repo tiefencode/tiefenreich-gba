@@ -26,6 +26,7 @@ private:
     struct Stage
     {
         explicit Stage(const bn::camera_ptr& camera);
+        void fade(bn::fixed intensity);
 
         bn::sprite_ptr player;
         bn::sprite_ptr player_shadow;

@@ -9,6 +9,7 @@
 #include "bn_sound.h"
 #include "bn_sound_items.h"
 #include "bn_sprite_palette_item.h"
+#include "bn_sprite_palette_ptr.h"
 #include "bn_sprite_palettes.h"
 #include "bn_string.h"
 
@@ -363,6 +364,32 @@ View::Stage::Stage(const bn::camera_ptr& camera) :
     }
 }
 
+// One palette after the other, as fading all sprites at once would take the text along
+void View::Stage::fade(bn::fixed intensity)
+{
+    const auto fade_one = [&](const bn::sprite_ptr& sprite)
+    {
+        bn::sprite_palette_ptr palette = sprite.palette();
+        palette.set_fade(bn::color(0, 0, 0), intensity);
+    };
+
+    for(const bn::sprite_ptr* sprite : { &player, &player_shadow, &slash, &take_bar, &boss, &boss_shadow, &key })
+    {
+        fade_one(*sprite);
+    }
+
+    const bn::ivector<bn::sprite_ptr>* groups[] = { &hearts, &staffs, &crystals, &loot, &health, &doors, &enemies,
+                                                    &enemy_shadows, &shots, &enemy_shots, &obstacles };
+
+    for(const bn::ivector<bn::sprite_ptr>* group : groups)
+    {
+        for(const bn::sprite_ptr& sprite : *group)
+        {
+            fade_one(sprite);
+        }
+    }
+}
+
 View::View() :
     _camera(bn::camera_ptr::create(0, 0)),
     _text(font)
@@ -403,7 +430,7 @@ void View::update(const game::Game& game)
 
 void View::_change_screen(const game::Game& game)
 {
-    const bool in_game = game.screen == game::Screen::playing;
+    const bool in_game = game.screen == game::Screen::playing || game.screen == game::Screen::paused;
     const bool was_in_game = _stage.has_value();
     _screen = game.screen;
     bn::sound::stop_all();
@@ -427,7 +454,7 @@ void View::_change_screen(const game::Game& game)
         bn::music::set_position(_clock % music_pieces * music_parts);
     }
 
-    if(! in_game || ! was_in_game)
+    if(in_game != was_in_game || ! in_game)
     {
         // The old picture goes first, both together do not fit into video memory, which the update frees
         _text_sprites.clear();
@@ -443,12 +470,6 @@ void View::_change_screen(const game::Game& game)
             _stage.emplace(_camera);
             _draw_world(game.world);
         }
-        else if(game.screen == game::Screen::paused)
-        {
-            // Without the figures and obstacles, which would shine through the menu
-            _background = bn::regular_bg_items::room.create_bg(0, 0);
-            _background->set_camera(_camera);
-        }
         else if(game.screen != game::Screen::map)
         {
             const bool title = game.screen == game::Screen::title;
@@ -461,6 +482,12 @@ void View::_change_screen(const game::Game& game)
     constexpr bn::fixed dimmed = 0.6;
     const bool dim = game.screen == game::Screen::paused || game.screen == game::Screen::ending;
     bn::bg_palettes::set_fade(bn::color(0, 0, 0), dim ? dimmed : clear);
+
+    if(_stage)
+    {
+        _stage->fade(dim ? dimmed : clear);
+    }
+
     _write(game);
 }
 
