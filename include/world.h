@@ -40,6 +40,8 @@ constexpr int death_frames = 100;
 constexpr int enemy_speed = 128;                   // 60 px/s in the original
 constexpr int zombie_hit_points = 84;              // of skeletons, too
 constexpr int slimelet_hit_points = 28;
+constexpr int ratling_hit_points = 28;
+constexpr int ratling_speed = 256;                 // 120 px/s in the original
 constexpr int mage_interval = 120;
 constexpr int mage_jitter = 18;
 constexpr int mage_shot_speed = 384;               // 180 px/s in the original
@@ -72,7 +74,12 @@ constexpr int boss_dying_frames = 60;
 constexpr int boss_shot_speed = 341;
 constexpr int boss_shot_range = 160 * unit;
 constexpr int boss_glob_count = 5;
-constexpr int max_slimelets = 4;
+constexpr int max_helpers = 4;                     // slimelets or ratlings alive
+constexpr int rat_hit_points = 1400;
+constexpr int rat_speed = 235;                     // 110 px/s in the original
+constexpr int rat_run_min = 120;                   // it runs so long before it stands and attacks
+constexpr int rat_run_max = 180;
+constexpr int rat_bag_count = 3;
 
 constexpr int fade_frames = 10;
 constexpr int found_frames = 180;
@@ -178,7 +185,7 @@ struct EnemyShot
     int damage = 1;                                // in half hearts
 };
 
-enum class EnemyKind : unsigned char { zombie, warrior, mage, slimelet };
+enum class EnemyKind : unsigned char { zombie, warrior, mage, slimelet, ratling };
 // Yellow is fast, red hits hard, another one stands up after blue
 enum class EnemyColour : unsigned char { none, yellow, red, blue };
 enum class EnemyState : unsigned char { none, entering, chasing, dying };
@@ -224,11 +231,19 @@ struct Cell
     unsigned char ways;
 };
 
+// In the order of the floors
+enum class BossKind : unsigned char { slime, rat };
 enum class BossState : unsigned char { none, fighting, dying };
 enum class BossAttack : unsigned char { burst, ring, globs, summon };
 
+[[nodiscard]] constexpr int hit_points_of(BossKind kind)
+{
+    return kind == BossKind::rat ? rat_hit_points : boss_hit_points;
+}
+
 struct Boss
 {
+    BossKind kind;
     BossState state;
     Vec position;                                  // centre of the body
     int hit_points;
@@ -261,7 +276,7 @@ public:
     [[nodiscard]] bool combat() const;
     [[nodiscard]] DoorState door(Side side) const;
     [[nodiscard]] GAME_FAST bool is_free(const Rect& body) const;
-    [[nodiscard]] int slimelets() const;
+    [[nodiscard]] int helpers() const;             // of the boss, alive
     [[nodiscard]] int fade() const;                // 0 clear to fade_frames black
     [[nodiscard]] int staffs_held() const;
     [[nodiscard]] bool armed() const;              // with a staff in hand, else with the sword
@@ -280,6 +295,8 @@ public:
     Item found;                                    // the last one, named for a while
     int found_left;
     int keys;
+    int level;                                     // which floor of the run this is, from 0
+    int level_left;                                // frames for which its name still shows
     Floor floor;
     Boss boss;
     Enemy enemies[max_enemies];
@@ -322,6 +339,7 @@ private:
     int _next_room;
     Side _next_side;
     bool _resets;                                  // the room, instead of going to the next
+    bool _climbs;                                  // to the next floor
     Vec _arrival;                                  // where and through which door the player came in
     Side _arrived;
     bool _left_door;                               // the one the player came through
@@ -335,6 +353,7 @@ private:
     [[nodiscard]] int _pause(EnemyKind kind);
     void _track_direction(Side direction, bool held);
     void _step_transition();
+    void _enter_floor(int next);
     void _step_player(const Input& input);
     void _step_staffs(const Input& input);
     void _set_staff();

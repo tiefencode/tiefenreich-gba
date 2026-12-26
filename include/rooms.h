@@ -1,6 +1,6 @@
 #pragma once
 
-// Written by tools/convert_rooms.py from the original's levels/depths
+// Written by tools/convert_rooms.py from the original's levels
 
 namespace game
 {
@@ -46,7 +46,7 @@ struct Obstacle
     bool shoot_over;
 };
 
-constexpr Obstacle room_01_obstacles[] = {
+constexpr Obstacle depths_room_01_obstacles[] = {
     { Look::pillar_cross, { 120, 50, 24, 12 }, false },
     { Look::pillar_vine, { 72, 50, 24, 12 }, false },
     { Look::block_moss, { 148, 58, 24, 12 }, true },
@@ -69,7 +69,7 @@ constexpr Obstacle room_01_obstacles[] = {
     { Look::crate, { 68, 94, 18, 12 }, true },
 };
 
-constexpr Obstacle room_02_obstacles[] = {
+constexpr Obstacle depths_room_02_obstacles[] = {
     { Look::column_base, { 224, 122, 20, 12 }, true },
     { Look::column_base, { 44, 50, 20, 12 }, true },
     { Look::column_stump, { 188, 50, 24, 12 }, false },
@@ -91,7 +91,7 @@ constexpr Obstacle room_02_obstacles[] = {
     { Look::barrel, { 168, 122, 16, 12 }, false },
 };
 
-constexpr Obstacle room_03_obstacles[] = {
+constexpr Obstacle depths_room_03_obstacles[] = {
     { Look::wall_broken, { 72, 102, 44, 16 }, false },
     { Look::block_moss, { 36, 98, 24, 12 }, true },
     { Look::sarcophagus, { 232, 118, 48, 16 }, false },
@@ -110,7 +110,7 @@ constexpr Obstacle room_03_obstacles[] = {
     { Look::chest, { 58, 22, 20, 14 }, true },
 };
 
-constexpr Obstacle room_04_obstacles[] = {
+constexpr Obstacle depths_room_04_obstacles[] = {
     { Look::rocks_small, { 76, 94, 16, 8 }, true },
     { Look::wall_niche, { 80, 54, 28, 12 }, false },
     { Look::crate, { 52, 34, 18, 12 }, true },
@@ -128,7 +128,7 @@ constexpr Obstacle room_04_obstacles[] = {
     { Look::ruin_fern, { 208, 90, 28, 12 }, false },
 };
 
-constexpr Obstacle room_05_obstacles[] = {
+constexpr Obstacle depths_room_05_obstacles[] = {
     { Look::rocks_pile, { 140, 114, 24, 12 }, true },
     { Look::rocks_pile, { 204, 106, 24, 12 }, true },
     { Look::wall_broken, { 112, 54, 44, 16 }, false },
@@ -146,7 +146,7 @@ constexpr Obstacle room_05_obstacles[] = {
     { Look::barrel, { 252, 134, 16, 12 }, false },
 };
 
-constexpr Obstacle room_06_obstacles[] = {
+constexpr Obstacle depths_room_06_obstacles[] = {
     { Look::rock_spire, { 256, 130, 28, 12 }, false },
     { Look::block_moss, { 148, 62, 24, 12 }, true },
     { Look::tablet, { 68, 86, 32, 12 }, false },
@@ -164,7 +164,7 @@ constexpr Obstacle room_06_obstacles[] = {
     { Look::ruin_fern, { 40, 42, 28, 12 }, false },
 };
 
-constexpr Obstacle room_07_obstacles[] = {
+constexpr Obstacle depths_room_07_obstacles[] = {
     { Look::column_stump, { 132, 102, 24, 12 }, false },
     { Look::column_stump, { 164, 62, 24, 12 }, false },
     { Look::crate, { 116, 126, 18, 12 }, true },
@@ -184,6 +184,162 @@ constexpr Obstacle room_07_obstacles[] = {
     { Look::chest, { 274, 22, 20, 14 }, true },
 };
 
+constexpr Obstacle cistern_room_01_obstacles[] = {
+    { Look::wall_broken, { 60, 46, 44, 16 }, false },
+    { Look::tablet, { 108, 46, 32, 12 }, false },
+    { Look::wall_niche, { 112, 62, 28, 12 }, false },
+    { Look::ruin_fern, { 112, 78, 28, 12 }, false },
+    { Look::rock_spire, { 112, 98, 28, 12 }, false },
+    { Look::wall_broken, { 216, 122, 44, 16 }, false },
+    { Look::statue_niche, { 180, 70, 32, 12 }, false },
+    { Look::rock_spire, { 180, 106, 28, 12 }, false },
+    { Look::wall_niche, { 180, 122, 28, 12 }, false },
+    { Look::ruin_fern, { 180, 86, 28, 12 }, false },
+    { Look::pots, { 228, 50, 24, 12 }, true },
+    { Look::pots, { 68, 122, 24, 12 }, true },
+    { Look::crate, { 80, 70, 18, 12 }, true },
+    { Look::crate, { 224, 102, 18, 12 }, true },
+    { Look::barrel, { 32, 62, 16, 12 }, false },
+    { Look::barrel, { 268, 106, 16, 12 }, false },
+};
+
+constexpr Obstacle cistern_room_02_obstacles[] = {
+    { Look::sarcophagus, { 136, 86, 48, 16 }, false },
+    { Look::wall_niche, { 132, 74, 28, 12 }, false },
+    { Look::wall_niche, { 160, 74, 28, 12 }, false },
+    { Look::column_base, { 80, 86, 20, 12 }, true },
+    { Look::column_base, { 220, 86, 20, 12 }, true },
+    { Look::crate, { 72, 50, 18, 12 }, true },
+    { Look::crate, { 232, 50, 18, 12 }, true },
+    { Look::crate, { 72, 126, 18, 12 }, true },
+    { Look::crate, { 232, 126, 18, 12 }, true },
+    { Look::barrel, { 112, 50, 16, 12 }, false },
+    { Look::barrel, { 188, 126, 16, 12 }, false },
+};
+
+constexpr Obstacle cistern_room_03_obstacles[] = {
+    { Look::pillar_cross, { 196, 118, 24, 12 }, false },
+    { Look::block_moss, { 164, 118, 24, 12 }, true },
+    { Look::pillar_cross, { 164, 58, 24, 12 }, false },
+    { Look::pillar_cross, { 196, 58, 24, 12 }, false },
+    { Look::pillar_cross, { 132, 58, 24, 12 }, false },
+    { Look::pillar_cross, { 100, 58, 24, 12 }, false },
+    { Look::pillar_cross, { 132, 118, 24, 12 }, false },
+    { Look::pillar_cross, { 100, 118, 24, 12 }, false },
+    { Look::crate, { 96, 74, 18, 12 }, true },
+    { Look::crate, { 96, 90, 18, 12 }, true },
+    { Look::crate, { 96, 106, 18, 12 }, true },
+    { Look::pots, { 64, 50, 24, 12 }, true },
+    { Look::rocks_pile, { 228, 106, 24, 12 }, true },
+    { Look::crate, { 256, 54, 18, 12 }, true },
+    { Look::crate, { 232, 54, 18, 12 }, true },
+    { Look::barrel, { 248, 26, 16, 12 }, false },
+    { Look::barrel, { 276, 26, 16, 12 }, false },
+    { Look::chest, { 38, 127, 20, 14 }, true },
+};
+
+constexpr Obstacle cistern_room_04_obstacles[] = {
+    { Look::tablet, { 176, 46, 32, 12 }, false },
+    { Look::wall_broken, { 212, 46, 44, 16 }, false },
+    { Look::arch, { 176, 62, 32, 12 }, false },
+    { Look::statue_niche, { 176, 78, 32, 12 }, false },
+    { Look::tablet, { 176, 98, 32, 12 }, false },
+    { Look::arch, { 112, 126, 32, 12 }, false },
+    { Look::wall_broken, { 64, 122, 44, 16 }, false },
+    { Look::tablet, { 112, 110, 32, 12 }, false },
+    { Look::arch, { 112, 94, 32, 12 }, false },
+    { Look::statue_niche, { 112, 74, 32, 12 }, false },
+    { Look::rocks_small, { 56, 50, 16, 8 }, true },
+    { Look::rocks_small, { 248, 126, 16, 8 }, true },
+    { Look::crate, { 224, 70, 18, 12 }, true },
+    { Look::crate, { 80, 102, 18, 12 }, true },
+    { Look::barrel, { 264, 62, 16, 12 }, false },
+    { Look::barrel, { 36, 110, 16, 12 }, false },
+};
+
+constexpr Obstacle cistern_room_05_obstacles[] = {
+    { Look::tablet, { 100, 86, 32, 12 }, false },
+    { Look::sarcophagus, { 136, 82, 48, 16 }, false },
+    { Look::tablet, { 188, 86, 32, 12 }, false },
+    { Look::pots, { 76, 50, 24, 12 }, true },
+    { Look::pots, { 220, 118, 24, 12 }, true },
+    { Look::crate, { 52, 86, 18, 12 }, true },
+    { Look::crate, { 252, 86, 18, 12 }, true },
+    { Look::barrel, { 116, 122, 16, 12 }, false },
+    { Look::barrel, { 184, 54, 16, 12 }, false },
+};
+
+constexpr Obstacle cistern_room_06_obstacles[] = {
+    { Look::pillar_cross, { 100, 22, 24, 12 }, false },
+    { Look::pillar_vine, { 100, 38, 24, 12 }, false },
+    { Look::column_stump, { 100, 54, 24, 12 }, false },
+    { Look::crate, { 104, 70, 18, 12 }, true },
+    { Look::crate, { 104, 90, 18, 12 }, true },
+    { Look::block_overgrown, { 100, 106, 24, 12 }, false },
+    { Look::pillar_cross, { 100, 122, 24, 12 }, false },
+    { Look::pots, { 220, 54, 24, 12 }, true },
+    { Look::column_base, { 236, 118, 20, 12 }, true },
+    { Look::barrel, { 196, 54, 16, 12 }, false },
+    { Look::barrel, { 196, 118, 16, 12 }, false },
+    { Look::crate, { 260, 50, 18, 12 }, true },
+    { Look::crate, { 56, 118, 18, 12 }, true },
+    { Look::barrel, { 56, 62, 16, 12 }, false },
+};
+
+constexpr Obstacle cistern_room_07_obstacles[] = {
+    { Look::wall_broken, { 52, 54, 44, 16 }, false },
+    { Look::wall_broken, { 224, 54, 44, 16 }, false },
+    { Look::statue_niche, { 112, 86, 32, 12 }, false },
+    { Look::statue_niche, { 176, 86, 32, 12 }, false },
+    { Look::wall_broken, { 52, 118, 44, 16 }, false },
+    { Look::wall_broken, { 224, 118, 44, 16 }, false },
+    { Look::rocks_small, { 152, 62, 16, 8 }, true },
+    { Look::rocks_small, { 152, 114, 16, 8 }, true },
+    { Look::crate, { 88, 34, 18, 12 }, true },
+    { Look::crate, { 216, 138, 18, 12 }, true },
+    { Look::barrel, { 28, 50, 16, 12 }, false },
+    { Look::barrel, { 272, 126, 16, 12 }, false },
+};
+
+constexpr Obstacle cistern_room_08_obstacles[] = {
+    { Look::statue_niche, { 124, 70, 32, 12 }, false },
+    { Look::block_stack, { 160, 66, 36, 16 }, false },
+    { Look::arch, { 116, 90, 32, 12 }, false },
+    { Look::tablet, { 152, 90, 32, 12 }, false },
+    { Look::wall_niche, { 188, 90, 28, 12 }, false },
+    { Look::wall_niche, { 136, 110, 28, 12 }, false },
+    { Look::ruin_fern, { 168, 110, 28, 12 }, false },
+    { Look::rocks_small, { 84, 90, 16, 8 }, true },
+    { Look::rocks_small, { 228, 74, 16, 8 }, true },
+    { Look::crate, { 92, 46, 18, 12 }, true },
+    { Look::crate, { 212, 122, 18, 12 }, true },
+    { Look::crate, { 80, 126, 18, 12 }, true },
+    { Look::barrel, { 212, 46, 16, 12 }, false },
+    { Look::barrel, { 252, 110, 16, 12 }, false },
+    { Look::chest, { 34, 33, 20, 14 }, true },
+};
+
+constexpr Obstacle cistern_room_09_obstacles[] = {
+    { Look::wall_broken, { 136, 74, 44, 16 }, false },
+    { Look::sarcophagus, { 136, 90, 48, 16 }, false },
+    { Look::block_moss, { 72, 78, 24, 12 }, true },
+    { Look::block_moss, { 224, 78, 24, 12 }, true },
+    { Look::crate, { 88, 46, 18, 12 }, true },
+    { Look::crate, { 216, 46, 18, 12 }, true },
+    { Look::crate, { 88, 122, 18, 12 }, true },
+    { Look::crate, { 216, 122, 18, 12 }, true },
+    { Look::barrel, { 120, 50, 16, 12 }, false },
+    { Look::barrel, { 180, 118, 16, 12 }, false },
+    { Look::block_moss, { 72, 94, 24, 12 }, true },
+    { Look::block_moss, { 224, 94, 24, 12 }, true },
+    { Look::crate, { 64, 46, 18, 12 }, true },
+    { Look::crate, { 240, 46, 18, 12 }, true },
+    { Look::crate, { 64, 122, 18, 12 }, true },
+    { Look::crate, { 240, 122, 18, 12 }, true },
+    { Look::barrel, { 180, 50, 16, 12 }, false },
+    { Look::barrel, { 120, 118, 16, 12 }, false },
+};
+
 struct RoomLayout
 {
     const Obstacle* obstacles;
@@ -191,17 +347,29 @@ struct RoomLayout
     int enemies;
     int chest;                                     // the obstacle that is one, -1 for none
     bool item;
+    int level;                                     // the floor it belongs to
 };
 
+constexpr int level_count = 2;
+
 constexpr RoomLayout room_layouts[] = {
-    { room_01_obstacles, 20, 2, -1, false },
-    { room_02_obstacles, 19, 2, -1, false },
-    { room_03_obstacles, 16, 2, 15, false },
-    { room_04_obstacles, 15, 3, -1, false },
-    { room_05_obstacles, 15, 2, -1, true },
-    { room_06_obstacles, 15, 2, -1, true },
-    { room_07_obstacles, 17, 3, 16, false },
-    { nullptr, 0, 0, -1, false },
+    { depths_room_01_obstacles, 20, 2, -1, false, 0 },
+    { depths_room_02_obstacles, 19, 2, -1, false, 0 },
+    { depths_room_03_obstacles, 16, 2, 15, false, 0 },
+    { depths_room_04_obstacles, 15, 3, -1, false, 0 },
+    { depths_room_05_obstacles, 15, 2, -1, true, 0 },
+    { depths_room_06_obstacles, 15, 2, -1, true, 0 },
+    { depths_room_07_obstacles, 17, 3, 16, false, 0 },
+    { cistern_room_01_obstacles, 16, 2, -1, false, 1 },
+    { cistern_room_02_obstacles, 11, 2, -1, false, 1 },
+    { cistern_room_03_obstacles, 18, 2, 17, false, 1 },
+    { cistern_room_04_obstacles, 16, 2, -1, true, 1 },
+    { cistern_room_05_obstacles, 9, 2, -1, false, 1 },
+    { cistern_room_06_obstacles, 14, 2, -1, true, 1 },
+    { cistern_room_07_obstacles, 12, 3, -1, false, 1 },
+    { cistern_room_08_obstacles, 15, 2, 14, false, 1 },
+    { cistern_room_09_obstacles, 18, 2, -1, false, 1 },
+    { nullptr, 0, 0, -1, false, 2 },
 };
 
 constexpr int max_obstacles = 20;

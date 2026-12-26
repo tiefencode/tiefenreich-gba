@@ -140,7 +140,7 @@ constexpr int left_room = 4;
     world.shots[0] = Shot();
     world.shots[0].alive = true;
     world.shots[0].position = position;
-    world.shots[0].damage = boss_hit_points;
+    world.shots[0].damage = rat_hit_points;
 }
 
 // Walks up to a door and back and waits for the countdown, which starts a waiting wave there

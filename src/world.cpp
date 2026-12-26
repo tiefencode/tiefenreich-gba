@@ -490,7 +490,9 @@ void World::start(unsigned seed)
     found_left = 0;
     stats = stats_of(items);
     finished = false;
-    lay_out(floor, _random);
+    level = 0;
+    level_left = 0;
+    lay_out(floor, level, _random);
 
     for(Room& place : floor.rooms)
     {
@@ -686,7 +688,7 @@ bool World::is_free(const Rect& body) const
     return ! hits_obstacle(obstacles, layout().obstacle_count, body, false);
 }
 
-int World::slimelets() const
+int World::helpers() const
 {
     int count = 0;
 
@@ -2192,7 +2194,7 @@ void World::_step_boss()
         {
             boss.clock = boss_attack_interval;
             boss.attacking = boss_attack_frames;
-            boss.attack = BossAttack(_random.draw(slimelets() < max_slimelets ? 4 : 3));
+            boss.attack = BossAttack(_random.draw(helpers() < max_helpers ? 4 : 3));
         }
     }
 
@@ -2251,7 +2253,7 @@ void World::_boss_attack()
         constexpr Vec spots[] = { { -28, 0 }, { 28, 0 }, { 0, 20 } };
         const int count = 1 + _random.draw(3);
 
-        for(int i = 0; i < count && slimelets() < max_slimelets; ++i)
+        for(int i = 0; i < count && helpers() < max_helpers; ++i)
         {
             const Vec spot = { limited(boss.position.x + spots[i].x * unit, near_x * unit, far_x * unit),
                                limited(boss.position.y + spots[i].y * unit, near_y * unit, far_y * unit) };

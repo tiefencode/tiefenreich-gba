@@ -983,11 +983,11 @@ static void test_the_boss_closes_the_door_and_fights()
         if(world.boss.attacking) seen[int(world.boss.attack)] = true;
         const int shots = alive(world.enemy_shots);
         most_shots = shots > most_shots ? shots : most_shots;
-        most_slimelets = world.slimelets() > most_slimelets ? world.slimelets() : most_slimelets;
+        most_slimelets = world.helpers() > most_slimelets ? world.helpers() : most_slimelets;
     }
     for(bool attack : seen) CHECK(attack);
     CHECK(most_shots >= 16);
-    CHECK(most_slimelets > 0 && most_slimelets <= max_slimelets);
+    CHECK(most_slimelets > 0 && most_slimelets <= max_helpers);
 }
 
 static void test_the_boss_attacks_at_a_fixed_interval()
@@ -1047,7 +1047,7 @@ static void test_every_boss_attack_has_its_size()
             break;
         default:
             CHECK(shots == 0);
-            CHECK(world.slimelets() >= 1 && world.slimelets() <= 3);
+            CHECK(world.helpers() >= 1 && world.helpers() <= 3);
         }
         CHECK(shouts == (world.boss.attack != BossAttack::summon));
     }
@@ -1106,16 +1106,17 @@ static void test_shots_do_not_push_the_boss()
 static void test_the_boss_takes_its_slimelets_and_shots_along()
 {
     World world = boss_fight();
-    CHECK(run_until(world, 60 * boss_attack_interval, "", [&]{ return world.slimelets() > 0; }));
+    CHECK(run_until(world, 60 * boss_attack_interval, "", [&]{ return world.helpers() > 0; }));
     world.enemy_shots[0].alive = true;
     world.enemy_shots[0].left = 100;
     put_deadly_shot(world, world.boss.position);
     world.step(Input());
     CHECK(world.boss.state == BossState::dying);
     CHECK(world.events & event_boss_dies);
-    CHECK(world.slimelets() == 0);
+    CHECK(world.helpers() == 0);
     CHECK(alive(world.enemy_shots) == 0);
     CHECK(world.door(Side::up) == DoorState::exit);
+    world.level = level_count - 1;
     world.player.position = at(160, 30);
     CHECK(run_until(world, 200, "u", [&]{ return world.finished; }));
 }
@@ -1140,7 +1141,7 @@ static void test_death_starts_a_new_run()
     CHECK(world.room == start_room);
     CHECK(world.keys == 1 && ! world.items && ! world.stats.fans);
     CHECK(world.staffs_owned == 1);
-    CHECK(! world.floor.rooms[boss_room].cleared);
+    CHECK(! world.floor.rooms[world.floor.boss].cleared);
     CHECK(world.player.half_hearts == player_half_hearts);
 }
 
@@ -1269,7 +1270,7 @@ static void test_the_boss_and_the_returning_staff_are_heard_on_the_way_in()
     world.step(Input());
     world.staffs[0].standing = true;
     world.events = 0;
-    world.enter(boss_room, Side::left);
+    world.enter(world.floor.boss, Side::left);
     CHECK(world.events & event_boss_appears);
     CHECK(world.events & event_pickup);
 }

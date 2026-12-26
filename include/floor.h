@@ -60,19 +60,20 @@ constexpr int layout_count = sizeof(room_layouts) / sizeof(room_layouts[0]);
 constexpr int start_layout = 0;
 constexpr int boss_layout = layout_count - 1;
 
-constexpr int room_count = 10;
+constexpr int room_count = 10;                     // of the largest floor
 constexpr int start_room = 0;
-constexpr int boss_room = 7;
 constexpr int floor_width = 6;
 constexpr int floor_height = 4;
 
 struct Floor
 {
     Room rooms[room_count];
+    int count;                                     // of its rooms, the others are unused
+    int boss;                                      // the boss room
     Side exit;                                     // of the boss room
 };
 
-// Lays out a floor by the original's rules
-void lay_out(Floor& floor, Random& random);
+// Lays out the floor of a level by the original's rules
+void lay_out(Floor& floor, int level, Random& random);
 
 }

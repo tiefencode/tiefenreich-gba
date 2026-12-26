@@ -7,6 +7,8 @@ namespace
 {
     enum class Spot { any, dead_end, farthest_dead_end };
 
+    constexpr int kind_rooms = 2;                  // with a chest and without one on a later floor
+
     [[nodiscard]] int room_at(const Floor& floor, int count, int x, int y)
     {
         for(int i = 0; i < count; ++i)
@@ -87,7 +89,7 @@ namespace
                 }
 
                 const RoomLayout& beside = room_layouts[floor.rooms[neighbour].layout];
-                const bool dead_end = neighbours == 1 && ! beside.item && neighbour != boss_room;
+                const bool dead_end = neighbours == 1 && ! beside.item && neighbour != floor.boss;
 
                 if(! neighbours || (spot != Spot::any && ! dead_end))
                 {
@@ -117,29 +119,98 @@ namespace
         return found;
     }
 
-    [[nodiscard]] bool try_to_lay_out(Floor& floor, Random& random)
+    // Moves so many drawn by chance to the front
+    void draw_first(int* layouts, int count, int drawn, Random& random)
     {
-        int regular[] = { 1, 2, 3, 6, random.draw(2) ? 2 : 6, random.draw(2) ? 1 : 3 };
-        constexpr int regular_count = sizeof(regular) / sizeof(regular[0]);
-        int count = 1;
-        bool fits = true;
-
-        for(int i = regular_count - 1; i >= 0; --i)
+        for(int i = 0; i < drawn; ++i)
         {
-            const int drawn = random.draw(i + 1);
-            const int layout = regular[drawn];
-            regular[drawn] = regular[i];
-            fits = fits && add(floor, count, layout, Spot::any, random);
+            const int from = i + random.draw(count - i);
+            const int layout = layouts[from];
+            layouts[from] = layouts[i];
+            layouts[i] = layout;
+        }
+    }
+
+    [[nodiscard]] bool try_to_lay_out(Floor& floor, int level, Random& random)
+    {
+        int start = -1;
+        int items[layout_count];
+        int item_rooms = 0;
+        int chests[layout_count];
+        int chest_rooms = 0;
+        int others[layout_count];
+        int other_rooms = 0;
+
+        for(int i = 0; i < boss_layout; ++i)
+        {
+            const RoomLayout& layout = room_layouts[i];
+
+            if(layout.level != level)
+            {
+                continue;
+            }
+
+            if(start < 0)
+            {
+                start = i;
+            }
+            else if(layout.item)
+            {
+                items[item_rooms++] = i;
+            }
+            else if(layout.chest >= 0)
+            {
+                chests[chest_rooms++] = i;
+            }
+            else
+            {
+                others[other_rooms++] = i;
+            }
         }
 
-        fits = fits && add(floor, count, boss_layout, Spot::farthest_dead_end, random);
+        int regular[room_count];
+        int regular_count = 0;
 
-        for(int layout = 0; layout < layout_count; ++layout)
+        if(level)
         {
-            if(room_layouts[layout].item)
-            {
-                fits = fits && add(floor, count, layout, Spot::dead_end, random);
-            }
+            draw_first(chests, chest_rooms, kind_rooms, random);
+            draw_first(others, other_rooms, kind_rooms, random);
+            chest_rooms = kind_rooms;
+            other_rooms = kind_rooms;
+        }
+        else
+        {
+            // The Depths have too few rooms, so two of them come twice
+            regular[regular_count++] = chests[random.draw(chest_rooms)];
+            regular[regular_count++] = others[random.draw(other_rooms)];
+        }
+
+        for(int i = 0; i < chest_rooms; ++i)
+        {
+            regular[regular_count++] = chests[i];
+        }
+
+        for(int i = 0; i < other_rooms; ++i)
+        {
+            regular[regular_count++] = others[i];
+        }
+
+        draw_first(regular, regular_count, regular_count, random);
+        floor.rooms[start_room].layout = start;
+        floor.boss = regular_count + 1;
+        floor.count = 1;
+        bool fits = true;
+
+        for(int i = 0; i < regular_count; ++i)
+        {
+            fits = fits && add(floor, floor.count, regular[i], Spot::any, random);
+        }
+
+        fits = fits && add(floor, floor.count, boss_layout, Spot::farthest_dead_end, random);
+
+        for(int i = 0; i < item_rooms; ++i)
+        {
+            fits = fits && add(floor, floor.count, items[i], Spot::dead_end, random);
         }
 
         return fits;
@@ -165,27 +236,37 @@ Vec outwards(Side side)
     return directions[int(side)];
 }
 
-void lay_out(Floor& floor, Random& random)
+void lay_out(Floor& floor, int level, Random& random)
 {
     do
     {
         floor = Floor();
     }
-    while(! try_to_lay_out(floor, random));
+    while(! try_to_lay_out(floor, level, random));
 
     int exits = 0;
 
     for(int i = 0; i < room_count; ++i)
     {
         Room& room = floor.rooms[i];
+
+        if(i >= floor.count)
+        {
+            for(int& next : room.next)
+            {
+                next = -1;
+            }
+            continue;
+        }
+
         room.locked = room_layouts[room.layout].item;
 
         for(int side = 0; side < 4; ++side)
         {
             const Vec out = outwards(Side(side));
-            room.next[side] = room_at(floor, room_count, room.x + out.x, room.y + out.y);
+            room.next[side] = room_at(floor, floor.count, room.x + out.x, room.y + out.y);
 
-            if(i == boss_room && room.next[side] < 0 && ! random.draw(++exits))
+            if(i == floor.boss && room.next[side] < 0 && ! random.draw(++exits))
             {
                 floor.exit = Side(side);
             }

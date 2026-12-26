@@ -34,7 +34,7 @@ static int count_loot(const World& world, PickupKind kind)
 
 // --- floor
 
-static void test_every_floor_holds_the_originals_rooms()
+static void test_the_depths_hold_the_originals_rooms()
 {
     for(unsigned seed = 1; seed <= seeds; ++seed)
     {
@@ -42,11 +42,13 @@ static void test_every_floor_holds_the_originals_rooms()
         int seen[layout_count] = {};
         for(const Room& room : world.floor.rooms) ++seen[room.layout];
         CHECK(world.floor.rooms[start_room].layout == start_layout && seen[start_layout] == 1);
-        CHECK(world.floor.rooms[boss_room].layout == boss_layout && seen[boss_layout] == 1);
+        CHECK(world.floor.count == room_count);
+        CHECK(world.floor.rooms[world.floor.boss].layout == boss_layout && seen[boss_layout] == 1);
         int items = 0;
         int chests = 0;
         for(int layout = start_layout + 1; layout < boss_layout; ++layout)
         {
+            if(room_layouts[layout].level) { CHECK(! seen[layout]); continue; }
             CHECK(seen[layout] == 1 || (seen[layout] == 2 && ! room_layouts[layout].item));
             items += room_layouts[layout].item ? seen[layout] : 0;
             chests += room_layouts[layout].chest >= 0 ? seen[layout] : 0;
@@ -56,20 +58,57 @@ static void test_every_floor_holds_the_originals_rooms()
     }
 }
 
+static void test_every_other_floor_holds_eight_different_rooms_of_its_own()
+{
+    for(int level = 1; level < level_count; ++level)
+    {
+        int seen[layout_count] = {};
+        for(unsigned seed = 1; seed <= seeds; ++seed)
+        {
+            Floor floor;
+            Random random(seed);
+            lay_out(floor, level, random);
+            CHECK(floor.count == 8);
+            int items = 0;
+            int chests = 0;
+            unsigned here = 0;
+            for(int i = 0; i < floor.count; ++i)
+            {
+                const int layout = floor.rooms[i].layout;
+                CHECK(! (here & 1u << layout));
+                here |= 1u << layout;
+                ++seen[layout];
+                CHECK((i == floor.boss) == (layout == boss_layout));
+                CHECK(i == floor.boss || room_layouts[layout].level == level);
+                items += room_layouts[layout].item;
+                chests += room_layouts[layout].chest >= 0;
+            }
+            // Every run starts in the same room
+            CHECK(seen[floor.rooms[start_room].layout] == int(seed));
+            CHECK(items == 2);
+            CHECK(chests == 2);
+        }
+        // Every room of the floor comes up in some run
+        for(int layout = 0; layout < layout_count; ++layout) CHECK(room_layouts[layout].level != level || seen[layout]);
+    }
+}
+
 static void test_every_floor_hangs_together()
 {
-    for(unsigned seed = 1; seed <= seeds; ++seed)
+    for(unsigned seed = 1; seed <= unsigned(seeds * level_count); ++seed)
     {
-        const World world(seed);
-        const Floor& floor = world.floor;
-        int distance[room_count];
+        Floor floor;
+        Random random(seed);
+        lay_out(floor, int(seed) % level_count, random);
+        const int room_count = floor.count;
+        const int boss_room = floor.boss;
+        int distance[game::room_count];
         for(int i = 0; i < room_count; ++i) distance[i] = i == start_room ? 0 : 1000;
         for(int round = 0; round < room_count; ++round)
         {
-            for(const Room& room : floor.rooms)
+            for(int own = 0; own < room_count; ++own)
             {
-                const int own = int(&room - floor.rooms);
-                for(int next : room.next)
+                for(int next : floor.rooms[own].next)
                 {
                     if(next >= 0 && distance[next] > distance[own] + 1) distance[next] = distance[own] + 1;
                 }
@@ -103,8 +142,9 @@ static void test_every_floor_hangs_together()
         for(int next : boss.next) neighbours += next >= 0;
         CHECK(neighbours == 1);
         CHECK(boss.next[int(floor.exit)] < 0);
-        for(const Room& room : floor.rooms)
+        for(int i = 0; i < room_count; ++i)
         {
+            const Room& room = floor.rooms[i];
             const bool item = room_layouts[room.layout].item;
             int doors = 0;
             for(int next : room.next)
@@ -115,7 +155,7 @@ static void test_every_floor_hangs_together()
             CHECK(! item || doors == 1);
             CHECK(room.locked == item);
             // A dead end is nowhere farther away than the boss
-            CHECK(doors > 1 || distance[&room - floor.rooms] <= distance[boss_room]);
+            CHECK(doors > 1 || distance[i] <= distance[boss_room]);
         }
     }
 }
@@ -350,7 +390,7 @@ static void test_chests_and_locked_doors_open_at_any_speed()
 
 static void test_chests_hold_what_their_kind_promises()
 {
-    int empty = 0, items[2] = {}, pairs = 0;
+    int empty = 0, pairs = 0;
     for(unsigned seed = 1; seed <= 300; ++seed)
     {
         for(Chest chest : { Chest::closed, Chest::locked })
@@ -360,19 +400,15 @@ static void test_chests_hold_what_their_kind_promises()
             world.keys = 1;
             run(world, 1);
             const int found = 3 - count_loot(world, PickupKind::none);
-            const int item = count_loot(world, PickupKind::item);
             CHECK(! locked || found);
-            CHECK(item <= 1 && (! item || found == 1));
+            CHECK(! count_loot(world, PickupKind::item));
             CHECK(found <= (locked ? 2 : 1));
             empty += ! locked && ! found;
             pairs += found == 2;
-            items[locked] += item;
         }
     }
     CHECK(empty > 30 && empty < 100);
     CHECK(pairs > 30);
-    CHECK(items[0] > 3 && items[0] < 40);
-    CHECK(items[1] > 60 && items[1] < 140);
 }
 
 static void test_chests_and_their_contents_can_be_reached()
@@ -806,7 +842,8 @@ static void test_all_staffs_come_along_to_the_next_room()
 
 int main()
 {
-    test_every_floor_holds_the_originals_rooms();
+    test_the_depths_hold_the_originals_rooms();
+    test_every_other_floor_holds_eight_different_rooms_of_its_own();
     test_every_floor_hangs_together();
     test_floors_differ();
     test_the_first_room_has_a_wave_like_any_other();
