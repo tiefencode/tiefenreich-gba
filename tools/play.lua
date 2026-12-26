@@ -296,11 +296,11 @@ local function on_frame()
         quick_count = quick_count + 1
     end
     if quick > 0 then
-        local keys = { START, UP, A, DOWN, DOWN, B, START }
+        local keys = { START, UP, A, UP, UP, LEFT, B, START }
         mask = quick % 4 < 2 and 1 << keys[quick // 4 + 1] or 0
         -- An item's text comes back as the menu goes
-        if quick == 24 then emu:write32(game + at.found_left, 120) end
-        quick = quick < 27 and quick + 1 or 0
+        if quick == 28 then emu:write32(game + at.found_left, 120) end
+        quick = quick < 31 and quick + 1 or 0
     elseif (screen == 1 and pause_frame < 5 and rooms_cleared() >= 4) or screen == 2 or screen == 3 then
         -- Pause in the middle of the run, look at the map, go back and reset the room
         pause_frame = pause_frame + 1

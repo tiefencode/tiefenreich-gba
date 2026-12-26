@@ -41,16 +41,20 @@ A native GBA demake for a physical small run of 10 to 25 cartridges.
 ## Debug menu
 
 - **DEBUG-1** The pause of every build but the cartridge's shall lead to a debug
-  menu with three commands: boss room, kill all enemies, choose a floor. Each
-  closes the pause and does nothing while the screen fades or the player dies.
-  Its last entry and B lead back to the pause.
+  menu with four commands: boss room, kill all enemies, choose a floor, choose an
+  item. Each closes the pause and does nothing while the screen fades or the
+  player dies. Its last entry and B lead back to the pause.
 - **DEBUG-2** The boss room shall be entered as through its door, also from the
   well.
 - **DEBUG-3** Killing all enemies shall end the room's fight as if won: those
   still to come, the boss, and no other after a blue one.
 - **DEBUG-4** Each floor of the game shall be offered by its number, chosen with left
   and right, and laid out anew. The player keeps hearts, items, keys and staffs.
-- **DEBUG-5** `make cartridge` shall build `tiefenreich-gba-cartridge.gba`
+- **DEBUG-5** Every item shall be offered by its name in alphabetical order,
+  chosen with left and right, and laid down in the middle of the room or on the
+  free place nearest to it, not in the well. It replaces an
+  item that lies in the room.
+- **DEBUG-6** `make cartridge` shall build `tiefenreich-gba-cartridge.gba`
   without the debug menu.
 
 ## Stage 1

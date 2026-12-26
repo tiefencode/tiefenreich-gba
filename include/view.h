@@ -76,6 +76,7 @@ private:
     game::Screen _screen = game::Screen::playing;
     int _choice = 0;
     int _chosen_level = 0;
+    int _chosen_item = 0;
     int _picture = 0;                              // of the story
     int _clock = 0;
     bn::random _random;

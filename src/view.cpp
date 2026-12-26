@@ -452,11 +452,14 @@ void View::update(const game::Game& game)
     {
         _change_screen(game);
     }
-    else if(game.choice != _choice || game.chosen_level != _chosen_level)
+    else if(game.choice != _choice || game.chosen_level != _chosen_level || game.chosen_item != _chosen_item)
     {
-        const bool same_page = (game.choice >= game::choice_boss) == (_choice >= game::choice_boss);
+        // The item's name shows only while its line is chosen
+        const bool same_text = (game.choice >= game::choice_boss) == (_choice >= game::choice_boss) &&
+                               (game.choice == game::choice_item) == (_choice == game::choice_item) &&
+                               game.chosen_level == _chosen_level && game.chosen_item == _chosen_item;
 
-        if(same_page && game.chosen_level == _chosen_level)
+        if(same_text)
         {
             _choice = game.choice;
             _mark(_choice);
@@ -643,9 +646,11 @@ void View::_write_menu(const game::Game& game)
     bn::string<16> floor("Etage ");
     floor += bn::to_string<2>(game.chosen_level + 1);
 
+    const bn::string_view item = game.choice == game::choice_item ?
+                item_looks[int(game::items_by_name[game.chosen_item])].name : bn::string_view("Item wählen");
     const bn::string_view pause_lines[] = { "Weiter", "Karte", "Raum zurücksetzen", "Zum Titel", "Debug" };
-    const bn::string_view debug_lines[] = { "Bossraum", "Alle töten", floor, "Zurück" };
-    const int count = debug ? 4 : game::debug_menu ? 5 : 4;
+    const bn::string_view debug_lines[] = { "Bossraum", "Alle töten", floor, item, "Zurück" };
+    const int count = game::debug_menu ? 5 : 4;
     _text.generate(0, menu_top - 28, debug ? "DEBUG" : "PAUSE", _text_sprites);
 
     for(int i = 0; i < count; ++i)
@@ -664,7 +669,7 @@ void View::_write_menu(const game::Game& game)
 void View::_mark(int choice)
 {
     const int line = choice < game::choice_boss ? choice : choice - game::choice_boss;
-    const bool outwards = choice == game::choice_floor;
+    const bool outwards = choice == game::choice_floor || choice == game::choice_item;
     const int side = _menu_widths[line] / 2;
     constexpr int gap = 6;
     constexpr int mark_width = 6;
@@ -677,6 +682,7 @@ void View::_write(const game::Game& game)
 {
     _choice = game.choice;
     _chosen_level = game.chosen_level;
+    _chosen_item = game.chosen_item;
     _text_sprites.clear();
     _marks.clear();
     _map_sprites.clear();
