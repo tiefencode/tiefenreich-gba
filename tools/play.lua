@@ -274,6 +274,14 @@ local function on_frame()
     if frame == resumed + 40 then shot("reset") end
     if int(at.found_left) == 100 then shot("named" .. frame) end
     local screen, mask = emu:read8(game + at.screen), 0
+    rom_size = rom_size or emu:romSize()
+    if emu:romSize() ~= rom_size then
+        -- Somebody opened another ROM in this emulator, which is theirs now
+        over = true
+        emu:setKeys(0)
+        io.open(dir .. "taken", "w"):close()
+        return finish("another ROM was opened in this emulator")
+    end
     local level = int(at.level)
     if burst_bags and frame == burst_bags + 12 then shot("bags") end
     if screen == 1 and not over_once and level ~= last_level and int(at.transition) == 0 and emu:read8(game + at.in_well) == 0 then
