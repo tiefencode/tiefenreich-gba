@@ -393,6 +393,11 @@ local function on_frame()
                 -- Summon until four ratlings live, then bags among them
                 emu:write32(game + at.boss_hit_points, 1400)
                 if int(at.boss_attacking) > 17 then emu:write8(game + at.boss_attack, count >= 4 and 2 or 3) end
+                if int(at.boss_attacking) == 18 then
+                    -- Away from the rat, so the bags are seen flying
+                    emu:write32(game + at.player, (px(at.boss_position) < 160 and 250 or 70) * 256)
+                    emu:write32(game + at.player + 4, 110 * 256)
+                end
                 if int(at.boss_attacking) == 10 and emu:read8(game + at.boss_attack) == 2 and count >= 4 then
                     seen_bags = true
                     burst_bags = frame
