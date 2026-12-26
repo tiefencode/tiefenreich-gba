@@ -249,7 +249,7 @@ local places, at_room, burst, resumed = {}, -1, -100, -100
 local helped = 0
 local stood, last_x, last_y = 0, 0, 0
 local last_missed, last_events = 0, 0
--- The worst cases of the acceptance, forced or waited for: a blue wave of five with a mage, four slimelets with a ring, the fullest pause
+-- The worst cases of the acceptance, forced or waited for: a blue wave of three with a mage, four slimelets with a ring, the fullest pause
 local FORCED = 1 << 8 | 1 << 9 | 1 << 10
 local most_enemies, seen_ring, pause_frame = 0, false, 0
 local function on_frame()
@@ -339,12 +339,12 @@ local function on_frame()
         emu:write32(game + at.stats + at.fire_interval, 48)
         emu:write32(game + at.stats + at.range, 140 * 256)
         emu:write8(game + at.stats + at.fans, 1)
-        if count >= 4 then shot("wave" .. room) end
+        if count >= 3 then shot("wave" .. room) end
         if count > most_enemies then most_enemies = count end
-        if int(at.wave_left) == 5 then
-            emu:write32(game + at.mage, 4)
+        if int(at.wave_left) == 3 then
+            emu:write32(game + at.mage, 2)
             emu:write8(game + at.colour, 3)
-            emu:write32(game + at.carriers, 31)
+            emu:write32(game + at.carriers, 7)
         end
         if fights_boss and int(at.boss_hit_points) < 800 then shot("boss") end
         local waiting = int(at.wave_left) > 0 and emu:read8(game + at.waiting) == 1

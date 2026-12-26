@@ -18,6 +18,8 @@ MOVED = {("room_02", "barrel", 116, 30): (116, 22), ("room_02", "barrel", 184, 1
 CHEST = (20, 14)
 # The original's start room has none of its own: there the waves of the rooms beside it come in (spec.md, ROOM-1)
 START_ENEMIES = 2
+# How many enemies a wave has here for the original's number: fewer, as the game is harder with the GBA's buttons
+ENEMIES = {2: 2, 3: 2, 5: 3}
 
 
 def main():
@@ -47,7 +49,7 @@ def main():
             x, y = (round(float(v)) // 2 for v in spawn.groups())
             placed.append(("chest", x - CHEST[0] // 2, max(y - CHEST[1] // 2, 22), *CHEST, True))
         count = re.search(r"^enemy_count = (\d+)", text, re.M)
-        rooms.append((room, int(count[1]) if count else START_ENEMIES if room == ROOMS[0] else 0, placed, '"ItemSpawn"' in text))
+        rooms.append((room, ENEMIES[int(count[1])] if count else START_ENEMIES if room == ROOMS[0] else 0, placed, '"ItemSpawn"' in text))
     looks = sorted({o[0] for r in rooms for o in r[2]})
     lines = ["#pragma once", "", "// Written by tools/convert_rooms.py from the original's levels/depths", "",
              "namespace game", "{", "", "struct Rect", "{", "    int x;", "    int y;", "    int w;", "    int h;", "};", "",

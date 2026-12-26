@@ -197,10 +197,10 @@ constexpr RoomLayout room_layouts[] = {
     { room_01_obstacles, 20, 2, -1, false },
     { room_02_obstacles, 19, 2, -1, false },
     { room_03_obstacles, 16, 2, 15, false },
-    { room_04_obstacles, 15, 5, -1, false },
-    { room_05_obstacles, 15, 3, -1, true },
-    { room_06_obstacles, 15, 3, -1, true },
-    { room_07_obstacles, 17, 5, 16, false },
+    { room_04_obstacles, 15, 3, -1, false },
+    { room_05_obstacles, 15, 2, -1, true },
+    { room_06_obstacles, 15, 2, -1, true },
+    { room_07_obstacles, 17, 3, 16, false },
     { nullptr, 0, 0, -1, false },
 };
 

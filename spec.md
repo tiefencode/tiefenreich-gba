@@ -146,7 +146,7 @@ Lengths and speeds are GBA pixels. "New" has no counterpart in the original.
 
 | Value | Stage 1 | Source |
 |---|---|---|
-| Zombies in rooms 01, 02, 03, 04, 05, 06, 07 | 2, 2, 2, 5, 3, 3, 5 | original; room 01 new |
+| Enemies in rooms 01, 02, 03, 04, 05, 06, 07 | 2, 2, 2, 3, 2, 2, 3 | fewer than the original's 5 in rooms 04 and 07 and 3 in rooms 05 and 06, as playing is harder with the GBA's buttons; room 01 new |
 | Time between two entering enemies | 0.6 s | original |
 | Player and staff damage, fire rate | 3.5, 2 shots per s | original |
 | Sword damage, pace, reach | 3.5, one strike in 1.5 s, 22 px | original |
@@ -168,7 +168,7 @@ Lengths and speeds are GBA pixels. "New" has no counterpart in the original.
 
 - The rules run without Butano, and every rule requirement has a host test that
   was red first.
-- No frame is dropped in room 04 with five zombies and the standing staff, nor
+- No frame is dropped in room 04 with its full wave and the standing staff, nor
   in the boss fight with four slimelets and a ring of shots.
 - The ROM stays below 16 MB and uses neither save memory nor a clock.
 - The developer plays one run in mGBA and accepts it. A check on the cartridge
