@@ -49,9 +49,10 @@ Stats stats_of(unsigned items, const Books& books)
         }
     }
 
-    // The original's books and limits: 10 % speed up to twice, 0.75 damage, half a shot more up to six per second
+    // The original's books and limits: 10 % speed up to twice, 0.75 damage, half a shot more up to six per second.
+    // Range ends at the width of the screen, as nothing beyond it shows
     sum.speed = std::min(sum.speed + 10 * books.speed, 200);
-    sum.range = std::min(sum.range + 20 * books.range, 400);
+    sum.range = std::min(sum.range + 20 * books.range, 240);
     sum.damage += 3 * books.damage;
     sum.rate = std::min(sum.rate + books.rate, 12);
 

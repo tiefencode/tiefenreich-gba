@@ -408,10 +408,11 @@ comes filled.
 
 | Value | Stage 2 | Source |
 |---|---|---|
-| Open chest | empty 20 %, item 5 %, otherwise one pickup | original, without consumables |
-| Locked chest | item 33 %, otherwise one or two pickups | original, without consumables |
+| Open chest | empty 20 %, else 60 % a one-use item, else 5 % an item, else one pickup | original |
+| Locked chest | 60 % a one-use item, else 33 % an item, else one or two pickups | original |
 | Pickup in a chest: key, half heart, heart | 46 %, 26 %, 28 % | original, without coins |
-| Room reward: nothing, key, half heart, heart, crystal | 25 %, 20 %, 20 %, 15 %, 20 % | new; about 1.8 crystals a run, about as many as in a run over the original's four floors |
+| Room reward: crystal | 20 % | new; about 1.8 crystals a run, about as many as in a run over the original's four floors |
+| Room reward: nothing, key, half heart, heart, one-use item | 18 %, 21 %, 21 %, 13 %, 7 % | the original's shares of what the crystals leave, without coins |
 | Zombie, skeleton warrior, skeleton mage: hit points, speed | 21, 30 px per s | the original's zombie |
 | Mage shot: pace, speed, range, damage | every 2 s give or take 0.3 s, 90 px per s, 120 px, half a heart | original |
 | Waves with a mage | 50 % | new |
@@ -509,7 +510,7 @@ Madness, which the port does not have.
   chance. They do not count as items found (ITEM-2) and can come again.
 - **USE-4** Heilkräuter shall fill all hearts. At full health R does nothing.
 - **USE-5** Each of the four spell books shall raise its value for the rest of
-  the run, every time one is read, up to the original's limits. The two books
+  the run, every time one is read, up to the limits below. The two books
   that stage 2 had among the items are one-use items now, as in the original.
 - **USE-6** Glaskugel shall turn everything lying in the room into another of
   its kind: items, one-use items, and pickups. Chests stay.
@@ -528,12 +529,11 @@ Madness, which the port does not have.
 | Value | Stage 3 | Source |
 |---|---|---|
 | Title before the story, one picture, the fall | 8 s, 5 s, 7 s | original |
-| Room reward: nothing, one-use item | 15 %, 10 %; all others unchanged | new; nothing was 25 % |
-| Open and locked chest: one-use item | 25 %, taken from the pickups | new; the original has 60 % |
 | Well: middle and radius of its floor | (160, 90), 62 px | original |
 | Well: height of its water on the walls, on the player | 9 px, 6 px | original, about |
 | Spell books: speed, range, damage, fire rate | 10 %, 20 px, 0.75, half a shot per s | original |
-| Limits for speed, range, fire rate | twice, 400 px, 6 shots per s | original |
+| Limits for speed, fire rate | twice, 6 shots per s | original |
+| Limit for range | 240 px, the width of the screen | new; nothing beyond it shows |
 
 ### Stage 3 acceptance
 

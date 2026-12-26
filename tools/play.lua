@@ -380,7 +380,7 @@ local function on_frame()
         emu:write32(game + at.items, int(at.items) | FORCED)
         -- and with every book read to the original's limits
         emu:write32(game + at.stats + at.fire_interval, 20)
-        emu:write32(game + at.stats + at.range, 400 * 256)
+        emu:write32(game + at.stats + at.range, 240 * 256)
         emu:write8(game + at.stats + at.fans, 1)
         if count >= 3 then shot("wave" .. room) end
         fighting = count > 0

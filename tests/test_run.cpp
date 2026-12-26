@@ -253,7 +253,7 @@ static void test_rewards_vary_and_stay_where_they_lie()
     CHECK(! seen[int(PickupKind::item)]);
     int uses = 0;
     for(PickupKind kind : one_use) uses += seen[int(kind)];
-    CHECK(uses > 2 && uses < 25);
+    CHECK(uses && uses < 18);
 }
 
 static void test_a_key_opens_one_item_room_for_good()
@@ -385,11 +385,11 @@ static void test_chests_hold_what_their_kind_promises()
         }
     }
     CHECK(empty > 30 && empty < 100);
-    CHECK(pairs > 30);
-    CHECK(items[0] > 3 && items[0] < 40);
-    CHECK(items[1] > 60 && items[1] < 140);
-    CHECK(uses[0] > 45 && uses[0] < 105 && uses[1] > 45 && uses[1] < 105);
-    for(int count : each) CHECK(count > 10 && count < 45);
+    CHECK(pairs > 20 && pairs < 62);
+    // One-use items come first, items from what they leave
+    CHECK(items[0] < 16 && items[1] > 20 && items[1] < 62);
+    CHECK(uses[0] > 118 && uses[0] < 170 && uses[1] > 154 && uses[1] < 206);
+    for(int count : each) CHECK(count > 30 && count < 82);
 }
 
 static void test_chests_and_their_contents_can_be_reached()
@@ -907,7 +907,7 @@ static void test_a_book_raises_its_value_for_the_run_each_time()
 static void test_books_end_at_the_originals_limits()
 {
     const Stats most = stats_of(0, { 30, 30, 30, 30 });
-    CHECK(most.speed == 2 * base.speed && most.range == 400 * unit && most.fire_interval == 10);
+    CHECK(most.speed == 2 * base.speed && most.range == 240 * unit && most.fire_interval == 10);
     CHECK(most.damage == base.damage + 90);
 }
 

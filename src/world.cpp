@@ -38,15 +38,15 @@ namespace
     constexpr int first_keys = 1;
 
     // Shares in percent, each up to which a draw means it
-    constexpr int reward_key = 20;
-    constexpr int reward_half_heart = 40;
+    constexpr int reward_key = 21;
+    constexpr int reward_half_heart = 42;
     constexpr int reward_heart = 55;
     constexpr int reward_crystal = 75;
-    constexpr int reward_use = 85;
-    constexpr int locked_chest_item = 33;
+    constexpr int reward_use = 82;
+    constexpr int chest_empty = 20;                // drawn one after the other, as in the original
+    constexpr int chest_use = 60;
     constexpr int chest_item = 5;
-    constexpr int chest_use = 25;                  // after the item
-    constexpr int chest_empty = 50;
+    constexpr int locked_chest_item = 33;
     constexpr int chest_key = 46;
     constexpr int chest_half_heart = 72;
     constexpr int carrier = 60;                    // of a wave's colour
@@ -2625,10 +2625,14 @@ void World::_step_chest()
     chest = locked ? Chest::locked_open : Chest::open;
     events |= locked ? event_chest_opens | event_unlock : event_chest_opens;
 
-    const int drawn = _random.draw(100);
-    const bool item = drawn < (locked ? locked_chest_item : chest_item);
-    const bool use = ! item && drawn < (locked ? locked_chest_item : chest_item) + chest_use;
-    const int count = item || use ? 1 : locked ? 1 + _random.draw(2) : drawn < chest_empty ? 0 : 1;
+    if(! locked && _random.draw(100) < chest_empty)
+    {
+        return;
+    }
+
+    const bool use = _random.draw(100) < chest_use;
+    const bool item = ! use && _random.draw(100) < (locked ? locked_chest_item : chest_item);
+    const int count = locked && ! use && ! item ? 1 + _random.draw(2) : 1;
 
     for(int i = 0; i < count; ++i)
     {
