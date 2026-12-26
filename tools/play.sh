@@ -23,10 +23,19 @@ clang++ -std=c++20 -Iinclude tools/offsets.cpp -o build/tests/offsets
     echo "local hurt_sounds = { $(python3 -B tools/sound_ranges.py build-probe player_hurt) }"
     cat tools/play.lua
 } > "$out/run.lua"
-# Only the emulator of this run, never one the developer has open, and also when the run is broken off
-trap 'pkill -f "$out/play.gba" || true' EXIT
+# An emulator of its own: macOS would open the developer's ROM in a running mGBA of the same identity, this one
+player=build/tests/tiefenreich-probe.app
+if [ ! -d $player ]; then
+    cp -Rc /Applications/mGBA.app $player
+    plutil -replace CFBundleIdentifier -string local.tiefenreich.probe $player/Contents/Info.plist
+    plutil -replace CFBundleName -string tiefenreich-probe $player/Contents/Info.plist
+    plutil -remove CFBundleDocumentTypes $player/Contents/Info.plist || true
+    codesign --force --deep --sign - $player 2> /dev/null
+fi
+# Only the emulator of this run, never one the developer has open or has taken over, and also when the run is broken off
+trap '[ -f "$out/taken" ] || pkill -f "$out/play.gba" || true' EXIT
 trap 'exit 1' INT TERM
-open -g -n -a mGBA --args -C mute=1 -C volume=0 -C videoSync=0 -C audioSync=0 --script "$out/run.lua" "$out/play.gba"
+open -g -n $player --args -C mute=1 -C volume=0 -C videoSync=0 -C audioSync=0 --script "$out/run.lua" "$out/play.gba"
 i=0
 while [ ! -f "$out/done" ] && [ $i -lt 55 ]; do sleep 1; i=$((i + 1)); [ $i -lt 8 ] || [ -f "$out/log.txt" ] || { echo "the script did not start"; break; }; done
 cat "$out/log.txt"
