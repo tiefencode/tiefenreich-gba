@@ -471,13 +471,17 @@ local function on_frame()
         finish("stuck in room " .. int(at.room))
     end
     if screen == 1 and int(at.transition) == 0 and fighting then
-        -- A one-use item is always carried, and used now and then in the fight: the bell, every third time the incense
+        -- A one-use item is always carried, and used now and then in the fight: the bell, the herbs, the incense
         local carried = emu:read8(game + at.carried)
         if carried == 0 then
             uses = uses + 1
-            emu:write8(game + at.carried, uses % 3 == 2 and 7 or 8)
+            local kind = 6 + uses % 3
+            emu:write8(game + at.carried, kind)
+            emu:write8(game + at.found_kind, kind)
+            emu:write32(game + at.found_left, 180)
         elseif frame % 300 == 0 then
             mask = mask | 1 << R
+            if carried == 6 then emu:write32(game + at.hearts, 1) end
         elseif frame % 300 == 8 then
             shot("use" .. uses)
         end
