@@ -351,6 +351,7 @@ private:
     bool _field_updated;
 
     [[nodiscard]] int _pause(EnemyKind kind);
+    [[nodiscard]] int _boss_pause();
     void _track_direction(Side direction, bool held);
     void _step_transition();
     void _enter_floor(int next);

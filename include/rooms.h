@@ -296,7 +296,7 @@ constexpr Obstacle cistern_room_07_obstacles[] = {
     { Look::rocks_small, { 152, 62, 16, 8 }, true },
     { Look::rocks_small, { 152, 114, 16, 8 }, true },
     { Look::crate, { 88, 34, 18, 12 }, true },
-    { Look::crate, { 216, 138, 18, 12 }, true },
+    { Look::crate, { 216, 134, 18, 12 }, true },
     { Look::barrel, { 28, 50, 16, 12 }, false },
     { Look::barrel, { 272, 126, 16, 12 }, false },
 };

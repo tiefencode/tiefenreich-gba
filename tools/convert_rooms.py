@@ -16,7 +16,8 @@ ROOMS = [(level, theme, f"room_{i:02}") for level, (theme, count) in enumerate(L
 # would be out of their reach (spec.md, ROOM-6)
 # In room 07 the barrels, which the original's player pushes away, would shut off the chest (spec.md, CHEST-4)
 MOVED = {("depths", "room_02", "barrel", 116, 30): (116, 22), ("depths", "room_02", "barrel", 184, 138): (184, 146),
-         ("depths", "room_07", "barrel", 248, 26): (240, 26), ("depths", "room_07", "barrel", 276, 42): (276, 50)}
+         ("depths", "room_07", "barrel", 248, 26): (240, 26), ("depths", "room_07", "barrel", 276, 42): (276, 50),
+         ("cistern", "room_07", "crate", 216, 138): (216, 134)}
 CHEST = (20, 14)
 # The original's start room has none of its own: there the waves of the rooms beside it come in (spec.md, ROOM-1)
 START_ENEMIES = 2

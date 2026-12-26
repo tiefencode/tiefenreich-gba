@@ -349,6 +349,7 @@ static void test_the_ending_starts_without_a_sound()
     Game game;
     game.screen = Screen::playing;
     game.world = arena();
+    game.world.level = level_count - 1;
     game.world.player.position = at(160, 30);
     unsigned last = 0;
     for(int i = 0; i < 200 && game.screen == Screen::playing; ++i)

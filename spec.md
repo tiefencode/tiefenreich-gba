@@ -62,8 +62,8 @@ the floor is said in stage 2, Random floor.
   high; the player, as in the original, fits through narrower ones, 12 px wide
   or 6 px high. Enemies do not follow there, unless a moved crate or barrel
   makes the gap (PUSH-5). Two barrels in room 02 stand 8 px nearer to the wall
-  than in the original, so no large part of the room is out of the enemies'
-  reach.
+  than in the original, and a crate in room 07 of the Zisterne 4 px farther
+  from it, so no large part of the room is out of the enemies' reach.
 - **ROOM-7** WHILE a shot passes over a low obstacle, it shall be drawn in front
   of it. The original's rise over the obstacle is left out on purpose.
 
@@ -392,7 +392,7 @@ comes filled.
 
 | Value | Stage 2 | Source |
 |---|---|---|
-| Open chest | empty 25 %, otherwise one pickup | original, without consumables; items only in item rooms, LEVEL-9 |
+| Open chest | empty 20 %, otherwise one pickup | original, without consumables; items only in item rooms, LEVEL-9 |
 | Locked chest | one or two pickups | original, without consumables; items only in item rooms, LEVEL-9 |
 | Pickup in a chest: key, half heart, heart | 46 %, 26 %, 28 % | original, without coins |
 | Room reward: nothing, key, half heart, heart, crystal | 25 %, 20 %, 20 %, 15 %, 20 % | new; about 1.8 crystals a run, about as many as in a run over the original's four floors |

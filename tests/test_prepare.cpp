@@ -480,11 +480,11 @@ static void test_enemies_reach_the_player_whatever_was_pushed()
     int detours = 0;
     int walled = 0;
     int narrow = 0;
-    for(int round = 0; round < 700; ++round)
+    for(int round = 0; round < 1400; ++round)
     {
         World world = in_room(round % boss_layout, unsigned(round + 1));
         // In some rounds of room 01 the player ends up in a box of four crates
-        const bool boxed = round % 14 == 7;
+        const bool boxed = round % (4 * boss_layout) == 0;
         for(int i = 0, next = 0; boxed && next < 4; ++i)
         {
             constexpr Vec box[] = { { 151, 72 }, { 151, 96 }, { 132, 84 }, { 170, 84 } };

@@ -40,9 +40,8 @@ namespace
     constexpr int reward_half_heart = 40;
     constexpr int reward_heart = 55;
     constexpr int reward_crystal = 75;
-    constexpr int locked_chest_item = 33;
-    constexpr int chest_item = 5;
-    constexpr int chest_empty = 25;
+    constexpr int later_reward_crystal = 65;       // on every floor but the first
+    constexpr int chest_empty = 20;
     constexpr int chest_key = 46;
     constexpr int chest_half_heart = 72;
     constexpr int carrier = 60;                    // of a wave's colour
@@ -438,6 +437,12 @@ namespace
         return enemy.state == EnemyState::entering || enemy.state == EnemyState::chasing;
     }
 
+    // Of a boss, summoned by it
+    [[nodiscard]] bool is_helper(EnemyKind kind)
+    {
+        return kind == EnemyKind::slimelet || kind == EnemyKind::ratling;
+    }
+
     [[nodiscard]] bool is_skeleton(const Enemy& enemy)
     {
         return enemy.kind == EnemyKind::warrior || enemy.kind == EnemyKind::mage;
@@ -445,6 +450,11 @@ namespace
 
     [[nodiscard]] int speed_of(const Enemy& enemy)
     {
+        if(enemy.kind == EnemyKind::ratling)
+        {
+            return ratling_speed;
+        }
+
         return enemy.colour == EnemyColour::yellow ? enemy_speed * 3 / 2 : enemy_speed;
     }
 
@@ -456,7 +466,7 @@ namespace
 
     [[nodiscard]] Rect hurtbox_of(const Enemy& enemy)
     {
-        const int height = enemy.kind == EnemyKind::slimelet ? 10 : 20;
+        const int height = is_helper(enemy.kind) ? 10 : 20;
         return { enemy.position.x / unit - 8, enemy.position.y / unit - height, 16, height + 3 };
     }
 
@@ -483,6 +493,7 @@ void World::start(unsigned seed)
     _frame = 0;
     _transition = 0;
     _resets = false;
+    _climbs = false;
     _staff_used = false;
     events = 0;
     keys = first_keys;
@@ -490,12 +501,31 @@ void World::start(unsigned seed)
     found_left = 0;
     stats = stats_of(items);
     finished = false;
-    level = 0;
-    level_left = 0;
+    player = Player();
+    player.half_hearts = stats.half_hearts;
+    player.since_shot = stats.fire_interval;
+    player.since_swing = swing_interval;
+    staffs_owned = first_staffs;
+    recharge = 0;
+
+    for(Staff& staff : staffs)
+    {
+        staff = Staff();
+    }
+
+    _enter_floor(0);
+}
+
+// Lays out a floor and puts the player into the middle of its first room
+void World::_enter_floor(int next)
+{
+    level = next;
+    level_left = found_frames;
     lay_out(floor, level, _random);
 
-    for(Room& place : floor.rooms)
+    for(int i = 0; i < floor.count; ++i)
     {
+        Room& place = floor.rooms[i];
         const RoomLayout& plan = room_layouts[place.layout];
 
         if(plan.chest >= 0)
@@ -507,18 +537,6 @@ void World::start(unsigned seed)
         {
             place.loot[0] = { PickupKind::item, _draw_item(), { door_x * unit, door_y * unit } };
         }
-    }
-
-    player = Player();
-    player.half_hearts = stats.half_hearts;
-    player.since_shot = stats.fire_interval;
-    player.since_swing = swing_interval;
-    staffs_owned = first_staffs;
-    recharge = 0;
-
-    for(Staff& staff : staffs)
-    {
-        staff = Staff();
     }
 
     enter(start_room, Side::down);
@@ -595,10 +613,11 @@ void World::enter(int new_room, Side side)
 
     if(floor.rooms[room].layout == boss_layout)
     {
+        boss.kind = BossKind(level);
         boss.state = BossState::fighting;
         boss.position = { 160 * unit, 86 * unit };
-        boss.hit_points = boss_hit_points;
-        boss.clock = boss_attack_interval;
+        boss.hit_points = hit_points_of(boss.kind);
+        boss.clock = _boss_pause();
         boss.idle = idle_max_frames;
         events |= event_boss_appears;
     }
@@ -694,7 +713,7 @@ int World::helpers() const
 
     for(const Enemy& enemy : enemies)
     {
-        count += enemy.kind == EnemyKind::slimelet && fights(enemy);
+        count += is_helper(enemy.kind) && fights(enemy);
     }
 
     return count;
@@ -748,10 +767,16 @@ int World::fade() const
 }
 
 // Frames to an enemy's next sound
+// From one attack of the boss to the next
+int World::_boss_pause()
+{
+    return boss.kind == BossKind::rat ? rat_run_min + _random.draw(rat_run_max - rat_run_min + 1) : boss_attack_interval;
+}
+
 int World::_pause(EnemyKind kind)
 {
     const int pause = idle_min_frames + _random.draw(idle_max_frames - idle_min_frames + 1);
-    return kind == EnemyKind::slimelet ? pause : 2 * pause;
+    return is_helper(kind) ? pause : 2 * pause;
 }
 
 void World::step(const Input& input)
@@ -760,6 +785,7 @@ void World::step(const Input& input)
     events = 0;
     _field_updated = false;
     found_left -= found_left > 0;
+    level_left -= level_left > 0;
 
     // Directions are tracked at all times, so a held key acts at once after a pause in control
     _track_direction(Side::left, input.left);
@@ -818,7 +844,12 @@ void World::_step_transition()
 {
     --_transition;
 
-    if(_transition == fade_frames)
+    if(_transition == fade_frames && _climbs)
+    {
+        _climbs = false;
+        _enter_floor(level + 1);
+    }
+    else if(_transition == fade_frames)
     {
         const Vec before = _arrival;
         enter(_next_room, _next_side);
@@ -1372,7 +1403,7 @@ void World::_check_cleared()
     const PickupKind kind = drawn < reward_key ? PickupKind::key :
                             drawn < reward_half_heart ? PickupKind::half_heart :
                             drawn < reward_heart ? PickupKind::heart :
-                            drawn < reward_crystal ? PickupKind::crystal : PickupKind::none;
+                            drawn < (level ? later_reward_crystal : reward_crystal) ? PickupKind::crystal : PickupKind::none;
 
     if(kind != PickupKind::none)
     {
@@ -1380,7 +1411,7 @@ void World::_check_cleared()
     }
 }
 
-// Evenly from the items not drawn yet; far fewer lie on a floor than there are
+// Evenly from the items not drawn yet; fewer lie on all floors together than there are
 Item World::_draw_item()
 {
     int left = item_count;
@@ -1623,9 +1654,10 @@ void World::_spawn(EnemyKind kind, const Vec& position, EnemyColour colour)
             enemy = Enemy();
             enemy.kind = kind;
             enemy.colour = colour;
-            enemy.state = kind == EnemyKind::slimelet ? EnemyState::chasing : EnemyState::entering;
+            enemy.state = is_helper(kind) ? EnemyState::chasing : EnemyState::entering;
             enemy.position = position;
-            enemy.hit_points = kind == EnemyKind::slimelet ? slimelet_hit_points : zombie_hit_points;
+            enemy.hit_points = kind == EnemyKind::slimelet ? slimelet_hit_points :
+                               kind == EnemyKind::ratling ? ratling_hit_points : zombie_hit_points;
             enemy.reload = mage_interval;
             enemy.voice = _pause(kind);
             return;
@@ -2187,14 +2219,21 @@ void World::_step_boss()
         if(! overlaps(body_at(boss.position, boss_half_width, boss_half_height),
                       body_at(goal, staff_half_width, staff_half_height)))
         {
-            _slide(boss.position, towards(boss.position, goal, boss_speed), boss_half_width, boss_half_height);
+            const int speed = boss.kind == BossKind::rat ? rat_speed : boss_speed;
+            _slide(boss.position, towards(boss.position, goal, speed), boss_half_width, boss_half_height);
         }
 
         if(boss.clock <= 0)
         {
-            boss.clock = boss_attack_interval;
+            // Summoning comes last, so a full room leaves it out
+            constexpr BossAttack slime_attacks[] = { BossAttack::burst, BossAttack::ring, BossAttack::globs, BossAttack::summon };
+            constexpr BossAttack rat_attacks[] = { BossAttack::burst, BossAttack::globs, BossAttack::summon };
+            const bool rat = boss.kind == BossKind::rat;
+            const int drawn = _random.draw((rat ? 3 : 4) - (helpers() >= max_helpers));
+            boss.attack = rat ? rat_attacks[drawn] : slime_attacks[drawn];
             boss.attacking = boss_attack_frames;
-            boss.attack = BossAttack(_random.draw(helpers() < max_helpers ? 4 : 3));
+            // The rat runs a whole way after it stood
+            boss.clock = _boss_pause() + (rat ? boss_attack_frames : 0);
         }
     }
 
@@ -2238,7 +2277,7 @@ void World::_boss_attack()
         break;
 
     case BossAttack::globs:
-        for(int i = 0; i < boss_glob_count; ++i)
+        for(int i = 0; i < (boss.kind == BossKind::rat ? rat_bag_count : boss_glob_count); ++i)
         {
             const Vec spread = { (_random.draw(2 * glob_spread + 1) - glob_spread) * unit,
                                  (_random.draw(2 * glob_spread + 1) - glob_spread) * unit };
@@ -2251,13 +2290,14 @@ void World::_boss_attack()
     default:
     {
         constexpr Vec spots[] = { { -28, 0 }, { 28, 0 }, { 0, 20 } };
-        const int count = 1 + _random.draw(3);
+        const bool rat = boss.kind == BossKind::rat;
+        const int count = rat ? 2 + _random.draw(2) : 1 + _random.draw(3);
 
         for(int i = 0; i < count && helpers() < max_helpers; ++i)
         {
             const Vec spot = { limited(boss.position.x + spots[i].x * unit, near_x * unit, far_x * unit),
                                limited(boss.position.y + spots[i].y * unit, near_y * unit, far_y * unit) };
-            _spawn(EnemyKind::slimelet, spot);
+            _spawn(rat ? EnemyKind::ratling : EnemyKind::slimelet, spot);
         }
         return;
     }
@@ -2430,15 +2470,12 @@ void World::_step_chest()
     chest = locked ? Chest::locked_open : Chest::open;
     events |= locked ? event_chest_opens | event_unlock : event_chest_opens;
 
-    const int drawn = _random.draw(100);
-    const bool item = drawn < (locked ? locked_chest_item : chest_item);
-    const int count = item ? 1 : locked ? 1 + _random.draw(2) : drawn < chest_empty ? 0 : 1;
+    const int count = locked ? 1 + _random.draw(2) : _random.draw(100) < chest_empty ? 0 : 1;
 
     for(int i = 0; i < count; ++i)
     {
         const int kind = _random.draw(100);
-        _drop(item ? PickupKind::item : kind < chest_key ? PickupKind::key : kind < chest_half_heart ? PickupKind::half_heart :
-              PickupKind::heart, box.x + box.w / 2, box.y + box.h + 8);
+        _drop(kind < chest_key ? PickupKind::key : kind < chest_half_heart ? PickupKind::half_heart : PickupKind::heart, box.x + box.w / 2, box.y + box.h + 8);
     }
 }
 
@@ -2492,7 +2529,9 @@ void World::_step_doors()
 
     if(door(side) == DoorState::exit)
     {
-        finished = true;
+        finished = level == level_count - 1;
+        _climbs = ! finished;
+        _transition = finished ? 0 : 2 * fade_frames;
         return;
     }
 
