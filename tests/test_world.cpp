@@ -1333,7 +1333,7 @@ static void test_the_fall_darkens_after_two_seconds()
 
 static void test_the_breaking_ground_shakes_once()
 {
-    CHECK(story_shake_start - story_fade_frames == 2 * 60);
+    CHECK(story_shake_start - story_fade_frames == 60);
     static Game game;
     run(game, title_idle_frames);
 

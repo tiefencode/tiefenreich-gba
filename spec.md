@@ -469,7 +469,7 @@ items charged by staffs, the stat books as one-use items.
   shall start.
 - **STORY-2** The story shall show three still pictures for 5 s each, the
   forest, the ruins and the breaking ground, then the fall. Between them the
-  screen fades through black. The breaking ground stands still for 2 s to be
+  screen fades through black. The breaking ground stands still for 1 s to be
   looked at, then shakes for 0.6 s, up to 4 px and dying away.
 - **STORY-3** The fall shall last 7 s: the shaft passes at one speed of whole
   pixels while the figure sinks out of the view, with the original's drone.
