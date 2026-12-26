@@ -1,16 +1,18 @@
 # Tiefenreich GBA – Specification
 
-A small Game Boy Advance port of Tiefenreich: one floor of the original with
-its boss, played in one go. Built in stages, each playable on its own.
+A small Game Boy Advance port of Tiefenreich: the original's four floors with
+their bosses, played in one go. Built in stages, each playable on its own.
 
 - **Stage 1** (approved 2026-12-25): the floor from title to ending, below.
 - **Stage 2** (approved 2026-12-26): a new run every time and more variety in
   the rooms, built in three parts, below.
 - **Stage 3** (not specified): consumables and crystal items, story pictures,
   the well as the start of a run, English texts.
+- **Stage 4** (approved 2026-12-26): the other three floors, each with its mood
+  and boss, built in four steps, below.
 - **Later, in no stage yet:** light and lantern, status effects, coins and
   shop, hell and water temple.
-- **Out for good:** further floors, saving, water and puddles, all other shot
+- **Out for good:** saving, water and puddles, all other shot
   items, powder barrel, endless mode, madness, daily challenge, two players,
   3D view.
 
@@ -22,7 +24,7 @@ A native GBA demake for a physical small run of 10 to 25 cartridges.
 |---|---|
 | Hardware | ARM7TDMI at 16.78 MHz, 288 KB RAM, 96 KB VRAM, 240 x 160 px at 60 Hz, at most 128 hardware sprites |
 | Cartridge | ChisFlash 1.0V: 32 MB rewritable NOR flash; its 4 Mbit SRAM stays unused |
-| Unlocks | none for now: one mode and one floor need no password system |
+| Unlocks | none: one mode, played in one go, needs no password system |
 | Programming | GBFlash with FlashGBX on the Mac |
 | Runs on | original GBA hardware; Analogue Pocket is untested with this cartridge |
 
@@ -107,7 +109,7 @@ the floor is said in stage 2, Random floor.
 
 - **BOSS-1** WHEN the player enters the boss room, the door shall close and
   the boss and its health bar shall appear.
-- **BOSS-2** The boss shall walk slowly towards its target and attack at a
+- **BOSS-2** The slime shall walk slowly towards its target and attack at a
   fixed interval, choosing at random among burst, ring, globs and summoning
   slimelets.
 - **BOSS-3** The boss shall not summon while the most slimelets allowed are
@@ -124,8 +126,8 @@ the floor is said in stage 2, Random floor.
   its figures and obstacles, so the menu stays readable.
 - **SCREEN-3** WHEN the player dies, a new run shall start in room 01 after the
   death animation.
-- **SCREEN-4** WHEN the player leaves through the exit, one closing picture
-  with a short text shall appear. Start leads back to the title.
+- **SCREEN-4** WHEN the player leaves through the exit of the last floor, one
+  closing picture with a short text shall appear. Start leads back to the title.
 - **SCREEN-5** All texts shall be German.
 
 ### Sound
@@ -195,16 +197,16 @@ effects; enemy sizes.
 
 ### 2a: Random floor
 
-- **FLOOR-1** WHEN a run starts, the floor shall be laid out anew with ten
+- **FLOOR-1** WHEN a run starts, the Depths shall be laid out anew with ten
   rooms, as the original's first floor: the start room, eight regular rooms and
   the boss room.
 - **FLOOR-2** Every room shall be reachable from the start room, and
   neighbouring rooms shall be connected.
 - **FLOOR-3** The boss room shall have one neighbour and be the dead end
   farthest from the start. Its exit shall lie on a side without a neighbour.
-- **FLOOR-4** Rooms 05 and 06 are the item rooms. Each shall have one
+- **FLOOR-4** Rooms 05 and 06 are the item rooms of the Depths. Each shall have one
   neighbour, which is not the boss room, and a locked door.
-- **FLOOR-5** The eight regular rooms shall be 02 to 07 once each, one of 03
+- **FLOOR-5** The eight regular rooms of the Depths shall be 02 to 07 once each, one of 03
   and 07 a second time, and one of 02 and 04 a second time, both by chance.
   That gives two items and three chests, as in the original.
 - **FLOOR-6** A repeated room shall have its own wave, chest and reward.
@@ -222,8 +224,7 @@ effects; enemy sizes.
 
 ### 2a: Items
 
-- **ITEM-1** Each item room shall hold one item. Chests can hold one,
-  too.
+- **ITEM-1** Each item room shall hold one item.
 - **ITEM-2** An item shall be drawn evenly from the items not yet found in this
   run.
 - **ITEM-3** WHEN the player touches an item, it shall take effect until the
@@ -391,8 +392,8 @@ comes filled.
 
 | Value | Stage 2 | Source |
 |---|---|---|
-| Open chest | empty 20 %, item 5 %, otherwise one pickup | original, without consumables |
-| Locked chest | item 33 %, otherwise one or two pickups | original, without consumables |
+| Open chest | empty 25 %, otherwise one pickup | original, without consumables; items only in item rooms, LEVEL-9 |
+| Locked chest | one or two pickups | original, without consumables; items only in item rooms, LEVEL-9 |
 | Pickup in a chest: key, half heart, heart | 46 %, 26 %, 28 % | original, without coins |
 | Room reward: nothing, key, half heart, heart, crystal | 25 %, 20 %, 20 %, 15 %, 20 % | new; about 1.8 crystals a run, about as many as in a run over the original's four floors |
 | Zombie, skeleton warrior, skeleton mage: hit points, speed | 21, 30 px per s | the original's zombie |
@@ -422,3 +423,107 @@ comes filled.
   and reaches the ending.
 - The code stays small: a rule that needs a special case is simplified first.
 - The developer plays a run after each part.
+
+## Stage 4
+
+The original's three other floors, each with its room picture, mood and boss.
+Earlier stages stay valid unless a line here changes them. Built in four steps,
+each playable and accepted on its own:
+
+- **4.0, drops:** falling water drops in the Depths.
+- **4a, Zisterne:** several floors in one run, the water and the rat.
+- **4b, Krypta:** the cages and the spider.
+- **4c, Schwelle:** the light and the troll.
+
+Left out on purpose: the original's spider, bone thrower and alchemist as
+regular enemies, trickles and puddles, swinging cages, the rat's cheese and
+scratch, the spider's thread, slowing and poison, eggs that can be shot, the
+troll's cauldron, coloured bosses, the blocked door on arrival.
+
+### Floors
+
+- **LEVEL-1** A run shall go through the floors in the original's order: Die
+  Tiefen, Zisterne, Krypta, Schwelle.
+- **LEVEL-2** WHEN the player leaves through the exit of a floor that is not
+  the last one built, the screen shall fade out and in, and the player shall
+  stand in the middle of the next floor's start room.
+- **LEVEL-3** Hearts, keys, items and owned staffs shall carry over, as in the
+  original. Standing staffs return as in STAFF-5. Nothing is healed.
+- **LEVEL-4** WHEN a floor starts, its name shall show at the lower edge for
+  3 s.
+- **LEVEL-5** Each new floor shall have eight rooms: the start room, two item
+  rooms with one item each, two rooms with a chest, two other rooms and the boss
+  room. FLOOR-1 and FLOOR-5 hold for the Depths, the other floor rules for all.
+- **LEVEL-6** The rooms shall be the original's of that floor. Chest rooms and
+  other rooms are drawn by chance, none twice.
+- **LEVEL-7** The pause map shall show the current floor only.
+- **LEVEL-8** WHEN the player dies, a new run shall start in the Depths without
+  items, as SCREEN-3 and ITEM-7 say.
+- **LEVEL-9** Lasting items shall lie only in item rooms, so a run has eight of
+  the 14.
+- **LEVEL-10** The exit of the last floor built shall lead to the ending.
+
+### Mood
+
+- **MOOD-1** In the Depths, a drop shall fall to a random spot of the floor
+  every 1 to 3 s and end in a small splash, without a sound.
+- **MOOD-2** In the Zisterne, shallow water shall cover the floor below all
+  figures, half transparent and slowly moving. The well room of stage 3 and the
+  Zisterne share one water picture and one piece of code.
+- **MOOD-3** In the Krypta, two cages shall hang still on the upper wall, part
+  of the room picture.
+- **MOOD-4** In the Schwelle, slanted strips of light shall lie in the room,
+  part of the room picture.
+- **MOOD-5** No mood effect shall change a rule or hide an enemy or a shot.
+
+### Bosses
+
+BOSS-1, 3, 4 and 5 hold for every boss; its helpers count as slimelets do. Each
+new boss has one trait of its own and otherwise uses the slime's attacks with
+its own pictures and sounds.
+
+- **RAT-1** The rat shall run at its target for 2 to 3 s, then stand and attack
+  once, choosing at random among burst, bags and ratlings.
+- **RAT-2** Bags shall fly and burst as the slime's globs do.
+- **SPIDER-1** The spider shall walk and attack at a fixed interval, choosing at
+  random among leap, web balls, spit and spiderlings.
+- **SPIDER-2** WHEN it leaps, it shall leave the room upwards. Its shadow
+  follows the target, holds still as a warning, and the spider lands there with
+  a ring of shots. In the air it can neither hurt nor be hurt.
+- **SPIDER-3** Web balls shall burst as globs do, and spit is the slime's burst.
+- **TROLL-1** The troll shall walk and attack at a fixed interval, choosing at
+  random among ring, burst, bone balls, bone piles and summoning a skeleton
+  warrior.
+- **TROLL-2** Bone piles shall fall and lie. WHEN the player comes near or a
+  shot hits one, it shall burst into bones. They vanish with the troll.
+- **TROLL-3** Bone balls shall burst as globs do.
+
+### Stage 4 values
+
+| Value | Rat | Spider | Troll | Source |
+|---|---|---|---|---|
+| Hit points | 350 | 450 | 700 | original |
+| Speed | 55 px per s | 60 px per s | 45 px per s | original; the spider's is halved |
+| Attack interval | one per stop | 2.4 s | 2 s | a quarter slower than the original, as the slime |
+| Thrown at once | 3 bags | 2 web balls | 2 bone balls or 3 piles | simplified |
+| Shots of each burst object | 6 | 6 | 6 | as the slime's globs |
+| Helpers per summoning, most alive | 2 to 3, 4 | 2 to 3, 4 | 1, 2 | fewer than the original |
+| Helper hit points, speed | 7, 60 px per s | 3.5, 55 px per s | those of the skeleton warrior | original |
+
+| Value | Stage 4 | Source |
+|---|---|---|
+| Spider's shadow: follows, holds still | 1.2 s at 50 px per s, 0.6 s | original |
+| Distance that sets off a bone pile | 28 px | original |
+| Enemies in a wave for the original's 2 to 4, 5 and 6 | 2, 3, 3 | as in the Depths |
+| Crystal as a room reward on the new floors | 10 %, the rest nothing | new; about 4 a run |
+| Damage of every boss, helper and shot | half a heart | as the slime |
+
+### Stage 4 acceptance
+
+- Every rule has a host test that was red first. Layouts from 1000 seeds per
+  floor meet the floor rules, and enemies reach the player in every new room.
+- The scripted run goes through all floors built so far to the ending.
+- No frame is dropped in the fullest new room and in each boss fight with the
+  eight most demanding items and three standing staffs.
+- Sprite tiles and palettes stay within the hardware's limits on every floor.
+- The developer plays a run after each step.
