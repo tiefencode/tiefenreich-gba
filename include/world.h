@@ -52,6 +52,7 @@ constexpr int dying_frames = 32;
 constexpr int attack_frames = 22;
 constexpr int spawn_interval = 36;
 constexpr int wave_reach = 10;                     // of a door that starts the countdown: right in front of it
+constexpr int door_half_width = 9;
 constexpr int countdown_frames = 180;
 constexpr int breaking_frames = 36;
 
@@ -298,6 +299,7 @@ private:
     struct Field
     {
         int goal;
+        int root;                                  // the cell the distances count from
         Vec seen;                                  // where the goal stood when its cell was looked up
         bool first = false;                           // with every crate in its first place, as the plan holds no way
         bool touches = false;                              // whether an enemy in the goal's cell touches it
@@ -339,6 +341,7 @@ private:
     void _step_shots();
     void _step_enemy_shots();
     [[nodiscard]] bool _push(int x, int y);
+    [[nodiscard]] bool _calm() const;
     void _step_waiting();
     void _count_down();
     void _start_wave();

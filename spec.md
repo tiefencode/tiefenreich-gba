@@ -53,15 +53,15 @@ the floor is said in stage 2, Random floor.
   room.
 - **ROOM-3** A wall without a neighbouring room shall show no door.
 - **ROOM-4** WHILE enemies are alive or still to come, all doors of the room
-  shall be closed for the player.
+  shall be closed for the player, except as in PREP-4.
 - **ROOM-5** A cleared room shall stay cleared for the run, and what was not
   taken up shall stay where it lies.
 - **ROOM-6** Enemies shall walk only through gaps at least 14 px wide and 10 px
   high; the player, as in the original, fits through narrower ones, 12 px wide
-  or 6 px high. Enemies do not follow there,
-  unless a moved crate or barrel makes the gap (PUSH-5). Two barrels in room 02 stand 8 px
-  nearer to the wall than in the original, so no large part of the room is out
-  of the enemies' reach.
+  or 6 px high. Enemies do not follow there, unless a moved crate or barrel
+  makes the gap (PUSH-5). Two barrels in room 02 stand 8 px nearer to the wall
+  than in the original, so no large part of the room is out of the enemies'
+  reach.
 - **ROOM-7** WHILE a shot passes over a low obstacle, it shall be drawn in front
   of it. The original's rise over the obstacle is left out on purpose.
 
@@ -324,8 +324,11 @@ The rules are the original's. They extend the rules for the staff in stage 1.
   hides it. The original has no countdown.
 - **PREP-3** The door the player came through shall count only after the player
   has once been out of its reach. In a dead end it is the only one.
-- **PREP-4** A locked door shall show its lock, start no wave, and be unlocked
-  only once the room is cleared.
+- **PREP-4** A locked door shall show its lock and start no wave. A key shall
+  open it before the countdown and after the wave, but not in between. Until
+  the countdown the way into an unlocked item room is open, though the room is
+  not cleared; then that door closes like the others until the wave is over.
+  The original takes the key only in a cleared room and hides the lock until then.
 - **PREP-5** The boss fight shall start on entering, as before.
 
 ### 2c: Pushing
@@ -340,8 +343,8 @@ The rules are the original's. They extend the rules for the staff in stage 1.
   The first enemy comes when the plan is ready; the game goes on meanwhile.
 - **PUSH-4** WHEN an enemy touches a crate or barrel moved after that, it shall
   break at once.
-- **PUSH-5** WHILE the plan holds no place from which an enemy can touch its
-  target, enemies shall walk as if every crate and barrel stood in its first
+- **PUSH-5** WHILE the plan holds no way for an enemy to a place from which it
+  touches its target, enemies shall walk as if every crate and barrel stood in its first
   place, and each moved one shall break at their touch. So nobody is safe
   behind crates.
 - **PUSH-6** WHEN an enemy comes in through a door with a crate or barrel in

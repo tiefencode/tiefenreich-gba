@@ -83,11 +83,11 @@ static void test_the_wave_comes_through_the_door_the_player_walks_up_to()
             world.player.position = { edge.x + (away * x + aside * (x ? 0 : 1)) * unit, edge.y + (away * y + aside * (y ? 0 : 1)) * unit };
             world.step(Input());
         };
-        stand(11, 0);
+        stand(wave_reach + 1, 0);
         CHECK(! world.countdown);
-        stand(10, 10);
+        stand(wave_reach, door_half_width + 1);
         CHECK(! world.countdown);
-        stand(10, 9);
+        stand(wave_reach, door_half_width);
         CHECK(world.countdown == countdown_frames - 1);
         CHECK(world.events & event_menu);
         // Once started it goes on, wherever the player goes, also to another door
@@ -149,28 +149,71 @@ static void test_a_reset_room_drops_the_countdown()
     CHECK(world.waiting);
 }
 
-static void test_a_locked_door_starts_no_wave_and_opens_after_it()
+static World beside_an_item_room()
 {
     World world = around(mixed_layout);
-    const int behind = world.floor.rooms[0].next[int(Side::right)];
-    world.floor.rooms[behind].locked = true;
+    Room& behind = world.floor.rooms[world.floor.rooms[0].next[int(Side::right)]];
+    for(int i = 0; i < layout_count; ++i) if(room_layouts[i].item) behind.layout = i;
+    behind.locked = true;
+    behind.cleared = false;
     world.enter(0, Side::left);
     world.keys = 1;
+    return world;
+}
+
+static void test_a_locked_door_starts_no_wave_and_takes_no_key_during_it()
+{
+    World world = beside_an_item_room();
+    const Room& behind = world.floor.rooms[world.floor.rooms[0].next[int(Side::right)]];
+    world.keys = 0;
     world.player.position = at(292, 90);
     run(world, 30, "r");
-    CHECK(world.waiting);
+    CHECK(world.waiting && ! world.countdown);
     CHECK(world.door(Side::right) == DoorState::locked);
-    CHECK(world.keys == 1);
-    start_wave(world, Side::up);
-    CHECK(! world.waiting);
-    CHECK(world.door(Side::right) == DoorState::locked);
+    world.keys = 1;
+    world.player.position = at(160, 30);
+    run(world, 2);
+    CHECK(world.countdown);
     world.player.position = at(292, 90);
-    run(world, 10, "r");
+    run(world, countdown_frames + 10, "r");
+    CHECK(! world.waiting && world.combat());
+    CHECK(world.door(Side::right) == DoorState::locked);
     CHECK(world.keys == 1);
     kill_all(world);
     world.player.position = at(292, 90);
     run(world, 10, "r");
-    CHECK(! world.floor.rooms[behind].locked);
+    CHECK(! behind.locked);
+    CHECK(! world.keys);
+}
+
+static void test_a_key_opens_the_item_room_before_the_wave()
+{
+    World world = beside_an_item_room();
+    const int behind = world.floor.rooms[0].next[int(Side::right)];
+    world.player.position = at(292, 90);
+    run(world, 3, "r");
+    CHECK(! world.floor.rooms[behind].locked && ! world.keys);
+    CHECK(world.door(Side::right) == DoorState::open);
+    CHECK(world.waiting && ! world.countdown);
+    for(Side side : { Side::up, Side::down, Side::left }) CHECK(world.door(side) == DoorState::closed);
+    // The countdown closes it like the others, the end of the wave opens it
+    World fight = world;
+    fight.player.position = at(160, 30);
+    run(fight, 2);
+    CHECK(fight.countdown);
+    CHECK(fight.door(Side::right) == DoorState::closed);
+    kill_all(fight);
+    CHECK(fight.door(Side::right) == DoorState::open);
+    // The item room has its own wave, and the first room still waits for the player
+    CHECK(run_until(world, 200, "r", [&]{ return world.room == behind; }));
+    run(world, 2 * fade_frames);
+    CHECK(world.waiting && world.door(Side::left) == DoorState::closed);
+    kill_all(world);
+    world.enter(0, Side::right);
+    CHECK(world.waiting && ! world.floor.rooms[0].cleared);
+    CHECK(world.door(Side::right) == DoorState::open);
+    run(world, 200);
+    CHECK(world.waiting && ! world.countdown);
 }
 
 // --- pushing
@@ -640,7 +683,8 @@ int main()
     test_the_wave_comes_through_the_door_the_player_walks_up_to();
     test_the_door_the_player_came_through_counts_after_leaving_it();
     test_a_reset_room_drops_the_countdown();
-    test_a_locked_door_starts_no_wave_and_opens_after_it();
+    test_a_locked_door_starts_no_wave_and_takes_no_key_during_it();
+    test_a_key_opens_the_item_room_before_the_wave();
     test_crate_and_barrel_move_at_half_the_players_speed();
     test_walls_and_obstacles_stop_a_crate_but_nothing_else_does();
     test_fixed_obstacles_do_not_move();

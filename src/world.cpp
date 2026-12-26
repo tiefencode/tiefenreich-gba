@@ -13,7 +13,6 @@ namespace
     constexpr int far_y = 152;
     constexpr int door_x = 160;
     constexpr int door_y = 90;
-    constexpr int door_half_width = 9;
     constexpr int door_reach = 14;                 // how far a door's corridor overlaps the playfield
     constexpr int leave_margin = 12;
     constexpr int chest_reach = 3;                 // more than a step of the fastest player, who stops that far off
@@ -618,6 +617,12 @@ void World::enter(int new_room, Side side)
     events |= event_door_closes;
 }
 
+// No fight, or none yet
+bool World::_calm() const
+{
+    return ! combat() || (waiting && ! countdown);
+}
+
 bool World::combat() const
 {
     if(wave_left || boss.state == BossState::fighting)
@@ -652,7 +657,9 @@ DoorState World::door(Side side) const
         return DoorState::locked;
     }
 
-    return combat() ? DoorState::closed : exit ? DoorState::exit : DoorState::open;
+    // Before the wave the way into an item room stays open, all others would lead past the fight
+    const bool side_trip = _calm() && ! exit && room_layouts[floor.rooms[next].layout].item;
+    return combat() && ! side_trip ? DoorState::closed : exit ? DoorState::exit : DoorState::open;
 }
 
 bool World::is_free(const Rect& body) const
@@ -1928,7 +1935,7 @@ void World::_chase(int index)
     const int from = open_cell(_map(field.first), enemy.position);
     const int next = from == here ? next_of(from) : from;
     // In a spot no cell leads to, such as where a crate stood at first, the last step goes straight at the goal
-    const bool last = ! enemy.direct && from == field.goal && ! field.touches;
+    const bool last = ! enemy.direct && from == field.root && ! field.touches;
     enemy.breaks = last || (! enemy.direct && field.first);
 
     // Cut off since the distances were worked out: they are due again
@@ -2058,6 +2065,7 @@ void World::_update_field(Field& field, const Vec& goal, bool staff)
         if(! first && enemy.state == EnemyState::chasing && field.distance[open_cell(_plan, enemy.position)] == unreachable)
         {
             first_cell = touching_cell(_map(true), goal, half_width, half_height);
+            field.touches = first_cell >= 0;
             _search(field, first_cell < 0 ? open_cell(_map(true), goal) : first_cell, true);
             return;
         }
@@ -2069,6 +2077,7 @@ void World::_search(Field& field, int goal_cell, bool first)
 {
     const Cell* map = _map(first);
     field.first = first;
+    field.root = goal_cell;
 
     for(unsigned char& distance : field.distance)
     {
@@ -2448,7 +2457,7 @@ void World::_step_doors()
         body.x += 2 * out.x;
         body.y += 2 * out.y;
 
-        if(keys && ! combat() && door(Side(i)) == DoorState::locked && ! inside(body, playfield) && overlaps(body, corridor(Side(i))))
+        if(keys && _calm() && door(Side(i)) == DoorState::locked && ! inside(body, playfield) && overlaps(body, corridor(Side(i))))
         {
             --keys;
             floor.rooms[floor.rooms[room].next[i]].locked = false;
