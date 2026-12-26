@@ -943,7 +943,7 @@ void View::_draw_wader(const game::World& world)
     const game::Player& player = world.player;
     const bool wet = player.position.y / game::unit > water_edge;
     const bn::sprite_item& item = wet ? bn::sprite_items::player_wading : bn::sprite_items::player_sword;
-    _wader->set_tiles(item.tiles_item(), player_frame(player, false, _clock));
+    show_frame(*_wader, item, player_frame(player, false, _clock));
     _wader->set_position(_stage->player.position());
     _wader->set_horizontal_flip(_stage->player.horizontal_flip());
     _wader->set_visible(true);
