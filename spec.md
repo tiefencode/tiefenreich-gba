@@ -77,12 +77,14 @@ the floor is said in stage 2, Random floor.
   taken up shall stay where it lies.
 - **ROOM-6** Enemies shall walk only through gaps at least 14 px wide and 10 px
   high; the player, as in the original, fits through narrower ones, 12 px wide
-  or 6 px high. Enemies do not follow there, unless a moved crate or barrel
-  makes the gap (PUSH-5). Two barrels in room 02 stand 8 px nearer to the wall
-  than in the original, so no large part of the room is out of the enemies'
-  reach.
+  or 6 px high, until the Zauberbohne makes the player grow. Enemies do not
+  follow there, unless a moved crate or barrel makes the gap (PUSH-5). Two
+  barrels in room 02 stand 8 px nearer to the wall than in the original, so no
+  large part of the room is out of the enemies' reach.
 - **ROOM-7** WHILE a shot passes over a low obstacle, it shall be drawn in front
   of it. The original's rise over the obstacle is left out on purpose.
+- **ROOM-8** A shot shall fly down until its picture, which hovers above the
+  ground, meets the lower wall.
 
 ### Waves
 
@@ -139,8 +141,9 @@ the floor is said in stage 2, Random floor.
 
 - **SCREEN-1** The game shall start with the title picture. Start begins a run.
 - **SCREEN-2** Start shall pause and resume the game. The pause offers continue,
-  the map, resetting the room and back to the title, over the room, dimmed with
-  its figures and obstacles, so the menu stays readable.
+  the map, resetting the room and back to the title, over the room. As if
+  time stood still, the room loses its colours within 0.2 s, with its figures and
+  obstacles, and is dimmed, so the menu stays readable.
 - **SCREEN-3** WHEN the player dies, a new run shall start in room 01 after the
   death animation.
 - **SCREEN-4** WHEN the player leaves through the exit, one closing picture
@@ -398,13 +401,13 @@ comes filled.
 | Dörrfleisch | one more heart | original |
 | Eintopf mit Allem | damage +0.5, one more heart | original |
 | Power Brot | damage +0.5, one more heart | original |
-| Zauberbohne | damage +1, one more heart | original, without growing |
+| Zauberbohne | damage +1, one more heart | original; the player grows within 0.7 s, wobbling, and looks 1.25 times as large, less than the original's 1.5, needs as much room between obstacles as an enemy (ROOM-6) and is hit as before; whoever grows in a narrower place can still walk out of it |
 | Blutnadel | damage x 1.5 | original, without Madness |
 | Zauberkasten | speed +10 %, damage +1, range +20 px, 0.5 shots per s more, one more heart | original, without Luck |
 | Zauberbuch: Schneller Zaubern | 0.5 shots per s more | original, there a consumable |
 | Zauberbuch: Auf Distanz schießen | range +20 px | original, there a consumable |
 | Dreizüngige Schlange | a fan of three shots 45° apart, half the fire rate | original |
-| Hüpfball | shots bounce off walls and high obstacles until their range ends | original, without the random angle |
+| Hüpfball | shots bounce off walls and high obstacles at an angle up to 45° off by chance until their range ends; the orb is pressed flat for a moment at each bounce | original, without its limit of 80°; the flattening is new |
 | Geisterpfeil | shots pass through enemies and hit each once | original |
 | Kastanie | every sixth shot by chance does double damage | original, without Luck |
 
