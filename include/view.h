@@ -54,6 +54,8 @@ private:
         bool globs[game::max_enemy_shots] = {};
         int room = -1;
         int named = -1;                            // the item whose text shows
+        int icons = -1;                            // the hearts and crystals that show
+        int bursts = 0;
         int counts = -1;                           // the keys and hearts that show
         bn::vector<bn::sprite_ptr, 24> name;
         bn::vector<bn::sprite_ptr, 2> keys;
