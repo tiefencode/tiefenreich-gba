@@ -405,7 +405,7 @@ comes filled.
 | Zauberbuch: Schneller Zaubern | 0.5 shots per s more | original, there a consumable |
 | Zauberbuch: Auf Distanz schießen | range +20 px | original, there a consumable |
 | Dreizüngige Schlange | a fan of three shots 45° apart, half the fire rate | original |
-| Hüpfball | shots bounce off walls and high obstacles until their range ends; the orb is pressed flat for a moment at each bounce | original, without the random angle; the flattening is new |
+| Hüpfball | shots bounce off walls and high obstacles at an angle up to 45° off by chance until their range ends; the orb is pressed flat for a moment at each bounce | original; the flattening is new |
 | Geisterpfeil | shots pass through enemies and hit each once | original |
 | Kastanie | every sixth shot by chance does double damage | original, without Luck |
 
