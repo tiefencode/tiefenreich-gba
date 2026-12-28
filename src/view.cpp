@@ -66,6 +66,7 @@
 #include "bn_sprite_items_item_dried_meat.h"
 #include "bn_sprite_items_item_feather.h"
 #include "bn_sprite_items_item_herbs.h"
+#include "bn_sprite_items_item_music_box.h"
 #include "bn_sprite_items_item_needle.h"
 #include "bn_sprite_items_item_range_book.h"
 #include "bn_sprite_items_item_rate_book.h"
@@ -202,6 +203,8 @@ namespace
         { bn::sprite_items::item_needle, { "Blutnadel", "Blood Needle" },
           { "Anderthalbfacher Schaden", "Damage times one and a half" } },
         { bn::sprite_items::item_box, { "Zauberkasten", "Magic Kit" },
+          { "Verbessert alles", "Improves everything" } },
+        { bn::sprite_items::item_music_box, { "Musikschachtel", "Music Box" },
           { "Verbessert alles", "Improves everything" } },
         { bn::sprite_items::item_snake, { "Dreizüngige Schlange", "Three-Tongued Snake" },
           { "Schüsse fächern sich auf", "Shots fan out" } },

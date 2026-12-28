@@ -333,7 +333,7 @@ static void test_a_locked_chest_costs_a_key()
 
 static void test_chests_and_locked_doors_open_at_any_speed()
 {
-    const unsigned fast = bit(Item::feather) | bit(Item::sneakers) | bit(Item::box);
+    const unsigned fast = bit(Item::feather) | bit(Item::sneakers) | bit(Item::box) | bit(Item::music_box);
     for(const Stats& stats : { base, stats_of(bit(Item::feather)), stats_of(bit(Item::sneakers)), stats_of(fast), stats_of(bit(Item::bean)),
                                stats_of(bit(Item::bean) | fast), stats_of(0, { 30 }), stats_of(bit(Item::bean), { 30 }) })
     {
@@ -484,8 +484,8 @@ static void test_items_are_drawn_evenly()
         const int apart = std::abs(found[0] - found[1]);
         neighbours += apart == 1 || apart == item_count - 1;
     }
-    // Of the 11 items left, two are neighbours of the first
-    CHECK(std::abs(neighbours - floors * 2 / 11) < floors / 50);
+    // Of the 12 items left, two are neighbours of the first
+    CHECK(std::abs(neighbours - floors * 2 / 12) < floors / 50);
 }
 
 static void test_half_of_the_chests_are_locked()
@@ -534,6 +534,11 @@ static void test_values_of_several_items_add_up()
     CHECK(all.range == base.range + 20 * unit);
     CHECK(all.fire_interval == 24);
     CHECK(stats_of(bit(Item::snake)).fire_interval == 2 * base.fire_interval);
+    const Stats music_box = stats_of(bit(Item::music_box));
+    CHECK(music_box.damage == box.damage && music_box.speed == box.speed && music_box.range == box.range);
+    CHECK(music_box.fire_interval == box.fire_interval && music_box.half_hearts == box.half_hearts);
+    const Stats both = stats_of(bit(Item::box) | bit(Item::music_box));
+    CHECK(both.damage == base.damage + 8 && both.fire_interval == 20 && both.half_hearts == base.half_hearts + 4);
 }
 
 static void test_the_snake_splits_a_shot_into_a_fan()

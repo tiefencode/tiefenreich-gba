@@ -51,8 +51,8 @@ constexpr Find finds_by_name[] = {
     { PickupKind::item, Item::needle }, { PickupKind::item, Item::dried_meat }, { PickupKind::item, Item::snake },
     { PickupKind::item, Item::stew }, { PickupKind::item, Item::feather }, { PickupKind::item, Item::arrow },
     { PickupKind::glass_ball }, { PickupKind::herbs }, { PickupKind::item, Item::ball }, { PickupKind::item, Item::chestnut },
-    { PickupKind::item, Item::bread }, { PickupKind::item, Item::sneakers }, { PickupKind::item, Item::bean },
-    { PickupKind::range_book }, { PickupKind::speed_book }, { PickupKind::rate_book }, { PickupKind::damage_book },
+    { PickupKind::item, Item::music_box }, { PickupKind::item, Item::bread }, { PickupKind::item, Item::sneakers },
+    { PickupKind::item, Item::bean }, { PickupKind::range_book }, { PickupKind::speed_book }, { PickupKind::rate_book }, { PickupKind::damage_book },
     { PickupKind::item, Item::box },
 };
 constexpr int find_count = item_count + use_count;
