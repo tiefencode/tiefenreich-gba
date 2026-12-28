@@ -899,32 +899,6 @@ static void test_a_one_use_item_laid_down_leaves_the_item()
     CHECK(items_lying(world, { PickupKind::item, Item::feather }) == 1 && items_lying(world, { PickupKind::glass_ball }) == 1);
 }
 
-static void test_what_was_laid_down_comes_along_on_every_jump()
-{
-    for(int jump = 0; jump < level_count + 1; ++jump)
-    {
-        World world = in_room(pushing_layout);
-        world.invincible = true;
-        world.lay_down({ PickupKind::item, Item::feather });
-        world.lay_down({ PickupKind::glass_ball });
-        const auto lie_here = [&] { return items_lying(world, { PickupKind::item, Item::feather }) == 1 && items_lying(world, { PickupKind::glass_ball }) == 1; };
-        for(int again = 0; again < 2; ++again)
-        {
-            if(jump < level_count) world.go_to_floor(jump);
-            else world.go_to_boss();
-            CHECK(lie_here());
-            run(world, 2 * fade_frames);
-            CHECK(lie_here());
-        }
-        int lying = 0;
-        for(const Room& room : world.floor.rooms)
-        {
-            for(const Pickup& pickup : room.loot) lying += pickup.kind == PickupKind::glass_ball;
-        }
-        CHECK(lying == 1);
-    }
-}
-
 static void test_the_debug_menu_leads_back_to_the_pause()
 {
     static Game game;
@@ -979,7 +953,6 @@ int main()
     test_the_debug_menu_makes_invincible();
     test_the_debug_menu_leads_to_every_floor();
     test_a_one_use_item_laid_down_leaves_the_item();
-    test_what_was_laid_down_comes_along_on_every_jump();
     test_the_debug_menu_leads_back_to_the_pause();
     test_the_debug_menu_lays_down_every_item();
     test_a_room_full_of_loot_still_leaves_its_reward();

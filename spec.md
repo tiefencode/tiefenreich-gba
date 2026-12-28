@@ -60,8 +60,7 @@ A native GBA demake for a physical small run of 10 to 25 cartridges.
 - **DEBUG-5** Every item and one-use item shall be offered by its name in alphabetical order,
   chosen with left and right, and laid down in the middle of the room or on the
   free place nearest to it, not in the well. An item replaces one
-  that lies in the room. What lies in the room comes along on a jump to a floor
-  or the boss, so nothing laid down is lost.
+  that lies in the room.
 - **DEBUG-7** The switch shall show whether the player is invincible, who then
   loses no hearts. It stays as set until the console is switched off.
 - **DEBUG-6** `make cartridge` shall build `tiefenreich-gba-cartridge.gba`
