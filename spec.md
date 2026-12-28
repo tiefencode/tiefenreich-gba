@@ -225,7 +225,7 @@ effects; enemy sizes.
   the boss room.
 - **FLOOR-2** Every room shall be reachable from the start room, and
   neighbouring rooms shall be connected. No room lies below the start room, as
-  the well is there.
+  the well is there (WELL-7).
 - **FLOOR-3** The boss room shall have one neighbour and be the dead end
   farthest from the start. Its exit shall lie on a side without a neighbour.
 - **FLOOR-4** Rooms 05 and 06 are the item rooms. Each shall have one
@@ -493,7 +493,12 @@ items charged by staffs.
   stairs.
 - **WELL-3** WHEN the player goes up the stairs through the door, room 01 shall
   follow with the player at its lower edge and the staff standing in its
-  middle. There is no way back.
+  middle.
+- **WELL-7** The door at the lower edge of room 01 shall lead back into the
+  well, shut only during the countdown and the wave. The floor, hearts, keys and
+  items stay as they are; standing staffs come along, but in the well the player
+  has only the sword and uses no one-use item. The water is loaded again behind
+  the fade.
 - **WELL-4** The floor shall be laid out as the player leaves the well, drawn
   from the time spent there too, so a run after an untouched title differs. The
   map shows no room before that.
@@ -511,9 +516,10 @@ The original's consumables. Its items charged by staffs (Räucherwerk,
 Schädelglocke) are no consumables and stay out, as do the books for Luck and
 Madness, which the port does not have.
 
-- **USE-1** The player shall carry at most one one-use item. It shows next to
-  the keys. WHILE one is carried, another stays where it lies; the original
-  swaps them.
+- **USE-1** The player shall carry at most one one-use item. It shows
+  in the upper right corner in a rounded frame, as the active item in Whining
+  of Meli-Sack; the frame stays when it is empty. WHILE one is carried, another
+  stays where it lies; the original swaps them.
 - **USE-2** WHEN the player presses R, the carried item shall take effect once
   and be gone. One that would do nothing is kept.
 - **USE-3** Chests and room rewards can hold one, each of the six with equal

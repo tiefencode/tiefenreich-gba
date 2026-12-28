@@ -1,5 +1,6 @@
 -- Plays the ROM from the title and its story to the ending in mGBA. tools/play.sh sets `dir`, `game`, `probe` and `at`.
 local uses, fighting = 0, false
+local returned = false                             -- into the well, once
 local A, B, START, RIGHT, LEFT, UP, DOWN, R = 0, 1, 3, 4, 5, 6, 7, 8
 local COLUMNS, ROWS = 35, 17
 local SIDES = { [0] = "up", "right", "down", "left" }
@@ -332,8 +333,15 @@ local function on_frame()
     elseif emu:read8(game + at.in_well) == 1 and int(at.transition) == 0 then
         -- Against the wall, a strike, then up the stairs
         well = well + 1
+        if rooms_cleared() > 0 and not returned then
+            returned = true
+            well = 0
+        end
+        if returned and well == 30 then
+            shot("well_again")
+        end
         if well % 60 == 0 then shot("well" .. well) end
-        if well == 150 and not over_once then
+        if well == 150 and not over_once and not returned then
             log:write(string.format("in the well: highest load %d %%, mean %.1f %%\n", emu:read32(probe),
                 emu:read32(probe + 4) / emu:read32(probe + 8)))
         end
@@ -448,7 +456,7 @@ local function on_frame()
             end
         else
             local lx, ly = wanted(room)
-            local target = not lx and next_side(room)
+            local target = not lx and (room == 0 and not returned and "down" or next_side(room))
             if lx then
                 mask = walk(x, y, lx, ly)
                 if emu:read8(game + room_field(room, at.chest)) > 0 then shot("chest" .. room) end

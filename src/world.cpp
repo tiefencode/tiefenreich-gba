@@ -487,6 +487,8 @@ void World::start(unsigned seed)
     _frame = 0;
     _transition = 0;
     in_well = false;
+    _laid_out = true;
+    _to_well = false;
     _resets = false;
     _staff_used = false;
     events = 0;
@@ -544,6 +546,7 @@ void World::start_in_well(unsigned seed)
 {
     start(seed);
     in_well = true;
+    _laid_out = false;
     _transition = fade_frames;
     waiting = false;
     wave_left = 0;
@@ -556,8 +559,38 @@ void World::start_in_well(unsigned seed)
     }
 }
 
+// Its water and picture are loaded again behind the fade; the floor stays as it is
+void World::_return_to_well()
+{
+    enter(start_room, Side::down);
+    _to_well = false;
+    in_well = true;
+    waiting = false;
+    wave_left = 0;
+    player.position = { well_x * unit, (well_door + 6) * unit };
+    player.facing = Side::down;
+
+    for(Standing& obstacle : obstacles)
+    {
+        obstacle = Standing();
+    }
+}
+
+bool World::_leads_to_well(Side side) const
+{
+    return side == Side::down && room == start_room && ! level && floor.rooms[room].next[int(side)] < 0;
+}
+
 void World::_leave_well()
 {
+    if(_laid_out)
+    {
+        in_well = false;
+        enter(start_room, Side::down);
+        player.facing = Side::up;
+        return;
+    }
+
     start(unsigned(_random.draw(1 << 24)) + unsigned(_frame));
     enter(start_room, Side::down);
     player.facing = Side::up;
@@ -687,6 +720,11 @@ DoorState World::door(Side side) const
     const Room& here = floor.rooms[room];
     const int next = here.next[int(side)];
     const bool exit = here.layout == boss_layout && side == floor.exit;
+
+    if(_leads_to_well(side))
+    {
+        return _calm() ? DoorState::open : DoorState::closed;
+    }
 
     if(next < 0 && ! exit)
     {
@@ -882,6 +920,10 @@ void World::_step_transition()
     if(_transition == fade_frames && in_well)
     {
         _leave_well();
+    }
+    else if(_transition == fade_frames && _to_well)
+    {
+        _return_to_well();
     }
     else if(_transition == fade_frames)
     {
@@ -2806,6 +2848,7 @@ void World::_step_doors()
         return;
     }
 
+    _to_well = _leads_to_well(side);
     _next_room = floor.rooms[room].next[int(side)];
     _next_side = opposite(side);
     _transition = 2 * fade_frames;

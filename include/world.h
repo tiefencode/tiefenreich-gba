@@ -357,6 +357,8 @@ private:
     int _transition;
     int _next_room;
     Side _next_side;
+    bool _laid_out = false;                        // the floor, once the player has left the well
+    bool _to_well = false;                         // the way leads back there
     bool _resets;                                  // the room, instead of going to the next
     Vec _arrival;                                  // where and through which door the player came in
     Side _arrived;
@@ -372,6 +374,8 @@ private:
     void _track_direction(Side direction, bool held);
     void _step_transition();
     void _leave_well();
+    void _return_to_well();
+    [[nodiscard]] bool _leads_to_well(Side side) const;
     void _enter_floor(int next);
     void _step_player(const Input& input);
     void _step_staffs(const Input& input);

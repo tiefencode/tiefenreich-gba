@@ -38,6 +38,8 @@ private:
         bn::sprite_ptr boss;
         bn::sprite_ptr boss_shadow;
         bn::sprite_ptr key;
+        bn::sprite_ptr slot;                       // the frame around the one-use item
+        bn::sprite_ptr slot_back;
         bn::sprite_ptr carried;                    // the one-use item
         bn::sprite_ptr number;                     // of the countdown before a wave
         bn::vector<bn::sprite_ptr, max_hearts> hearts;

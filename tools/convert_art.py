@@ -420,6 +420,26 @@ def tinted(image, tint):
              for x, p in enumerate(row)] for y, row in enumerate(image)]
 
 
+def slot(size, radius):
+    """The frame of the carried item as in Whining of Meli-Sack, halved: a light rim, and its half transparent back with a shadow."""
+    def inside(x, y, edge):
+        low, high = edge + radius - 0.5, size - edge - radius - 0.5
+        dx, dy = max(low - x, x - high, 0), max(low - y, y - high, 0)
+        return dx * dx + dy * dy <= radius * radius if radius else dx == dy == 0
+    rim, back = ([[None] * 32 for _ in range(32)] for _ in range(2))
+    left = (32 - size) // 2
+    for y in range(size):
+        for x in range(size):
+            if inside(x, y, 0):
+                grey = round(255 * (0.95 - 0.4 * y / (size - 1)))
+                edge = min(x, y, size - 1 - x, size - 1 - y) < 1 or not all(inside(x + i, y + j, 0) for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+                if edge:
+                    rim[left + y][left + x] = (grey, grey, grey)
+                back[left + y][left + x] = (0, 0, 0)
+                back[left + y + 1][left + x] = (0, 0, 0)
+    return rim, back
+
+
 def map_cell(fill, rim):
     result = [[None] * 32 for _ in range(32)]
     for y in range(6, 26):
@@ -477,6 +497,7 @@ def main():
     write_sprite("key", key, (16, 16), palette)
     write_sprite("crystal", [crystal, dim], (16, 16), palette)
     write_sprite("take_bar", takes, (16, 8), palette)
+    write_sprite("slot", slot(22, 4), (32, 32), palette)
 
     staff = [place(half("player/staff.png"), 16, 32)]
     purple = [orb((255, 255, 255), (250, 200, 255), (222, 110, 255))]

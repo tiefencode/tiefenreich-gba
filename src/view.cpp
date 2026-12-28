@@ -85,6 +85,7 @@
 #include "bn_sprite_items_shadow.h"
 #include "bn_sprite_items_shot.h"
 #include "bn_sprite_items_slash.h"
+#include "bn_sprite_items_slot.h"
 #include "bn_sprite_items_splinter.h"
 #include "bn_sprite_items_countdown.h"
 #include "bn_sprite_items_dust.h"
@@ -111,6 +112,8 @@ namespace
     constexpr int shadow_order = 1000;
     constexpr int room_order = 500;                // figures and obstacles, less for what stands lower
     constexpr int status_order = 0;
+    constexpr int slot_x = 104;                    // in the upper right corner
+    constexpr int slot_y = -64;
     constexpr int status_priority = 0;             // of the hardware's layers, 3 for the room and its figures
     constexpr int wading_priority = 1;
     constexpr int water_priority = 2;
@@ -338,7 +341,7 @@ namespace
         constexpr bn::fixed grown = 0.25;
         const int age = game::found_frames - world.found_left;
 
-        if(! world.found_left || world.found != game::Item::bean || age >= growing_frames)
+        if(! world.found_left || world.found_kind != game::PickupKind::item || world.found != game::Item::bean || age >= growing_frames)
         {
             return 1 + grown;
         }
@@ -389,11 +392,17 @@ View::Stage::Stage(const bn::camera_ptr& camera) :
     boss(placed(bn::sprite_items::boss, camera)),
     boss_shadow(shadow(bn::sprite_items::boss_shadow, camera)),
     key(fixed_icon(bn::sprite_items::key, -68, -71)),
-    carried(fixed_icon(bn::sprite_items::item_herbs, 0, -71)),
+    slot(fixed_icon(bn::sprite_items::slot, slot_x, slot_y)),
+    slot_back(fixed_icon(bn::sprite_items::slot, slot_x, slot_y)),
+    carried(fixed_icon(bn::sprite_items::item_herbs, slot_x, slot_y)),
     number(fixed_icon(bn::sprite_items::countdown, 0, 0)),
     pressed_beside(bn::sprite_affine_mat_ptr::create()),
     pressed_above(bn::sprite_affine_mat_ptr::create())
 {
+    show_frame(slot_back, bn::sprite_items::slot, 1);
+    slot_back.set_blending_enabled(true);
+    slot_back.set_z_order(status_order + 1);
+    carried.set_z_order(status_order - 1);
     pressed_beside.set_scale(0.6, 1.4);
     pressed_above.set_scale(1.4, 0.6);
 
@@ -461,7 +470,7 @@ void View::Stage::dim(bn::fixed fade, bn::fixed grey)
         palette.set_grayscale_intensity(grey);
     };
 
-    for(const bn::sprite_ptr* sprite : { &player, &player_shadow, &slash, &take_bar, &boss, &boss_shadow, &key, &carried })
+    for(const bn::sprite_ptr* sprite : { &player, &player_shadow, &slash, &take_bar, &boss, &boss_shadow, &key, &slot, &slot_back, &carried })
     {
         fade_one(*sprite);
     }
@@ -833,12 +842,14 @@ void View::_draw_world(const game::World& world)
 {
     if(_in_well != world.in_well)
     {
-        // Out of the well, in the dark: its picture and water go before the room's comes
+        // In and out of the well, in the dark: what showed goes before the new pictures come
         _water.reset();
         _wader.reset();
         _background.reset();
+        _stage.reset();
         bn::core::update();
         _make_background(world);
+        _stage.emplace(_camera);
         _stage->slash.set_bg_priority(3);
     }
 
@@ -1087,6 +1098,7 @@ void View::_draw_wader(const game::World& world)
     const bool wet = ! on_stairs || player.position.y / game::unit > water_edge;
     const bn::sprite_item& item = wet ? bn::sprite_items::player_wading : bn::sprite_items::player_sword;
     show_frame(*_wader, item, player_frame(player, false, _clock));
+    _wader->set_scale(player_size(world));
     _wader->set_position(_stage->player.position());
     _wader->set_horizontal_flip(_stage->player.horizontal_flip());
     _wader->set_z_order(_stage->player.z_order());
@@ -1343,7 +1355,6 @@ void View::_draw_status(const game::World& world)
         if(carried >= 0)
         {
             const bn::sprite_item& look = item_looks[carried].picture;
-            stage.carried.set_x(key_x + (world.keys > 9 ? 34 : 28));
             show_frame(stage.carried, look, 0);
             stage.carried.set_palette(look.palette_item());
         }
