@@ -1287,21 +1287,47 @@ static void test_the_glass_ball_changes_what_lies_in_the_room()
     CHECK(changed > 80);
 }
 
-static void test_the_glass_ball_never_runs_out_of_items()
+static void test_no_item_comes_twice_and_then_there_is_none()
 {
-    World world = carrying(PickupKind::glass_ball);
-    Pickup& lying = world.floor.rooms[0].loot[0];
-    lying = { PickupKind::item, Item::feather, at(200, 60) };
+    World world(1);
+    Room& here = world.floor.rooms[world.room];
+    here.cleared = true;
     unsigned seen = 0;
-    for(int i = 0; i < 5 * item_count; ++i)
+    for(const Room& room : world.floor.rooms)
     {
+        for(const Pickup& pickup : room.loot) seen |= pickup.kind == PickupKind::item ? bit(pickup.item) : 0;
+    }
+    CHECK(std::popcount(seen) == 2 && ! (seen & bit(Item::arrow)));
+    // One laid down by the debug menu counts as well
+    world.lay_down({ PickupKind::item, Item::arrow });
+    seen |= bit(Item::arrow);
+    Pickup* lying = nullptr;
+    for(Pickup& pickup : here.loot) lying = pickup.kind == PickupKind::item ? &pickup : lying;
+    CHECK(lying && lying->item == Item::arrow);
+    const auto change = [&]
+    {
+        world.player.position = at(30, 30);
         world.carried = PickupKind::glass_ball;
         run(world, 1);
         run(world, 1, "x");
-        CHECK(world.carried == PickupKind::none && lying.kind == PickupKind::item && int(lying.item) < item_count);
-        seen |= bit(lying.item);
+        CHECK(world.carried == PickupKind::none);
+    };
+    while(lying && seen != (1u << item_count) - 1)
+    {
+        change();
+        const bool another = lying->kind == PickupKind::item && ! (seen & bit(lying->item));
+        CHECK(another);
+        if(! another) break;
+        seen |= bit(lying->item);
     }
-    CHECK(seen == (1u << item_count) - 1);
+    change();
+    CHECK(lying->kind == PickupKind::none);
+    // And the item rooms of the next floor stay empty
+    world.go_to_floor(1);
+    for(const Room& room : world.floor.rooms)
+    {
+        for(const Pickup& pickup : room.loot) CHECK(pickup.kind != PickupKind::item);
+    }
 }
 
 static void test_any_one_use_item_is_used_up_even_without_effect()
@@ -1378,7 +1404,7 @@ int main()
     test_a_book_raises_its_value_for_the_run_each_time();
     test_books_end_at_the_originals_limits();
     test_the_glass_ball_changes_what_lies_in_the_room();
-    test_the_glass_ball_never_runs_out_of_items();
+    test_no_item_comes_twice_and_then_there_is_none();
     test_any_one_use_item_is_used_up_even_without_effect();
     return report();
 }

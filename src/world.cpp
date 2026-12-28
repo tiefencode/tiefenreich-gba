@@ -538,7 +538,8 @@ void World::_enter_floor(int next)
 
         if(plan.item)
         {
-            place.loot[0] = { PickupKind::item, _draw_item(), { door_x * unit, door_y * unit } };
+            place.loot[0].position = { door_x * unit, door_y * unit };
+            _put_item(place.loot[0]);
         }
     }
 
@@ -1098,10 +1099,8 @@ void World::lay_down(const Find& find)
         pickup.kind = pickup.kind == PickupKind::item && find.kind == PickupKind::item ? PickupKind::none : pickup.kind;
     }
 
-    // Not dropped as an item, which would be a random one
-    Pickup& pickup = _drop(PickupKind::key, door_x, door_y);
-    pickup.kind = find.kind;
-    pickup.item = find.item;
+    _drop(find.kind, door_x, door_y).item = find.item;
+    _drawn |= find.kind == PickupKind::item ? bit(find.item) : 0;
 }
 
 void World::_track_direction(Side direction, bool held)
@@ -1625,13 +1624,16 @@ PickupKind World::_draw_use()
     return PickupKind(int(PickupKind::item) + 1 + _random.draw(use_count));
 }
 
-// Once all items were drawn, from all again
-Item World::_draw_item()
+// Nothing once all items were drawn
+void World::_put_item(Pickup& pickup)
 {
-    _drawn = _drawn == (1u << item_count) - 1 ? 0 : _drawn;
-    const Item item = draw_item(_drawn, _random);
-    _drawn |= bit(item);
-    return item;
+    pickup.kind = _drawn == (1u << item_count) - 1 ? PickupKind::none : PickupKind::item;
+
+    if(pickup.kind == PickupKind::item)
+    {
+        pickup.item = draw_item(_drawn, _random);
+        _drawn |= bit(pickup.item);
+    }
 }
 
 // Lays something on the free place nearest to a point, where the player can walk to but does not stand. In a room full
@@ -1699,7 +1701,7 @@ Pickup& World::_drop(PickupKind kind, int x, int y)
         free = pickup.kind == PickupKind::none ? &pickup : free;
     }
 
-    *free = { kind, kind == PickupKind::item ? _draw_item() : Item(), centre_of(place) };
+    *free = { kind, Item(), centre_of(place) };
     events |= event_item_drops;
     return *free;
 }
@@ -2753,7 +2755,7 @@ void World::_reroll()
 
         if(pickup.kind == PickupKind::item)
         {
-            pickup.item = _draw_item();
+            _put_item(pickup);
             continue;
         }
 
