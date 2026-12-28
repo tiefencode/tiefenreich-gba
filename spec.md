@@ -152,7 +152,8 @@ the floor is said in stage 2, Random floor.
   death animation.
 - **SCREEN-4** WHEN the player leaves through the exit, one closing picture
   with a short text shall appear. Start leads back to the title.
-- **SCREEN-5** All texts shall be German.
+- **SCREEN-5** All texts shall show in German or English (LANG-1). The debug
+  menu's stay German.
 
 ### Pause screen
 
@@ -163,7 +164,7 @@ not used.
   a light rim: the map at the upper left, the menu at the upper right, the items across
   the lower part.
 - **MENU-2** The menu shall offer "Weiter", "Raum neu", which resets the room
-  (PUSH-12), "Zum Titel", and "Debug" in every build but the cartridge's. Up and
+  (PUSH-12), "Zum Titel", the other language (LANG-1), and "Debug" in every build but the cartridge's. Up and
   down choose, A confirms.
 - **MENU-3** The map shall have room for a floor of 6 x 4 rooms.
 - **MENU-4** The items shall show as icons in the order of the item list, in a
@@ -557,10 +558,9 @@ Madness, which the port does not have.
 
 ### 3c: English texts
 
-- **LANG-1** The title shall offer Deutsch and English, chosen with left and
-  right. German is chosen at power-on, since the game saves nothing.
-- **LANG-2** All texts shall show in the chosen language until power-off. This
-  replaces SCREEN-5.
+- **LANG-1** The game shall start in German. The menu names the other language,
+  "English" or "Deutsch"; WHEN the player confirms it, all texts shall change
+  to it at once and stay so until power-off, since the game saves nothing.
 
 ### Stage 3 values
 

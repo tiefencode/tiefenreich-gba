@@ -1191,8 +1191,19 @@ static void test_the_screens_follow_the_start_button()
     run(game, 1, "d");
     CHECK(game.choice == choice_title);
     run(game, 1);
+    run(game, 1, "d");
+    CHECK(game.choice == choice_language && ! game.english);
+    for(bool english : { true, false, true })
+    {
+        run(game, 1);
+        run(game, 1, "a");
+        CHECK(game.screen == Screen::paused && game.english == english);
+    }
+    run(game, 1);
+    run(game, 1, "u");
+    run(game, 1);
     run(game, 1, "a");
-    CHECK(game.screen == Screen::title);
+    CHECK(game.screen == Screen::title && game.english);
     run(game, 1);
     run(game, 1, "s");
     game.world.finished = true;

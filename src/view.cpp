@@ -129,7 +129,7 @@ namespace
     constexpr int music_parts = 20;                // of one piece in the module
     constexpr int growing_frames = 42;                 // three wobbles
     constexpr int text_order = -100;               // the text generator keeps only 8 bits
-    constexpr int menu_step = 18;
+    constexpr int menu_step = 16;
 
     // Rows of the player sheet, four frames each
     enum PlayerRow { idle_front, walk_front, shoot_front, idle_right, walk_right, shoot_right,
@@ -181,30 +181,48 @@ namespace
     struct ItemLook
     {
         const bn::sprite_item& picture;
-        const char* name;
-        const char* effect;
+        const char* name[2];                       // German, English
+        const char* effect[2];
     };
 
     // In the order of game::Item
     constexpr ItemLook item_looks[] = {
-        { bn::sprite_items::item_feather, "Feder", "Etwas schneller" },
-        { bn::sprite_items::item_sneakers, "Siebenmeilen-Sneaker", "Viel schneller" },
-        { bn::sprite_items::item_dried_meat, "Dörrfleisch", "Ein Herz mehr" },
-        { bn::sprite_items::item_stew, "Eintopf mit Allem", "Mehr Schaden, ein Herz mehr" },
-        { bn::sprite_items::item_bread, "Power Brot", "Mehr Schaden, ein Herz mehr" },
-        { bn::sprite_items::item_bean, "Zauberbohne", "Viel mehr Schaden, ein Herz mehr" },
-        { bn::sprite_items::item_needle, "Blutnadel", "Anderthalbfacher Schaden" },
-        { bn::sprite_items::item_box, "Zauberkasten", "Verbessert alles" },
-        { bn::sprite_items::item_snake, "Dreizüngige Schlange", "Schüsse fächern sich auf" },
-        { bn::sprite_items::item_ball, "Hüpfball", "Schüsse prallen von Wänden ab" },
-        { bn::sprite_items::item_arrow, "Geisterpfeil", "Schüsse durchdringen Gegner" },
-        { bn::sprite_items::item_chestnut, "Kastanie", "Manche Schüsse treffen härter" },
-        { bn::sprite_items::item_speed_book, "Zauberbuch: Kunst des Laufens", "R: Etwas schneller" },
-        { bn::sprite_items::item_range_book, "Zauberbuch: Auf Distanz schießen", "R: Schüsse fliegen weiter" },
-        { bn::sprite_items::item_damage_book, "Zauberbuch: Schwer verletzen", "R: Mehr Schaden" },
-        { bn::sprite_items::item_rate_book, "Zauberbuch: Schneller zaubern", "R: Schießt öfter" },
-        { bn::sprite_items::item_herbs, "Heilkräuter im Glas", "R: Füllt alle Herzen" },
-        { bn::sprite_items::item_glass_ball, "Glaskugel", "R: Tauscht aus, was im Raum liegt" },
+        { bn::sprite_items::item_feather, { "Feder", "Feather" },
+          { "Etwas schneller", "A bit faster" } },
+        { bn::sprite_items::item_sneakers, { "Siebenmeilen-Sneaker", "Seven-League Sneakers" },
+          { "Viel schneller", "Much faster" } },
+        { bn::sprite_items::item_dried_meat, { "Dörrfleisch", "Jerky" },
+          { "Ein Herz mehr", "One more heart" } },
+        { bn::sprite_items::item_stew, { "Eintopf mit Allem", "Stew with Everything" },
+          { "Mehr Schaden, ein Herz mehr", "More damage, one more heart" } },
+        { bn::sprite_items::item_bread, { "Power Brot", "Power Bread" },
+          { "Mehr Schaden, ein Herz mehr", "More damage, one more heart" } },
+        { bn::sprite_items::item_bean, { "Zauberbohne", "Magic Bean" },
+          { "Viel mehr Schaden, ein Herz mehr", "Much more damage, one more heart" } },
+        { bn::sprite_items::item_needle, { "Blutnadel", "Blood Needle" },
+          { "Anderthalbfacher Schaden", "Damage times one and a half" } },
+        { bn::sprite_items::item_box, { "Zauberkasten", "Magic Kit" },
+          { "Verbessert alles", "Improves everything" } },
+        { bn::sprite_items::item_snake, { "Dreizüngige Schlange", "Three-Tongued Snake" },
+          { "Schüsse fächern sich auf", "Shots fan out" } },
+        { bn::sprite_items::item_ball, { "Hüpfball", "Bouncy Ball" },
+          { "Schüsse prallen von Wänden ab", "Shots bounce off walls" } },
+        { bn::sprite_items::item_arrow, { "Geisterpfeil", "Ghost Arrow" },
+          { "Schüsse durchdringen Gegner", "Shots pierce enemies" } },
+        { bn::sprite_items::item_chestnut, { "Kastanie", "Chestnut" },
+          { "Manche Schüsse treffen härter", "Some shots hit harder" } },
+        { bn::sprite_items::item_speed_book, { "Zauberbuch: Kunst des Laufens", "Spellbook: The Art of Running" },
+          { "R: Etwas schneller", "R: A bit faster" } },
+        { bn::sprite_items::item_range_book, { "Zauberbuch: Auf Distanz schießen", "Spellbook: Shooting from Afar" },
+          { "R: Schüsse fliegen weiter", "R: Shots fly farther" } },
+        { bn::sprite_items::item_damage_book, { "Zauberbuch: Schwer verletzen", "Spellbook: Grievous Wounds" },
+          { "R: Mehr Schaden", "R: More damage" } },
+        { bn::sprite_items::item_rate_book, { "Zauberbuch: Schneller zaubern", "Spellbook: Faster Casting" },
+          { "R: Schießt öfter", "R: Shoots more often" } },
+        { bn::sprite_items::item_herbs, { "Heilkräuter im Glas", "Jar of Healing Herbs" },
+          { "R: Füllt alle Herzen", "R: Fills all hearts" } },
+        { bn::sprite_items::item_glass_ball, { "Glaskugel", "Crystal Ball" },
+          { "R: Tauscht aus, was im Raum liegt", "R: Swaps what lies in the room" } },
     };
     static_assert(sizeof(item_looks) / sizeof(item_looks[0]) == game::item_count + game::use_count);
 
@@ -488,7 +506,7 @@ void View::update(const game::Game& game)
     {
         _change_screen(game);
     }
-    else if(game.choice != _choice || game.chosen_level != _chosen_level || game.chosen_item != _chosen_item)
+    else if(game.english != _english || game.choice != _choice || game.chosen_level != _chosen_level || game.chosen_item != _chosen_item)
     {
         _write(game);
     }
@@ -695,10 +713,11 @@ void View::_write_menu(const game::Game& game)
 
     const game::Find& find = game::finds_by_name[game.chosen_item];
     const bn::string_view item = game.choice == game::choice_item ?
-                item_looks[look_of(find.kind, find.item)].name : bn::string_view("Item wählen");
-    const bn::string_view pause_lines[] = { "Weiter", "Raum neu", "Zum Titel", "Debug" };
+                item_looks[look_of(find.kind, find.item)].name[0] : bn::string_view("Item wählen");
+    const bn::string_view pause_lines[] = { _english ? "Continue" : "Weiter", _english ? "Reset room" : "Raum neu",
+                                            _english ? "To title" : "Zum Titel", _english ? "Deutsch" : "English", "Debug" };
     const bn::string_view debug_lines[] = { "Bossraum", "Alle töten", floor, item, "Zurück" };
-    const int count = debug ? 5 : game::debug_menu ? 4 : 3;
+    const int count = debug || game::debug_menu ? 5 : 4;
     const int chosen = debug ? game.choice - game::choice_boss : game.choice;
     const int middle = debug ? 10 : -32;
     constexpr int gap = 6;
@@ -709,7 +728,7 @@ void View::_write_menu(const game::Game& game)
     {
         const bn::string_view& line = debug ? debug_lines[i] : pause_lines[i];
         const int width = _text.width(line);
-        const int x = debug ? -width / 2 : 44;
+        const int x = debug ? -width / 2 : 41;
         const int y = middle + (2 * i - count + 1) * menu_step / 2;
 
         if(i == chosen)
@@ -733,6 +752,7 @@ void View::_write_menu(const game::Game& game)
 
 void View::_write(const game::Game& game)
 {
+    _english = game.english;
     _choice = game.choice;
     _chosen_level = game.chosen_level;
     _chosen_item = game.chosen_item;
@@ -741,7 +761,7 @@ void View::_write(const game::Game& game)
     switch(game.screen)
     {
     case game::Screen::title:
-        _text.generate(0, 66, "START drücken", _text_sprites);
+        _text.generate(0, 66, _english ? "Press START" : "START drücken", _text_sprites);
         break;
 
     case game::Screen::paused:
@@ -749,8 +769,8 @@ void View::_write(const game::Game& game)
         break;
 
     case game::Screen::ending:
-        _text.generate(0, -20, "Der Schleim ist besiegt.", _text_sprites);
-        _text.generate(0, 0, "Du bist den Tiefen entkommen.", _text_sprites);
+        _text.generate(0, -20, _english ? "The slime is defeated." : "Der Schleim ist besiegt.", _text_sprites);
+        _text.generate(0, 0, _english ? "You have escaped the depths." : "Du bist den Tiefen entkommen.", _text_sprites);
         _text.generate(0, 40, "START", _text_sprites);
         break;
 
@@ -1345,13 +1365,13 @@ void View::_draw_status(const game::World& world)
 
         if(named >= 0)
         {
-            _text.generate(0, 54, item_looks[named].name, stage.name);
+            _text.generate(0, 54, item_looks[named].name[_english], stage.name);
         }
     }
     else if(stage.effect_due && named >= 0)
     {
         stage.effect_due = false;
-        _text.generate(0, 70, item_looks[named].effect, stage.name);
+        _text.generate(0, 70, item_looks[named].effect[_english], stage.name);
     }
 }
 

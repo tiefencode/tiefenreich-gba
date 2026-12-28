@@ -438,7 +438,7 @@ constexpr bool debug_menu = true;
 #endif
 
 // What the pause offers, in its order, then the debug menu behind its last entry
-enum PauseChoice { choice_continue, choice_reset, choice_title, choice_debug,
+enum PauseChoice { choice_continue, choice_reset, choice_title, choice_language, choice_debug,
                    choice_boss, choice_kill, choice_floor, choice_item, choice_back };
 
 enum class Screen : unsigned char { title, playing, paused, ending, story };
@@ -453,6 +453,7 @@ public:
     [[nodiscard]] int story_shake() const;         // frames left of it, 0 when the picture is still
 
     Screen screen = Screen::title;
+    bool english = false;                          // else German
     int choice = 0;                                // in the pause, a PauseChoice
     int chosen_level = 0;                          // in the debug menu
     int chosen_item = 0;                           // there, in finds_by_name
