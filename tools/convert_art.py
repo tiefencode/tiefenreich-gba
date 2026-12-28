@@ -670,7 +670,7 @@ def main():
 
     doors = [half(f"rooms/door_{state}.png") for state in ("closed", "locked", "open", "stairs")]
     # The water runs into the doorway from where it ends at the upper wall
-    wet_doors = [[[p and (p if y < 11 else WATER_LINE if y == 11 else under_water(p)) for p in row]
+    wet_doors = [[[p and (p if y < 14 else WATER_LINE if y == 14 else under_water(p)) for p in row]
                   for y, row in enumerate(d)] for d in doors]
     palette = shared_palette([doors, wet_doors])
     for name, pictures in (("", doors), ("_wet", wet_doors)):
@@ -731,7 +731,7 @@ def main():
     picture = solid(resize(read_png(assets / "ui/story/collapse.png"), 302, 170))
     write_background("story_collapse", [row[23:279] for row in picture], 256)
     write_background("well", solid(halve(read_png(assets / "rooms/well/background.png"))), 512)
-    write_water("cistern_water", lambda x, y: 17 <= x < 303 and 13 <= y < 160, CISTERN_WATER, (170, 200, 206))
+    write_water("cistern_water", lambda x, y: 18 <= x < 302 and 16 <= y < 159, CISTERN_WATER, (170, 200, 206))
     write_light("light", (160, 248, 112))
     write_water("well_water", lambda x, y: (x - 160) ** 2 + (y - 90) ** 2 < 71 ** 2 and not (143 <= x < 178 and y < 47), WELL_WATER)
     # The shaft falls on as long as wanted: below row 304 it repeats the 96 rows above, where its stones fit best
