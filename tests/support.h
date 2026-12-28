@@ -103,9 +103,9 @@ constexpr int left_room = 4;
 }
 
 // The empty boss room without its boss: a plain floor to test on
-[[maybe_unused]] static World arena()
+[[maybe_unused]] static World arena(unsigned seed = 1)
 {
-    World world = around(boss_layout);
+    World world = around(boss_layout, seed);
     world.enter(0, Side::left);
     world.boss = Boss();
     world.floor.rooms[0].cleared = true;

@@ -46,6 +46,9 @@ namespace
     constexpr int chest_use = 60;
     constexpr int chest_key = 46;
     constexpr int chest_half_heart = 72;
+    constexpr int package_key = 35;
+    constexpr int package_half_heart = 70;
+    constexpr int package_heart = 91;
     constexpr int carrier = 60;                    // of a wave's colour
 
     constexpr unsigned char unreachable = 255;
@@ -184,9 +187,9 @@ namespace
     }
 
     // Where an orb is seen, which decides whom it hits
-    [[nodiscard]] Rect orb_at(const Vec& ground)
+    [[nodiscard]] Rect orb_at(const Vec& ground, int half = shot_half)
     {
-        Rect body = body_at(ground, shot_half, shot_half);
+        Rect body = body_at(ground, half, half);
         body.y -= shot_height;
         return body;
     }
@@ -495,6 +498,8 @@ void World::start(unsigned seed)
     books = Books();
     found_left = 0;
     light = 0;
+    juice_rooms = 0;
+    _unpacking = 0;
     found_kind = PickupKind::item;
     carried = PickupKind::none;
     stats = stats_of(items);
@@ -537,10 +542,26 @@ void World::_enter_floor(int next)
         }
     }
 
+    _enter_first_room();
+}
+
+void World::_enter_first_room()
+{
     enter(start_room, Side::down);
     _arrival = { 160 * unit, 98 * unit };
     player.position = _arrival;
     player.facing = Side::down;
+}
+
+// The coin is spent, all else stays
+void World::_revive()
+{
+    items &= ~bit(Item::ferry_coin);
+    player.dead = 0;
+    player.half_hearts = stats.half_hearts;
+    _enter_first_room();
+    _transition = fade_frames;
+    events |= event_heal;
 }
 
 void World::start_in_well(unsigned seed)
@@ -606,6 +627,12 @@ void World::_leave_well()
 void World::enter(int new_room, Side side)
 {
     room = new_room;
+
+    if(juice_rooms && ! floor.rooms[room].visited && ! --juice_rooms)
+    {
+        stats = stats_of(items, books);
+    }
+
     floor.rooms[room].visited = true;
     _arrived = side;
     _arrival = inside_door(side);
@@ -882,7 +909,11 @@ void World::step(const Input& input)
     {
         ++player.dead;
 
-        if(player.dead > death_frames)
+        if(player.dead > death_frames && items & bit(Item::ferry_coin))
+        {
+            _revive();
+        }
+        else if(player.dead > death_frames)
         {
             start(unsigned(_random.draw(1 << 24)));
         }
@@ -1418,7 +1449,9 @@ void World::_step_shots()
             continue;
         }
 
-        const Rect orb = orb_at(shot.position);
+        // Half as large again for each, as in the original
+        const int half = shot_half * (shot.harder ? 3 : 2) * (stats.swells ? 3 : 2) / 4;
+        const Rect orb = orb_at(shot.position, half);
 
         for(int i = 0; i < max_enemies && shot.alive; ++i)
         {
@@ -2658,8 +2691,11 @@ void World::_step_pickups()
             found = pickup.item;
             found_kind = PickupKind::item;
             found_left = found_frames;
+            keys += pickup.item == Item::key_ring ? ring_keys : 0;
+            juice_rooms = pickup.item == Item::goblin_juice ? juice_length : juice_rooms;
+            _unpacking = pickup.item == Item::package ? 1 + _random.draw(package_most) : _unpacking;
             player.half_hearts -= stats.half_hearts;
-            stats = stats_of(items, books);
+            stats = stats_of(items, books, juice_rooms);
             player.half_hearts += stats.half_hearts;
             break;
 
@@ -2691,6 +2727,15 @@ void World::_step_pickups()
 
         pickup.kind = PickupKind::none;
         events |= healed ? event_heal : event_pickup;
+    }
+
+    // One per frame, as looking for a free place is costly
+    if(_unpacking)
+    {
+        --_unpacking;
+        const int drawn = _random.draw(100);
+        _drop(drawn < package_key ? PickupKind::key : drawn < package_half_heart ? PickupKind::half_heart :
+              drawn < package_heart ? PickupKind::heart : PickupKind::crystal, player.position.x / unit, player.position.y / unit);
     }
 }
 
@@ -2796,7 +2841,7 @@ void World::_use()
         return;
     }
 
-    stats = stats_of(items, books);
+    stats = stats_of(items, books, juice_rooms);
     carried = PickupKind::none;
 }
 

@@ -29,6 +29,9 @@ constexpr int shot_speed = 458;                    // 214.5 px/s in the original
 constexpr int fan_angle = 128;                     // between two shots, in 1/1024 turns
 constexpr int harder_chance = 6;                   // one shot in so many
 constexpr int harder_factor = 2;
+constexpr int package_most = 3;                    // things in it
+constexpr int juice_length = 10;                   // rooms
+constexpr int ring_keys = 10;
 constexpr int swing_interval = 90;
 constexpr int swing_frames = 6;
 constexpr int sword_reach = 22;                    // 45 px in the original
@@ -370,6 +373,7 @@ public:
     Item found;                                    // the last one, named for a while
     PickupKind found_kind;                         // an item or a one-use item
     int found_left;
+    int juice_rooms;                               // still to be discovered in a hurry
     int light;                                     // frames the herbs still shine on the player
     PickupKind carried;                            // the one-use item, or none
     int keys;
@@ -408,6 +412,7 @@ private:
     bool _held[4] = {};
     unsigned char _order[4];
     int _order_size = 0;
+    int _unpacking;                                // things still in the box just found
     bool _staff_held = false;
     bool _staff_used;
     bool _use_held = false;
@@ -441,6 +446,8 @@ private:
     void _return_to_well();
     [[nodiscard]] bool _leads_to_well(Side side) const;
     void _enter_floor(int next);
+    void _enter_first_room();
+    void _revive();
     void _step_player(const Input& input);
     void _step_staffs(const Input& input);
     void _set_staff();

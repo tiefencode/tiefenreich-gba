@@ -153,8 +153,8 @@ the floor is said in stage 2, Random floor.
 - **SCREEN-1** The game shall start with the title picture. Start begins a run.
 - **SCREEN-2** Start shall pause and resume the game. The pause screen shows
   at once in place of the room (Pause screen).
-- **SCREEN-3** WHEN the player dies, a new run shall start in room 01 after the
-  death animation.
+- **SCREEN-3** WHEN the player dies without the Münze für den Fährmann, a new
+  run shall start in room 01 after the death animation.
 - **SCREEN-4** WHEN the player leaves through the exit of the last floor, one
   closing picture with a short text shall appear. Start leads back to the title.
 - **SCREEN-5** All texts shall show in German or English (LANG-1). The debug
@@ -285,7 +285,8 @@ effects; enemy sizes.
   is possible.
 - **ITEM-6** The sword shall strike with the player's damage. Shots keep their
   speed whatever the fire rate; the original's fly faster with it.
-- **ITEM-7** A death shall take all items.
+- **ITEM-7** A death shall take all items, unless the Münze für den Fährmann
+  prevents the new run.
 
 ### 2a: Chests and keys
 
@@ -440,7 +441,12 @@ comes filled.
 | Dreizüngige Schlange | a fan of three shots 45° apart, half the fire rate | original |
 | Hüpfball | shots bounce off walls and high obstacles at an angle up to 45° off by chance until their range ends; the orb is pressed flat for a moment at each bounce | original, without its limit of 80°; the flattening is new |
 | Geisterpfeil | shots pass through enemies, hit each once and are half transparent | original |
-| Kastanie | every sixth shot by chance is a chestnut and does double damage | original, without Luck and its larger hit area |
+| Kastanie | every sixth shot by chance is a chestnut and does double damage | original, without Luck; it hits enemies in an area 1.5 times as wide |
+| Aufgeblasener Frosch | all shots look 1.5 times as large and hit enemies in an area 1.5 times as wide, on top of the Kastanie's | original; at walls and obstacles they stay as small as before, so they do not catch on corners |
+| Box | one to three pickups fall around the player: 35 % key, 35 % half heart, 21 % heart, 9 % crystal each | original, without coins |
+| Koboldsaft (Mate) | speed +100 %, the most there is, until ten rooms not seen before are entered | original |
+| Münze für den Fährmann | WHEN the player dies, the coin is spent and the player wakes with full hearts in the floor's first room, with all else kept | original |
+| Schlüsselbund | ten more keys | original, without Luck |
 
 | Value | Stage 2 | Source |
 |---|---|---|
@@ -628,8 +634,7 @@ troll's cauldron, coloured bosses, the blocked door on arrival.
 - **LEVEL-7** The pause map shall show the current floor only.
 - **LEVEL-8** WHEN the player dies, a new run shall start in the Depths without
   items, as SCREEN-3 and ITEM-7 say.
-- **LEVEL-9** Lasting items shall lie only in item rooms, so a run has eight of
-  the 13.
+- **LEVEL-9** Lasting items shall lie only in item rooms, so a run has eight.
 - **LEVEL-10** The exit of the last floor built shall lead to the ending.
 
 ### Mood

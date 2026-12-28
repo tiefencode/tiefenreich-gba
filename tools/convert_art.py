@@ -680,12 +680,14 @@ def main():
     # In the order of game::Item
     items = {"feather": "wind_feather", "sneakers": "sneaker", "dried_meat": "dried_meat", "stew": "broth", "bread": "bread",
              "bean": "magic_bean", "needle": "needle", "box": "tv", "music_box": "radio",
-             "snake": "three_tounged_snake", "ball": "bouncy_ball_2", "arrow": "ghost_arrow", "chestnut": "chestnut"}
+             "snake": "three_tounged_snake", "ball": "bouncy_ball_2", "arrow": "ghost_arrow", "chestnut": "chestnut",
+             "frog": "inflated_frog", "package": "package", "goblin_juice": "mate", "ferry_coin": "coin_ferryman", "key_ring": "keys"}
     pictures = {name: halve_figure(read_png(assets / f"items/{file}.png")) for name, file in items.items()}
     # The pause shows all items at once, and their palettes nearly fill the hardware's 16
-    boxes = shared_palette([[pictures["box"], pictures["music_box"]]])
+    alike = [("box", "music_box", "package", "goblin_juice", "key_ring"), ("chestnut", "ferry_coin", "frog")]
+    palettes = {name: shared_palette([[pictures[other] for other in group]]) for group in alike for name in group}
     for name, picture in pictures.items():
-        write_sprite(f"item_{name}", [picture], (16, 16), boxes if name in ("box", "music_box") else None)
+        write_sprite(f"item_{name}", [picture], (16, 16), palettes.get(name))
 
     # The one-use items, in the order of game::PickupKind, share one palette, as one may lie while another is carried
     book = read_png(assets / "items/book_2.png")
