@@ -490,7 +490,7 @@ void World::start(unsigned seed)
     _laid_out = true;
     _to_well = false;
     _resets = false;
-    _climbs = false;
+    climbs = false;
     _staff_used = false;
     events = 0;
     keys = first_keys;
@@ -961,11 +961,16 @@ void World::release_buttons()
 
 void World::_step_transition()
 {
-    --_transition;
-
-    if(_transition == fade_frames && _climbs)
+    if(climbs && _frame % climb_slowness)
     {
-        _climbs = false;
+        return;
+    }
+
+    --_transition;
+    climbs = climbs && _transition;
+
+    if(_transition == fade_frames && climbs)
+    {
         _enter_floor(level + 1);
     }
     else if(_transition == fade_frames && in_well)
@@ -2891,7 +2896,7 @@ void World::_step_doors()
     if(door(side) == DoorState::exit)
     {
         finished = level == level_count - 1;
-        _climbs = ! finished;
+        climbs = ! finished;
         _transition = finished ? 0 : 2 * fade_frames;
         return;
     }

@@ -634,8 +634,9 @@ troll's cauldron, coloured bosses, the blocked door on arrival.
 - **LEVEL-1** A run shall go through the floors in the original's order: Die
   Tiefen, Zisterne, Krypta, Schwelle.
 - **LEVEL-2** WHEN the player leaves through the exit of a floor that is not
-  the last one built, the screen shall fade out and in, and the player shall
-  stand in the middle of the next floor's start room.
+  the last one built, the screen shall break into coarse pixels while it fades
+  out and in, half a second each, and the player shall stand in the middle of
+  the next floor's start room.
 - **LEVEL-3** Hearts, keys, items and owned staffs shall carry over, as in the
   original. Standing staffs return as in STAFF-5. Nothing is healed.
 - **LEVEL-4** WHEN a floor starts, its name shall show at the lower edge for

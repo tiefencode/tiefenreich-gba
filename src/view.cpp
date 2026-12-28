@@ -2,6 +2,7 @@
 
 #include "bn_bg_palette_ptr.h"
 #include "bn_bg_palettes.h"
+#include "bn_bgs_mosaic.h"
 #include "bn_blending.h"
 #include "bn_rect_window.h"
 #include "bn_window.h"
@@ -16,6 +17,7 @@
 #include "bn_sprite_palette_item.h"
 #include "bn_sprite_palette_ptr.h"
 #include "bn_sprite_palettes.h"
+#include "bn_sprites_mosaic.h"
 #include "bn_sprite_tiles_ptr.h"
 #include "bn_string.h"
 
@@ -360,6 +362,7 @@ namespace
         bn::sprite_ptr sprite = item.create_sprite(0, 0);
         sprite.set_camera(camera);
         sprite.set_z_order(order);
+        sprite.set_mosaic_enabled(true);
         sprite.set_visible(false);
         return sprite;
     }
@@ -730,6 +733,7 @@ void View::_make_background(const game::World& world)
     _in_well = world.in_well;
     _background = (_in_well ? bn::regular_bg_items::well : level_looks[world.level].room).create_bg(0, 0);
     _background->set_camera(_camera);
+    _background->set_mosaic_enabled(true);
 
     if(_in_well)
     {
@@ -746,6 +750,7 @@ void View::_make_background(const game::World& world)
         _water = water->create_bg(0, 0);
         _water->set_camera(_camera);
         _water->set_z_order(-1);
+        _water->set_mosaic_enabled(true);
         _water->set_blending_enabled(true);
     }
 
@@ -1004,6 +1009,8 @@ void View::_draw_world(const game::World& world)
                          bn::clamp(focus.y(), bn::fixed(-camera_limit_y), bn::fixed(camera_limit_y)));
 
     const bn::fixed black = bn::fixed(world.fade()) / game::fade_frames;
+    bn::bgs_mosaic::set_stretch(world.climbs ? black : bn::fixed(0));
+    bn::sprites_mosaic::set_stretch(world.climbs ? black : bn::fixed(0));
     bn::bg_palettes::set_fade(bn::color(0, 0, 0), black);
     bn::sprite_palettes::set_fade(bn::color(0, 0, 0), black);
 }

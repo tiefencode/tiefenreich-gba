@@ -101,6 +101,7 @@ constexpr int leap_height = 200;                   // out of sight
 constexpr int leap_speed = 213;                    // of the shadow
 
 constexpr int fade_frames = 10;
+constexpr int climb_slowness = 3;                  // the fade between floors, against that between rooms
 constexpr int title_idle_frames = 8 * 60;
 constexpr int story_picture_frames = 5 * 60;
 constexpr int story_fall_frames = 7 * 60;
@@ -379,6 +380,7 @@ public:
     Item found;                                    // the last one, named for a while
     PickupKind found_kind;                         // an item or a one-use item
     int found_left;
+    bool climbs;                                   // to the next floor, until its room is seen clearly
     int juice_rooms;                               // still to be discovered in a hurry
     int light;                                     // frames the herbs still shine on the player
     PickupKind carried;                            // the one-use item, or none
@@ -433,7 +435,6 @@ private:
     bool _laid_out = false;                        // the floor, once the player has left the well
     bool _to_well = false;                         // the way leads back there
     bool _resets;                                  // the room, instead of going to the next
-    bool _climbs;                                  // to the next floor
     Vec _arrival;                                  // where and through which door the player came in
     Side _arrived;
     bool _left_door;                               // the one the player came through
