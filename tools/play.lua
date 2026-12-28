@@ -1,5 +1,7 @@
 -- Plays the ROM from the title and its story to the ending in mGBA. tools/play.sh sets `dir`, `game`, `probe` and `at`.
-local A, B, START, RIGHT, LEFT, UP, DOWN = 0, 1, 3, 4, 5, 6, 7
+local uses, fighting = 0, false
+local returned = false                             -- into the well, once
+local A, B, START, RIGHT, LEFT, UP, DOWN, R = 0, 1, 3, 4, 5, 6, 7, 8
 local COLUMNS, ROWS = 35, 17
 local SIDES = { [0] = "up", "right", "down", "left" }
 local frame, pressed = 0, 0
@@ -250,9 +252,9 @@ local helped = 0
 local stood, last_x, last_y = 0, 0, 0
 local last_missed, last_events = 0, 0
 -- The worst cases of the acceptance, forced or waited for: a blue wave of three with a mage, four slimelets with a ring, the fullest pause
-local FORCED = 1 << 5 | 1 << 8 | 1 << 9 | 1 << 10 | 1 << 11
+local FORCED = 1 << 5 | 1 << 8 | 1 << 9
 local most_enemies, seen_ring, pause_frame = 0, false, 0
-local real_items, real_visited = 0, {}
+local real_items, real_books, real_visited = 0, {}, {}
 local quick, quick_done, quick_count = 0, {}, 0
 local function on_frame()
     if over then return end
@@ -304,12 +306,16 @@ local function on_frame()
         if quick == 28 then emu:write32(game + at.found_left, 120) end
         quick = quick < 31 and quick + 1 or 0
     elseif (screen == 1 and pause_frame < 5 and rooms_cleared() >= 4) or screen == 2 then
-        -- Pause in the middle of the run, look at the fullest map with every item, then reset the room
+        -- Pause in the middle of the run, look at the fullest map with every item and book, then reset the room
         pause_frame = pause_frame + 1
         if pause_frame < 5 then mask = 1 << START
         elseif pause_frame == 5 then
             real_items = emu:read32(game + at.items)
             emu:write32(game + at.items, (1 << at.item_count) - 1)
+            for i = 0, 3 do
+                real_books[i] = emu:read32(game + at.books + 4 * i)
+                emu:write32(game + at.books + 4 * i, 1 + 4 * i)
+            end
             for i = 0, at.room_count - 1 do
                 real_visited[i] = emu:read8(game + room_field(i, at.visited))
                 emu:write8(game + room_field(i, at.visited), 1)
@@ -317,6 +323,7 @@ local function on_frame()
         elseif pause_frame == 40 then shot("pause")
         elseif pause_frame == 45 then
             emu:write32(game + at.items, real_items)
+            for i = 0, 3 do emu:write32(game + at.books + 4 * i, real_books[i]) end
             for i = 0, at.room_count - 1 do emu:write8(game + room_field(i, at.visited), real_visited[i]) end
         elseif pause_frame >= 50 and pause_frame < 53 then mask = 1 << DOWN
         elseif pause_frame == 65 then shot("pause_reset")
@@ -339,8 +346,15 @@ local function on_frame()
     elseif emu:read8(game + at.in_well) == 1 and int(at.transition) == 0 then
         -- Against the wall, a strike, then up the stairs
         well = well + 1
+        if rooms_cleared() > 0 and not returned then
+            returned = true
+            well = 0
+        end
+        if returned and well == 30 then
+            shot("well_again")
+        end
         if well % 60 == 0 then shot("well" .. well) end
-        if well == 150 and not over_once then
+        if well == 150 and not over_once and not returned then
             log:write(string.format("in the well: highest load %d %%, mean %.1f %%\n", emu:read32(probe),
                 emu:read32(probe + 4) / emu:read32(probe + 8)))
         end
@@ -356,6 +370,7 @@ local function on_frame()
                 tostring(seen_ring), tostring(taken["pause"]), quick_count))
             log:write(string.format("crates: pushed in %d frames, %d broken, boxed in %s, at most %d frames from the door to the first enemy, jammed ones removed %d times\n",
                 pushed, broken, tostring(boxed), longest_delay, helped))
+            log:write(string.format("one-use items: %d used\n", uses - 1))
             log:write(string.format("hurt sound: played on %d of %d hits\n", hits_heard, hits))
             log:write(string.format("changing rooms or screens: missed %d frames\n", value(4)))
             log:write(string.format("most in use: %d of 240 sprites, %d of 1024 sprite tiles, %d of 16 sprite palettes\n",
@@ -384,12 +399,14 @@ local function on_frame()
         -- The worst case of the acceptance: three staffs with a fan of far shots
         emu:write32(game + at.staffs_owned, 3)
         emu:write32(game + at.items, int(at.items) | FORCED)
-        emu:write32(game + at.stats + at.fire_interval, 48)
-        emu:write32(game + at.stats + at.range, 140 * 256)
+        -- and with every book read to the original's limits
+        emu:write32(game + at.stats + at.fire_interval, 20)
+        emu:write32(game + at.stats + at.range, 240 * 256)
         emu:write8(game + at.stats + at.fans, 1)
         emu:write8(game + at.stats + at.bounces, 1)
         emu:write8(game + at.stats + at.grown, 1)
         if count >= 3 then shot("wave" .. room) end
+        fighting = count > 0
         if count > most_enemies then most_enemies = count end
         if int(at.wave_left) == 3 then
             emu:write32(game + at.mage, 2)
@@ -452,7 +469,7 @@ local function on_frame()
             end
         else
             local lx, ly = wanted(room)
-            local target = not lx and next_side(room)
+            local target = not lx and (room == 0 and not returned and "down" or next_side(room))
             if lx then
                 mask = walk(x, y, lx, ly)
                 if emu:read8(game + room_field(room, at.chest)) > 0 then shot("chest" .. room) end
@@ -490,6 +507,26 @@ local function on_frame()
         over = true
         shot("stuck")
         finish("stuck in room " .. int(at.room))
+    end
+    if screen == 1 and int(at.transition) == 0 and fighting then
+        -- A one-use item is always carried, and used now and then in the fight, each of the six in turn
+        local carried = emu:read8(game + at.carried)
+        if carried == 0 then
+            uses = uses + 1
+            emu:write8(game + at.carried, 6 + uses % 6)
+            emu:write8(game + at.found_kind, 6 + uses % 6)
+            emu:write32(game + at.found_left, 180)
+        elseif frame % 200 == 0 then
+            mask = mask | 1 << R
+            if carried == 10 then emu:write32(game + at.hearts, 1) end
+            local lying = game + room_field(int(at.room), at.loot)
+            if carried == 11 and emu:read8(lying) == 0 then
+                -- Something for the glass ball to change, under the player
+                emu:write8(lying, 1)
+                emu:write32(lying + at.pickup_position, int(at.player))
+                emu:write32(lying + at.pickup_position + 4, int(at.player + 4))
+            end
+        end
     end
     emu:setKeys(mask)
     last_keys = mask

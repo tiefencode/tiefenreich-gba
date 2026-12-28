@@ -54,11 +54,15 @@
 #include "bn_sprite_items_item_arrow.h"
 #include "bn_sprite_items_item_ball.h"
 #include "bn_sprite_items_item_bean.h"
+#include "bn_sprite_items_item_damage_book.h"
+#include "bn_sprite_items_item_glass_ball.h"
+#include "bn_sprite_items_item_speed_book.h"
 #include "bn_sprite_items_item_box.h"
 #include "bn_sprite_items_item_bread.h"
 #include "bn_sprite_items_item_chestnut.h"
 #include "bn_sprite_items_item_dried_meat.h"
 #include "bn_sprite_items_item_feather.h"
+#include "bn_sprite_items_item_herbs.h"
 #include "bn_sprite_items_item_needle.h"
 #include "bn_sprite_items_item_range_book.h"
 #include "bn_sprite_items_item_rate_book.h"
@@ -83,6 +87,7 @@
 #include "bn_sprite_items_shadow.h"
 #include "bn_sprite_items_shot.h"
 #include "bn_sprite_items_slash.h"
+#include "bn_sprite_items_slot.h"
 #include "bn_sprite_items_splinter.h"
 #include "bn_sprite_items_countdown.h"
 #include "bn_sprite_items_dust.h"
@@ -109,6 +114,8 @@ namespace
     constexpr int shadow_order = 1000;
     constexpr int room_order = 500;                // figures and obstacles, less for what stands lower
     constexpr int status_order = 0;
+    constexpr int slot_x = 104;                    // in the upper right corner
+    constexpr int slot_y = -64;
     constexpr int status_priority = 0;             // of the hardware's layers, 3 for the room and its figures
     constexpr int wading_priority = 1;
     constexpr int water_priority = 2;
@@ -186,14 +193,25 @@ namespace
         { bn::sprite_items::item_bean, "Zauberbohne", "Viel mehr Schaden, ein Herz mehr" },
         { bn::sprite_items::item_needle, "Blutnadel", "Anderthalbfacher Schaden" },
         { bn::sprite_items::item_box, "Zauberkasten", "Verbessert alles" },
-        { bn::sprite_items::item_rate_book, "Zauberbuch: Schneller Zaubern", "Schießt öfter" },
-        { bn::sprite_items::item_range_book, "Zauberbuch: Auf Distanz schießen", "Schüsse fliegen weiter" },
         { bn::sprite_items::item_snake, "Dreizüngige Schlange", "Schüsse fächern sich auf" },
         { bn::sprite_items::item_ball, "Hüpfball", "Schüsse prallen von Wänden ab" },
         { bn::sprite_items::item_arrow, "Geisterpfeil", "Schüsse durchdringen Gegner" },
         { bn::sprite_items::item_chestnut, "Kastanie", "Manche Schüsse treffen härter" },
+        { bn::sprite_items::item_speed_book, "Zauberbuch: Kunst des Laufens", "R: Etwas schneller" },
+        { bn::sprite_items::item_range_book, "Zauberbuch: Auf Distanz schießen", "R: Schüsse fliegen weiter" },
+        { bn::sprite_items::item_damage_book, "Zauberbuch: Schwer verletzen", "R: Mehr Schaden" },
+        { bn::sprite_items::item_rate_book, "Zauberbuch: Schneller zaubern", "R: Schießt öfter" },
+        { bn::sprite_items::item_herbs, "Heilkräuter im Glas", "R: Füllt alle Herzen" },
+        { bn::sprite_items::item_glass_ball, "Glaskugel", "R: Tauscht aus, was im Raum liegt" },
     };
-    static_assert(sizeof(item_looks) / sizeof(item_looks[0]) == game::item_count);
+    static_assert(sizeof(item_looks) / sizeof(item_looks[0]) == game::item_count + game::use_count);
+
+    // The place in item_looks, or -1
+    [[nodiscard]] int look_of(game::PickupKind kind, game::Item item)
+    {
+        return kind == game::PickupKind::item ? int(item) :
+               game::is_use(kind) ? game::item_count + int(kind) - int(game::PickupKind::item) - 1 : -1;
+    }
 
     [[nodiscard]] bn::fixed_point screen(const game::Vec& position, int lift = 0)
     {
@@ -331,7 +349,7 @@ namespace
         constexpr bn::fixed grown = 0.25;
         const int age = game::found_frames - world.found_left;
 
-        if(! world.found_left || world.found != game::Item::bean || age >= growing_frames)
+        if(! world.found_left || world.found_kind != game::PickupKind::item || world.found != game::Item::bean || age >= growing_frames)
         {
             return 1 + grown;
         }
@@ -382,10 +400,17 @@ View::Stage::Stage(const bn::camera_ptr& camera) :
     boss(placed(bn::sprite_items::boss, camera)),
     boss_shadow(shadow(bn::sprite_items::boss_shadow, camera)),
     key(fixed_icon(bn::sprite_items::key, -68, -71)),
+    slot(fixed_icon(bn::sprite_items::slot, slot_x, slot_y)),
+    slot_back(fixed_icon(bn::sprite_items::slot, slot_x, slot_y)),
+    carried(fixed_icon(bn::sprite_items::item_herbs, slot_x, slot_y)),
     number(fixed_icon(bn::sprite_items::countdown, 0, 0)),
     pressed_beside(bn::sprite_affine_mat_ptr::create()),
     pressed_above(bn::sprite_affine_mat_ptr::create())
 {
+    show_frame(slot_back, bn::sprite_items::slot, 1);
+    slot_back.set_blending_enabled(true);
+    slot_back.set_z_order(status_order + 1);
+    carried.set_z_order(status_order - 1);
     pressed_beside.set_scale(0.6, 1.4);
     pressed_above.set_scale(1.4, 0.6);
 
@@ -453,7 +478,7 @@ void View::Stage::dim(bn::fixed fade, bn::fixed grey)
         palette.set_grayscale_intensity(grey);
     };
 
-    for(const bn::sprite_ptr* sprite : { &player, &player_shadow, &slash, &take_bar, &boss, &boss_shadow, &key })
+    for(const bn::sprite_ptr* sprite : { &player, &player_shadow, &slash, &take_bar, &boss, &boss_shadow, &key, &slot, &slot_back, &carried })
     {
         fade_one(*sprite);
     }
@@ -683,22 +708,46 @@ void View::_open_menu(const game::Game& game)
     _write(game);
 }
 
-void View::_draw_items(unsigned items)
+void View::_draw_items(const game::World& world)
 {
     constexpr int columns = 10;
-    constexpr int rows = 2;
-    constexpr int step_x = 22;
-    constexpr int step_y = 24;
-    static_assert(game::item_count <= columns * rows);
+    constexpr int places = 2 * columns;
+    const int books[] = { world.books.speed, world.books.range, world.books.damage, world.books.rate };
+    constexpr int book_count = sizeof(books) / sizeof(books[0]);
+    static_assert(game::item_count + book_count < places);
     int place = 0;
+
+    const auto show = [&](int look, int at, int count)
+    {
+        const int x = -99 + at % columns * 22;
+        const int y = 32 + at / columns * 24;
+        _menu_icons.push_back(item_looks[look].picture.create_sprite(x, y));
+
+        if(count > 1)
+        {
+            _text.generate(x + 6, y + 4, bn::to_string<4>(count), _menu_icons);
+        }
+    };
 
     for(int i = 0; i < game::item_count; ++i)
     {
-        if(items & game::bit(game::Item(i)))
+        if(world.items & game::bit(game::Item(i)))
         {
-            _menu_icons.push_back(item_looks[i].picture.create_sprite(-99 + place % columns * step_x, 32 + place / columns * step_y));
-            ++place;
+            show(i, place++, 1);
         }
+    }
+
+    for(int i = 0; i < book_count; ++i)
+    {
+        if(books[i])
+        {
+            show(game::item_count + i, place++, books[i]);
+        }
+    }
+
+    if(world.carried != game::PickupKind::none)
+    {
+        show(look_of(world.carried, game::Item()), places - 1, 1);
     }
 }
 
@@ -715,14 +764,15 @@ void View::_write_menu(const game::Game& game)
     else if(_menu_icons.empty())
     {
         _draw_map(game.world);
-        _draw_items(game.world.items);
+        _draw_items(game.world);
     }
 
     bn::string<16> floor("Etage ");
     floor += bn::to_string<2>(game.chosen_level + 1);
 
+    const game::Find& find = game::finds_by_name[game.chosen_item];
     const bn::string_view item = game.choice == game::choice_item ?
-                item_looks[int(game::items_by_name[game.chosen_item])].name : bn::string_view("Item wählen");
+                item_looks[look_of(find.kind, find.item)].name : bn::string_view("Item wählen");
     const bn::string_view pause_lines[] = { "Weiter", "Raum neu", "Zum Titel", "Debug" };
     const bn::string_view debug_lines[] = { "Bossraum", "Alle töten", floor, item, "Zurück" };
     const int count = debug ? 5 : game::debug_menu ? 4 : 3;
@@ -844,12 +894,14 @@ void View::_draw_world(const game::World& world)
 {
     if(_in_well != world.in_well)
     {
-        // Out of the well, in the dark: its picture and water go before the room's comes
+        // In and out of the well, in the dark: what showed goes before the new pictures come
         _water.reset();
         _wader.reset();
         _background.reset();
+        _stage.reset();
         bn::core::update();
         _make_background(world);
+        _stage.emplace(_camera);
         _stage->slash.set_bg_priority(3);
     }
 
@@ -919,9 +971,10 @@ void View::_draw_room(const game::World& world)
         }
 
         // Hidden ones would hold on to the palettes of items from other rooms
-        for(bn::sprite_ptr& sprite : stage.loot)
+        for(int i = 0; i < game::max_loot; ++i)
         {
-            sprite.set_item(bn::sprite_items::pickup);
+            stage.loot[i].set_item(bn::sprite_items::pickup);
+            stage.lying[i] = -1;
         }
 
         for(bn::sprite_ptr& sprite : stage.enemies)
@@ -993,15 +1046,23 @@ void View::_draw_room(const game::World& world)
     {
         const game::Pickup& pickup = room.loot[i];
         bn::sprite_ptr& sprite = stage.loot[i];
-        sprite.set_visible(pickup.kind != game::PickupKind::none);
+        const bool lies = pickup.kind != game::PickupKind::none;
+        const int item = look_of(pickup.kind, pickup.item);
+        const int lying = item >= 0 ? game::item_count + item : int(pickup.kind);
 
-        if(pickup.kind != game::PickupKind::none)
+        // An empty place gives back the palette of the item that lay there
+        if(lying != stage.lying[i])
         {
-            const bool item = pickup.kind == game::PickupKind::item;
-            const bn::sprite_item& look = item ? item_looks[int(pickup.item)].picture : bn::sprite_items::pickup;
-            sprite.set_position(screen(pickup.position, 4));
-            show_frame(sprite, look, item ? 0 : int(pickup.kind) - 1);
+            const bn::sprite_item& look = item >= 0 ? item_looks[item].picture : bn::sprite_items::pickup;
+            stage.lying[i] = lying;
+            sprite.set_visible(lies);
+            show_frame(sprite, look, item >= 0 || ! lies ? 0 : int(pickup.kind) - 1);
             sprite.set_palette(look.palette_item());
+        }
+
+        if(lies)
+        {
+            sprite.set_position(screen(pickup.position, 4));
             sprite.set_z_order(depth_order(pickup.position, 3));
         }
     }
@@ -1089,6 +1150,7 @@ void View::_draw_wader(const game::World& world)
     const bool wet = ! on_stairs || player.position.y / game::unit > water_edge;
     const bn::sprite_item& item = wet ? bn::sprite_items::player_wading : bn::sprite_items::player_sword;
     show_frame(*_wader, item, player_frame(player, false, _clock));
+    _wader->set_scale(player_size(world));
     _wader->set_position(_stage->player.position());
     _wader->set_horizontal_flip(_stage->player.horizontal_flip());
     _wader->set_z_order(_stage->player.z_order());
@@ -1330,7 +1392,8 @@ void View::_draw_status(const game::World& world)
         stage.number.set_scale(age < 8 ? 2 - bn::fixed(age) / 8 : bn::fixed(1));
     }
 
-    const int counts = world.keys * 16 + hearts;
+    const int carried = look_of(world.carried, game::Item());
+    const int counts = (world.keys * 16 + hearts) * 32 + carried + 1;
 
     if(counts != stage.counts)
     {
@@ -1339,20 +1402,34 @@ void View::_draw_status(const game::World& world)
         stage.key.set_x(key_x);
         stage.keys.clear();
         _text.generate(key_x + 12, -71, bn::to_string<4>(world.keys), stage.keys);
+        stage.carried.set_visible(carried >= 0);
+
+        if(carried >= 0)
+        {
+            const bn::sprite_item& look = item_looks[carried].picture;
+            show_frame(stage.carried, look, 0);
+            stage.carried.set_palette(look.palette_item());
+        }
     }
 
-    const int named = world.found_left ? int(world.found) : -1;
+    const int named = world.found_left ? look_of(world.found_kind, world.found) : -1;
 
+    // One line per frame, as text is costly in a fight
     if(named != stage.named)
     {
         stage.named = named;
+        stage.effect_due = named >= 0;
         stage.name.clear();
 
         if(named >= 0)
         {
             _text.generate(0, 54, item_looks[named].name, stage.name);
-            _text.generate(0, 70, item_looks[named].effect, stage.name);
         }
+    }
+    else if(stage.effect_due && named >= 0)
+    {
+        stage.effect_due = false;
+        _text.generate(0, 70, item_looks[named].effect, stage.name);
     }
 }
 

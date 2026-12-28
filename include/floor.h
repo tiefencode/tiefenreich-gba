@@ -29,7 +29,34 @@ enum class Side : unsigned char { up, right, down, left };
 [[nodiscard]] Side opposite(Side side);
 [[nodiscard]] Vec outwards(Side side);
 
-enum class PickupKind : unsigned char { none, half_heart, heart, key, crystal, item };
+enum class PickupKind : unsigned char { none, half_heart, heart, key, crystal, item,
+                                       speed_book, range_book, damage_book, rate_book, herbs, glass_ball };
+
+constexpr int use_count = int(PickupKind::glass_ball) - int(PickupKind::item);
+
+[[nodiscard]] constexpr bool is_use(PickupKind kind)
+{
+    return kind > PickupKind::item;
+}
+
+// An item or a one-use item, which has no Item
+struct Find
+{
+    PickupKind kind;
+    Item item = Item();
+};
+
+// In the order of their German names, for the debug menu
+constexpr Find finds_by_name[] = {
+    { PickupKind::item, Item::needle }, { PickupKind::item, Item::dried_meat }, { PickupKind::item, Item::snake },
+    { PickupKind::item, Item::stew }, { PickupKind::item, Item::feather }, { PickupKind::item, Item::arrow },
+    { PickupKind::glass_ball }, { PickupKind::herbs }, { PickupKind::item, Item::ball }, { PickupKind::item, Item::chestnut },
+    { PickupKind::item, Item::bread }, { PickupKind::item, Item::sneakers }, { PickupKind::item, Item::bean },
+    { PickupKind::range_book }, { PickupKind::speed_book }, { PickupKind::rate_book }, { PickupKind::damage_book },
+    { PickupKind::item, Item::box },
+};
+constexpr int find_count = item_count + use_count;
+static_assert(sizeof(finds_by_name) / sizeof(finds_by_name[0]) == find_count);
 
 struct Pickup
 {

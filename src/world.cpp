@@ -38,13 +38,15 @@ namespace
     constexpr int first_keys = 1;
 
     // Shares in percent, each up to which a draw means it
-    constexpr int reward_key = 20;
-    constexpr int reward_half_heart = 40;
+    constexpr int reward_key = 21;
+    constexpr int reward_half_heart = 42;
     constexpr int reward_heart = 55;
     constexpr int reward_crystal = 75;
-    constexpr int locked_chest_item = 33;
+    constexpr int reward_use = 82;
+    constexpr int chest_empty = 20;                // drawn one after the other, as in the original
+    constexpr int chest_use = 60;
     constexpr int chest_item = 5;
-    constexpr int chest_empty = 25;
+    constexpr int locked_chest_item = 33;
     constexpr int chest_key = 46;
     constexpr int chest_half_heart = 72;
     constexpr int carrier = 60;                    // of a wave's colour
@@ -485,12 +487,17 @@ void World::start(unsigned seed)
     _frame = 0;
     _transition = 0;
     in_well = false;
+    _laid_out = true;
+    _to_well = false;
     _resets = false;
     _staff_used = false;
     events = 0;
     keys = first_keys;
     items = 0;
+    books = Books();
     found_left = 0;
+    found_kind = PickupKind::item;
+    carried = PickupKind::none;
     stats = stats_of(items);
     finished = false;
     player = Player();
@@ -539,6 +546,7 @@ void World::start_in_well(unsigned seed)
 {
     start(seed);
     in_well = true;
+    _laid_out = false;
     _transition = fade_frames;
     waiting = false;
     wave_left = 0;
@@ -551,8 +559,39 @@ void World::start_in_well(unsigned seed)
     }
 }
 
+// Its water and picture are loaded again behind the fade; the floor stays as it is
+void World::_return_to_well()
+{
+    enter(start_room, Side::down);
+    events &= ~unsigned(event_door_closes);
+    _to_well = false;
+    in_well = true;
+    waiting = false;
+    wave_left = 0;
+    player.position = { well_x * unit, (well_door + 6) * unit };
+    player.facing = Side::down;
+
+    for(Standing& obstacle : obstacles)
+    {
+        obstacle = Standing();
+    }
+}
+
+bool World::_leads_to_well(Side side) const
+{
+    return side == Side::down && room == start_room && ! level && floor.rooms[room].next[int(side)] < 0;
+}
+
 void World::_leave_well()
 {
+    if(_laid_out)
+    {
+        in_well = false;
+        enter(start_room, Side::down);
+        player.facing = Side::up;
+        return;
+    }
+
     start(unsigned(_random.draw(1 << 24)) + unsigned(_frame));
     enter(start_room, Side::down);
     player.facing = Side::up;
@@ -683,6 +722,11 @@ DoorState World::door(Side side) const
     const int next = here.next[int(side)];
     const bool exit = here.layout == boss_layout && side == floor.exit;
 
+    if(_leads_to_well(side))
+    {
+        return _calm() ? DoorState::open : DoorState::closed;
+    }
+
     if(next < 0 && ! exit)
     {
         return DoorState::none;
@@ -807,6 +851,8 @@ void World::step(const Input& input)
     _track_direction(Side::right, input.right);
     _track_direction(Side::up, input.up);
     _track_direction(Side::down, input.down);
+    const bool use = input.use && ! _use_held;
+    _use_held = input.use;
 
     if(_transition)
     {
@@ -839,6 +885,11 @@ void World::step(const Input& input)
         return;
     }
 
+    if(use)
+    {
+        _use();
+    }
+
     _step_staffs(input);
     _step_waiting();
     _step_plan();
@@ -857,9 +908,10 @@ void World::step(const Input& input)
     _step_doors();
 }
 
-void World::release_staff_button()
+void World::release_buttons()
 {
     _staff_used = true;
+    _use_held = true;
 }
 
 void World::_step_transition()
@@ -869,6 +921,10 @@ void World::_step_transition()
     if(_transition == fade_frames && in_well)
     {
         _leave_well();
+    }
+    else if(_transition == fade_frames && _to_well)
+    {
+        _return_to_well();
     }
     else if(_transition == fade_frames)
     {
@@ -912,6 +968,7 @@ void World::go_to_boss()
     }
 
     in_well = false;
+    _laid_out = true;
 
     for(int i = 0; i < room_count; ++i)
     {
@@ -975,12 +1032,13 @@ void World::go_to_floor(int next)
     constexpr int most_on_a_floor = 5;
     _drawn = std::popcount(items) + most_on_a_floor > item_count ? 0 : items;
     in_well = false;
+    _laid_out = true;
     _enter_floor(next);
     _transition = fade_frames;
 }
 
 // In the middle of the room or near it
-void World::lay_down(Item item)
+void World::lay_down(const Find& find)
 {
     events = 0;
 
@@ -992,13 +1050,13 @@ void World::lay_down(Item item)
     // One item at a time, as each needs a palette of its own
     for(Pickup& pickup : floor.rooms[room].loot)
     {
-        pickup.kind = pickup.kind == PickupKind::item ? PickupKind::none : pickup.kind;
+        pickup.kind = pickup.kind == PickupKind::item && find.kind == PickupKind::item ? PickupKind::none : pickup.kind;
     }
 
     // Not dropped as an item, which would be a random one
     Pickup& pickup = _drop(PickupKind::key, door_x, door_y);
-    pickup.kind = PickupKind::item;
-    pickup.item = item;
+    pickup.kind = find.kind;
+    pickup.item = find.item;
 }
 
 void World::_track_direction(Side direction, bool held)
@@ -1555,7 +1613,8 @@ void World::_check_cleared()
     const PickupKind kind = drawn < reward_key ? PickupKind::key :
                             drawn < reward_half_heart ? PickupKind::half_heart :
                             drawn < reward_heart ? PickupKind::heart :
-                            drawn < reward_crystal ? PickupKind::crystal : PickupKind::none;
+                            drawn < reward_crystal ? PickupKind::crystal :
+                            drawn < reward_use ? _draw_use() : PickupKind::none;
 
     if(kind != PickupKind::none)
     {
@@ -1563,9 +1622,16 @@ void World::_check_cleared()
     }
 }
 
-// Evenly from the items not drawn yet; far fewer lie on a floor than there are
+PickupKind World::_draw_use()
+{
+    return PickupKind(int(PickupKind::item) + 1 + _random.draw(use_count));
+}
+
+// Evenly from the items not drawn yet, and once all were, from those not found
 Item World::_draw_item()
 {
+    constexpr unsigned all = (1u << item_count) - 1;
+    _drawn = _drawn != all ? _drawn : items != all ? items : 0;
     int left = item_count;
 
     for(int i = 0; i < item_count; ++i)
@@ -2572,10 +2638,26 @@ void World::_step_pickups()
         case PickupKind::item:
             items |= bit(pickup.item);
             found = pickup.item;
+            found_kind = PickupKind::item;
             found_left = found_frames;
             player.half_hearts -= stats.half_hearts;
-            stats = stats_of(items);
+            stats = stats_of(items, books);
             player.half_hearts += stats.half_hearts;
+            break;
+
+        case PickupKind::speed_book:
+        case PickupKind::range_book:
+        case PickupKind::damage_book:
+        case PickupKind::rate_book:
+        case PickupKind::herbs:
+        case PickupKind::glass_ball:
+            if(carried != PickupKind::none)
+            {
+                continue;
+            }
+
+            carried = found_kind = pickup.kind;
+            found_left = found_frames;
             break;
 
         default:
@@ -2617,16 +2699,119 @@ void World::_step_chest()
     chest = locked ? Chest::locked_open : Chest::open;
     events |= locked ? event_chest_opens | event_unlock : event_chest_opens;
 
-    const int drawn = _random.draw(100);
-    const bool item = drawn < (locked ? locked_chest_item : chest_item);
-    const int count = item ? 1 : locked ? 1 + _random.draw(2) : drawn < chest_empty ? 0 : 1;
+    if(! locked && _random.draw(100) < chest_empty)
+    {
+        return;
+    }
+
+    const bool use = _random.draw(100) < chest_use;
+    const bool item = ! use && _random.draw(100) < (locked ? locked_chest_item : chest_item);
+    const int count = locked && ! use && ! item ? 1 + _random.draw(2) : 1;
 
     for(int i = 0; i < count; ++i)
     {
         const int kind = _random.draw(100);
-        _drop(item ? PickupKind::item : kind < chest_key ? PickupKind::key : kind < chest_half_heart ? PickupKind::half_heart :
+        _drop(item ? PickupKind::item : use ? _draw_use() : kind < chest_key ? PickupKind::key : kind < chest_half_heart ? PickupKind::half_heart :
               PickupKind::heart, box.x + box.w / 2, box.y + box.h + 8);
     }
+}
+
+// Each thing lying in the room becomes another of its kind; false if nothing changes
+bool World::_reroll()
+{
+    constexpr unsigned all = (1u << item_count) - 1;
+    bool changed = false;
+
+    for(Pickup& pickup : floor.rooms[room].loot)
+    {
+        const int kind = int(pickup.kind);
+
+        if(pickup.kind == PickupKind::none)
+        {
+            continue;
+        }
+
+        if(pickup.kind == PickupKind::item)
+        {
+            _drawn |= items | bit(pickup.item);
+            _drawn = _drawn == all ? items | bit(pickup.item) : _drawn;
+
+            if(_drawn != all)
+            {
+                pickup.item = _draw_item();
+                changed = true;
+            }
+            continue;
+        }
+
+        changed = true;
+
+        const int first = int(is_use(pickup.kind) ? PickupKind::speed_book : PickupKind::half_heart);
+        const int count = is_use(pickup.kind) ? use_count : int(PickupKind::item) - first;
+        pickup.kind = PickupKind(first + (kind - first + 1 + _random.draw(count - 1)) % count);
+    }
+
+    return changed;
+}
+
+// False for a book whose value is at its limit
+bool World::_read()
+{
+    Books more = books;
+    ++(carried == PickupKind::speed_book ? more.speed : carried == PickupKind::range_book ? more.range :
+       carried == PickupKind::damage_book ? more.damage : more.rate);
+    const Stats read = stats_of(items, more);
+
+    if(read.speed == stats.speed && read.range == stats.range && read.damage == stats.damage && read.fire_interval == stats.fire_interval)
+    {
+        return false;
+    }
+
+    books = more;
+    stats = read;
+    return true;
+}
+
+void World::_use()
+{
+    switch(carried)
+    {
+    case PickupKind::herbs:
+        if(player.half_hearts >= stats.half_hearts)
+        {
+            return;
+        }
+
+        player.half_hearts = stats.half_hearts;
+        events |= event_heal;
+        break;
+
+    case PickupKind::glass_ball:
+        if(! _reroll())
+        {
+            return;
+        }
+
+        events |= event_item_drops;
+        break;
+
+    case PickupKind::speed_book:
+    case PickupKind::range_book:
+    case PickupKind::damage_book:
+    case PickupKind::rate_book:
+        if(! _read())
+        {
+            return;
+        }
+
+        events |= event_pickup;
+        break;
+
+    default:
+        return;
+    }
+
+    carried = PickupKind::none;
 }
 
 void World::_step_doors()
@@ -2684,6 +2869,7 @@ void World::_step_doors()
         return;
     }
 
+    _to_well = _leads_to_well(side);
     _next_room = floor.rooms[room].next[int(side)];
     _next_side = opposite(side);
     _transition = 2 * fade_frames;
@@ -2755,7 +2941,7 @@ void Game::step(const Input& input)
         if((choice == choice_floor || choice == choice_item) && ((input.left && ! _last.left) || (input.right && ! _last.right)))
         {
             int& chosen = choice == choice_floor ? chosen_level : chosen_item;
-            const int count = choice == choice_floor ? level_count : item_count;
+            const int count = choice == choice_floor ? level_count : find_count;
             chosen = (chosen + (input.left ? count - 1 : 1)) % count;
             events = event_menu;
         }
@@ -2807,13 +2993,13 @@ void Game::step(const Input& input)
             }
             else
             {
-                world.lay_down(items_by_name[chosen_item]);
+                world.lay_down(finds_by_name[chosen_item]);
             }
 
             events |= world.events;
         }
 
-        world.release_staff_button();
+        world.release_buttons();
         screen = Screen::playing;
         break;
 

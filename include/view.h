@@ -38,6 +38,9 @@ private:
         bn::sprite_ptr boss;
         bn::sprite_ptr boss_shadow;
         bn::sprite_ptr key;
+        bn::sprite_ptr slot;                       // the frame around the one-use item
+        bn::sprite_ptr slot_back;
+        bn::sprite_ptr carried;                    // the one-use item
         bn::sprite_ptr number;                     // of the countdown before a wave
         bn::vector<bn::sprite_ptr, max_hearts> hearts;
         bn::vector<bn::sprite_ptr, game::max_staffs> staffs;
@@ -55,11 +58,13 @@ private:
         bn::sprite_affine_mat_ptr pressed_beside;  // shared by all shots that have just bounced
         bn::sprite_affine_mat_ptr pressed_above;
         bool globs[game::max_enemy_shots] = {};
+        int lying[game::max_loot] = { -1, -1, -1 }; // what each sprite of loot shows
         int room = -1;
         int named = -1;                            // the item whose text shows
+        bool effect_due = false;                   // its second line, a frame later
         int icons = -1;                            // the hearts and crystals that show
         int bursts = 0;
-        int counts = -1;                           // the keys and hearts that show
+        int counts = -1;                           // the keys, hearts and one-use item that show
         bn::vector<bn::sprite_ptr, 24> name;
         bn::vector<bn::sprite_ptr, 2> keys;
     };
@@ -67,7 +72,7 @@ private:
     bn::camera_ptr _camera;
     bn::sprite_text_generator _text;
     bn::vector<bn::sprite_ptr, 40> _text_sprites;
-    bn::vector<bn::sprite_ptr, 3 * game::room_count + game::item_count> _menu_icons;  // the map and the items
+    bn::vector<bn::sprite_ptr, 64> _menu_icons;    // the map and the items
     bn::optional<bn::regular_bg_ptr> _background;
     bn::optional<bn::regular_bg_ptr> _water;       // over the room's picture, under the figures
     bn::optional<bn::sprite_ptr> _wader;           // what shows of the player above the water
@@ -90,7 +95,7 @@ private:
     void _write(const game::Game& game);
     void _write_menu(const game::Game& game);
     void _open_menu(const game::Game& game);
-    void _draw_items(unsigned items);
+    void _draw_items(const game::World& world);
     void _draw_map(const game::World& world);
     void _draw_world(const game::World& world);
     void _draw_room(const game::World& world);

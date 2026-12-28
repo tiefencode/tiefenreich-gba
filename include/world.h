@@ -106,6 +106,7 @@ struct Input
     bool down = false;
     bool shoot = false;
     bool staff = false;
+    bool use = false;
     bool start = false;
     bool any = false;                              // also a button the game has no use for
 };
@@ -282,10 +283,10 @@ public:
     void go_to_boss();
     void kill_all();
     void go_to_floor(int next);
-    void lay_down(Item item);
+    void lay_down(const Find& find);
 
-    // The staff button counts again only after it was let go
-    void release_staff_button();
+    // The staff button and the one for the one-use item count again only after they were let go
+    void release_buttons();
 
     [[nodiscard]] bool combat() const;
     [[nodiscard]] DoorState door(Side side) const;
@@ -306,8 +307,11 @@ public:
     int recharge;                                  // frames until the last staff is back, 0 while one is left
     Stats stats;
     unsigned items;                                // found in this run, as bits
+    Books books;
     Item found;                                    // the last one, named for a while
+    PickupKind found_kind;                         // an item or a one-use item
     int found_left;
+    PickupKind carried;                            // the one-use item, or none
     int keys;
     int level;                                     // which floor of the run this is, from 0
     Floor floor;
@@ -344,6 +348,7 @@ private:
     int _order_size = 0;
     bool _staff_held = false;
     bool _staff_used;
+    bool _use_held = false;
     int _frame;
     int _wave_timer;
     int _mage;                                     // which enemy of the wave is one, counted down, or none of them
@@ -352,6 +357,8 @@ private:
     int _transition;
     int _next_room;
     Side _next_side;
+    bool _laid_out = false;                        // the floor, once the player has left the well
+    bool _to_well = false;                         // the way leads back there
     bool _resets;                                  // the room, instead of going to the next
     Vec _arrival;                                  // where and through which door the player came in
     Side _arrived;
@@ -367,6 +374,8 @@ private:
     void _track_direction(Side direction, bool held);
     void _step_transition();
     void _leave_well();
+    void _return_to_well();
+    [[nodiscard]] bool _leads_to_well(Side side) const;
     void _enter_floor(int next);
     void _step_player(const Input& input);
     void _step_staffs(const Input& input);
@@ -388,8 +397,12 @@ private:
     void _boss_attack();
     void _step_pickups();
     void _step_chest();
+    void _use();
+    [[nodiscard]] bool _reroll();
+    [[nodiscard]] bool _read();
     void _step_doors();
     [[nodiscard]] Item _draw_item();
+    [[nodiscard]] PickupKind _draw_use();
     Pickup& _drop(PickupKind kind, int x, int y);
     void _shoot(const Vec& from, const Vec& velocity, int lift);
     void _swing();
@@ -441,7 +454,7 @@ public:
     Screen screen = Screen::title;
     int choice = 0;                                // in the pause, a PauseChoice
     int chosen_level = 0;                          // in the debug menu
-    int chosen_item = 0;                           // there, in items_by_name
+    int chosen_item = 0;                           // there, in finds_by_name
     unsigned events = 0;
     World world;
 

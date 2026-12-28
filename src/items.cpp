@@ -1,5 +1,7 @@
 #include "items.h"
 
+#include <algorithm>
+
 namespace game
 {
 
@@ -15,6 +17,14 @@ namespace
         int hearts;
     };
 
+    // What a book adds and where it ends, in the units above; range at the width of the screen
+    constexpr int book_speed = 10;
+    constexpr int book_range = 20;
+    constexpr int book_damage = 3;
+    constexpr int most_speed = 200;
+    constexpr int most_range = 240;
+    constexpr int most_rate = 12;
+
     constexpr Effect effects[item_count] = {
         { 10, 0, 0, 0, 0 },
         { 30, 0, 0, 0, 0 },
@@ -24,8 +34,6 @@ namespace
         { 0, 4, 0, 0, 1 },
         {},
         { 10, 4, 1, 20, 1 },
-        { 0, 0, 1, 0, 0 },
-        { 0, 0, 0, 20, 0 },
         {},
         {},
         {},
@@ -33,7 +41,7 @@ namespace
     };
 }
 
-Stats stats_of(unsigned items)
+Stats stats_of(unsigned items, const Books& books)
 {
     Effect sum = { 100, 14, 4, 100, 3 };
 
@@ -48,6 +56,11 @@ Stats stats_of(unsigned items)
             sum.hearts += effects[i].hearts;
         }
     }
+
+    sum.speed = std::min(sum.speed + book_speed * books.speed, most_speed);
+    sum.range = std::min(sum.range + book_range * books.range, most_range);
+    sum.damage += book_damage * books.damage;
+    sum.rate = std::min(sum.rate + books.rate, most_rate);
 
     const bool fans = items & bit(Item::snake);
     return {

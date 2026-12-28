@@ -795,10 +795,10 @@ static void open_items(Game& game)
     CHECK(game.choice == choice_item);
 }
 
-static int items_lying(const World& world, Item item)
+static int items_lying(const World& world, const Find& find)
 {
     int count = 0;
-    for(const Pickup& pickup : world.floor.rooms[world.room].loot) count += pickup.kind == PickupKind::item && pickup.item == item;
+    for(const Pickup& pickup : world.floor.rooms[world.room].loot) count += pickup.kind == find.kind && pickup.item == find.item;
     return count;
 }
 
@@ -811,22 +811,24 @@ static void test_the_debug_menu_lays_down_every_item()
     // Not in the well
     open_items(game);
     confirm(game, 0);
-    CHECK(world.in_well && ! items_lying(world, items_by_name[0]));
+    CHECK(world.in_well && ! items_lying(world, finds_by_name[0]));
     world = in_room(pushing_layout);
     world.floor.rooms[0].loot[0] = { PickupKind::crystal, Item(), at(60, 60) };
     unsigned seen = 0;
-    for(int i = 0; i < item_count; ++i)
+    for(int i = 0; i < find_count; ++i)
     {
         // The choice stays from one time to the next
         open_items(game);
         CHECK(game.chosen_item == i);
-        const Item item = items_by_name[i];
+        const Find& item = finds_by_name[i];
         confirm(game, 0);
         CHECK(game.screen == Screen::playing && items_lying(world, item) == 1);
-        seen |= bit(item);
+        const int place = item.kind == PickupKind::item ? int(item.item) : item_count + int(item.kind) - int(PickupKind::speed_book);
+        seen |= 1u << place;
+        world.carried = PickupKind::none;
         for(const Pickup& pickup : world.floor.rooms[0].loot)
         {
-            if(pickup.kind != PickupKind::item || pickup.item != item) continue;
+            if(pickup.kind != item.kind || pickup.item != item.item) continue;
             const int x = pickup.position.x / unit - 160;
             const int y = pickup.position.y / unit - 90;
             CHECK(x * x + y * y < 40 * 40 && world.is_free(body_at(pickup.position, 2, 2)));
@@ -834,7 +836,8 @@ static void test_the_debug_menu_lays_down_every_item()
             if(i % 4 == 0) world.player.position = pickup.position;
         }
         run(game, 2);
-        CHECK(((world.items & bit(item)) != 0) == (i % 4 == 0));
+        const bool taken = is_use(item.kind) ? world.carried == item.kind : (world.items & bit(item.item)) != 0;
+        CHECK(taken == (i % 4 == 0));
         world.player.position = at(30, 90);
         open_items(game);
         run(game, 1);
@@ -842,12 +845,12 @@ static void test_the_debug_menu_lays_down_every_item()
         run(game, 1);
         run(game, 1, "s");
     }
-    CHECK(seen == (1u << item_count) - 1);
+    CHECK(seen == (1u << find_count) - 1);
     CHECK(game.chosen_item == 0);
     open_items(game);
     run(game, 1);
     run(game, 1, "l");
-    CHECK(game.chosen_item == item_count - 1);
+    CHECK(game.chosen_item == find_count - 1);
 }
 
 static void test_a_room_full_of_loot_still_leaves_its_reward()
@@ -857,12 +860,20 @@ static void test_a_room_full_of_loot_still_leaves_its_reward()
         World world = in_room(pushing_layout, seed);
         // What a locked chest holds, and a new item in place of the one before
         for(int i = 0; i < 2; ++i) world.floor.rooms[0].loot[i] = { PickupKind::crystal, Item(), at(60 + 20 * i, 60) };
-        for(int i = 0; i < 4; ++i) world.lay_down(items_by_name[i]);
-        for(int i = 0; i < 4; ++i) CHECK(items_lying(world, items_by_name[i]) == (i == 3));
+        for(int i = 0; i < 4; ++i) world.lay_down(finds_by_name[i]);
+        for(int i = 0; i < 4; ++i) CHECK(items_lying(world, finds_by_name[i]) == (i == 3));
         for(int i = 0; i < 2; ++i) CHECK(world.floor.rooms[0].loot[i].kind == PickupKind::crystal);
         world.kill_all();
         CHECK(world.floor.rooms[0].cleared);
     }
+}
+
+static void test_a_one_use_item_laid_down_leaves_the_item()
+{
+    World world = in_room(pushing_layout);
+    world.lay_down({ PickupKind::item, Item::feather });
+    world.lay_down({ PickupKind::glass_ball });
+    CHECK(items_lying(world, { PickupKind::item, Item::feather }) == 1 && items_lying(world, { PickupKind::glass_ball }) == 1);
 }
 
 static void test_the_debug_menu_leads_back_to_the_pause()
@@ -912,6 +923,7 @@ int main()
     test_the_debug_menu_leads_to_the_boss();
     test_the_debug_menu_kills_all_enemies();
     test_the_debug_menu_leads_to_every_floor();
+    test_a_one_use_item_laid_down_leaves_the_item();
     test_the_debug_menu_leads_back_to_the_pause();
     test_the_debug_menu_lays_down_every_item();
     test_a_room_full_of_loot_still_leaves_its_reward();
