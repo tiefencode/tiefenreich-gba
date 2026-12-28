@@ -162,15 +162,13 @@ not used.
   one-use item (USE-1).
 - **MENU-2** The menu shall offer "Weiter", "Raum neu", which resets the room
   (PUSH-12), "Zum Titel", and "Debug" in every build but the cartridge's. Up and
-  down choose, A confirms. It does not scroll: six entries fit.
+  down choose, A confirms.
 - **MENU-3** The map shall have room for a floor of 6 x 4 rooms.
 - **MENU-4** The items shall show as icons in the order of the item list, in a
   grid of 20 places. One-use items and spell books read are no part of them.
   They are only looked at: no cursor, no descriptions.
 - **MENU-5** The debug menu shall show in one large panel of the same style.
-- **MENU-6** The room's figures leave the video memory while the pause screen
-  shows, as there is no palette left for the icons beside them. The room comes
-  back as it was left.
+- **MENU-6** The room shall come back as it was left.
 
 ### Sound
 

@@ -496,23 +496,6 @@ def menu(panels, places):
     return picture
 
 
-def pairs(pictures):
-    """Names in twos whose colours suit one palette best, so that all items fit on the pause screen."""
-    def loss(names):
-        counts = histogram(p for n in names for row in pictures[n] for p in row)
-        palette = quantise(counts, 15)
-        return sum(n * min(distance(c, p) for p in palette) for c, n in counts.items())
-
-    left = list(pictures)
-    while left:
-        first = max(left, key=lambda n: loss([n]))
-        left.remove(first)
-        second = min(left, key=lambda n: loss([first, n]), default=None)
-        if second:
-            left.remove(second)
-        yield [first] + ([second] if second else [])
-
-
 def main():
     source = Path(sys.argv[1])
     assets = source / "assets"
@@ -609,7 +592,8 @@ def main():
              "bean": "magic_bean", "needle": "needle", "box": "tv",
              "snake": "three_tounged_snake", "ball": "bouncy_ball_2", "arrow": "ghost_arrow", "chestnut": "chestnut"}
     pictures = {name: halve_figure(read_png(assets / f"items/{file}.png")) for name, file in items.items()}
-    for pair in pairs(pictures):
+    # Two share a palette, or not all would fit on the pause screen
+    for pair in (("bread", "box"), ("chestnut", "feather"), ("stew", "needle"), ("dried_meat", "snake"), ("bean", "ball"), ("sneakers", "arrow")):
         palette = shared_palette([[pictures[name] for name in pair]])
         for name in pair:
             write_sprite(f"item_{name}", [pictures[name]], (16, 16), palette)
