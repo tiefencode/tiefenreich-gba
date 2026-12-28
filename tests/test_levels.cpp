@@ -49,8 +49,11 @@ static void test_the_exit_leads_to_the_middle_of_the_next_floor()
             CHECK(! world.floor.rooms[world.floor.boss].visited);
             CHECK(std::abs(world.player.position.x - 160 * unit) < 20 * unit && std::abs(world.player.position.y - 90 * unit) < 20 * unit);
             CHECK(world.is_free(body_at(world.player.position, player_half_width, player_half_height)));
-            run(world, 2 * fade_frames);
-            CHECK(! world.fade());
+            CHECK(world.climbs);
+            run(world, climb_slowness * (fade_frames - 1));
+            CHECK(world.fade() && world.climbs);
+            run(world, 2 * climb_slowness);
+            CHECK(! world.fade() && ! world.climbs);
         }
         leave_floor(world);
         CHECK(world.finished);
@@ -115,7 +118,7 @@ static void test_a_run_offers_two_different_items_on_every_floor()
 static void test_a_death_leads_back_to_the_first_floor()
 {
     World world = on_level(level_count - 1);
-    run(world, 2 * fade_frames);
+    run(world, climb_slowness * fade_frames + climb_slowness);
     world.player.half_hearts = 0;
     world.player.dead = 1;
     run(world, death_frames + 1);

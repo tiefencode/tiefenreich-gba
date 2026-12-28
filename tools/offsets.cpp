@@ -25,7 +25,7 @@ int main()
     FIELD("found_kind", world.found_kind);
     FIELD("events", events);
     FIELD("level", world.level);
-    FIELD("climbs", world._climbs);
+    FIELD("climbs", world.climbs);
     FIELD("rooms", world.floor.rooms);
     FIELD("boss_room", world.floor.boss);
     FIELD("exit", world.floor.exit);
