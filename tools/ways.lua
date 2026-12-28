@@ -1,6 +1,6 @@
 -- Appended by tools/ways.sh to the lines that set dir, probe and seed. Jumps by the debug menu between the floors, the well,
 -- the boss, the pause, a new run and a death in a drawn order, and looks whether the game still runs at the end.
-local START, A, DOWN, UP, LEFT, RIGHT = 8, 1, 128, 64, 32, 16
+local START, A, DOWN, UP, RIGHT = 8, 1, 128, 64, 16
 local frame, queue, ways = 0, {}, 0
 local last_count, last_change = 0, 0
 math.randomseed(seed)

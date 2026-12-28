@@ -388,7 +388,7 @@ local function on_frame()
             local function value(i) return emu:read32(probe + 4 * i) end
             log:write(string.format("playing: highest load %d %% in room %d with %d enemy shots and events %x, mean %.1f %%, missed %d of %d frames\n",
                 value(0), value(5), value(6), value(7), value(1) / value(2), value(3), value(2)))
-            log:write(string.format("seen: %d enemies at once, ring among four slimelets %s, thrown among four helpers on " .. #seen_thrown .. " later floors, pause %s and in " .. quick_count .. " fights\n", most_enemies,
+            log:write(string.format("seen: %d enemies at once, ring among four slimelets %s, thrown among four helpers on floor 2 " .. tostring(seen_thrown[1]) .. ", on floor 3 " .. tostring(seen_thrown[2]) .. ", pause %s and in " .. quick_count .. " fights\n", most_enemies,
                 tostring(seen_ring), tostring(pause_frame >= 50)))
             log:write(string.format("crates: pushed in %d frames, %d broken, boxed in %s, at most %d frames from the door to the first enemy, jammed ones removed %d times\n",
                 pushed, broken, tostring(boxed), longest_delay, helped))

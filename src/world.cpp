@@ -1506,6 +1506,7 @@ void World::_hurt_boss(int damage)
     }
 
     boss.state = BossState::dying;
+    boss.attacking = 0;
     boss.timer = boss_dying_frames;
     events |= event_boss_dies;
 

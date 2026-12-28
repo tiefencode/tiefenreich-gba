@@ -304,6 +304,8 @@ constexpr BossRules boss_rules[] = {
       { BossAttack::burst, BossAttack::globs, BossAttack::leap, BossAttack::summon } },
 };
 
+static_assert(sizeof(boss_rules) / sizeof(boss_rules[0]) == level_count);
+
 [[nodiscard]] constexpr int hit_points_of(BossKind kind)
 {
     return boss_rules[int(kind)].hit_points;
