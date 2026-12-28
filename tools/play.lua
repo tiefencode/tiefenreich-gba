@@ -439,6 +439,10 @@ local function on_frame()
                 emu:write32(base + at.staff_position + 4, (i == 1 and 50 or 130) * 256)
                 emu:write32(base + at.staff_position + 8, 3)
             end
+            -- The helpers outlive them until four have been seen
+            if not (level == 0 and seen_ring or seen_thrown[level]) then
+                for i = 0, at.max_enemies - 1 do emu:write32(game + at.enemies + i * at.enemy_size + at.enemy_hit_points, 1 << 20) end
+            end
         elseif fights_boss and emu:read8(game + at.boss) == 2 then
             for i = 0, 2 do emu:write8(game + at.staffs + i * at.staff_size, 0) end
         end
