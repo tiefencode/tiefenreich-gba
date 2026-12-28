@@ -18,9 +18,14 @@ enum class Item : unsigned char
     ball,
     arrow,
     chestnut,
+    frog,
+    package,
+    goblin_juice,
+    ferry_coin,
+    key_ring,
 };
 
-constexpr int item_count = int(Item::chestnut) + 1;
+constexpr int item_count = int(Item::key_ring) + 1;
 
 // What the items found in a run make of the player and the staffs
 struct Stats
@@ -34,6 +39,7 @@ struct Stats
     bool bounces;
     bool pierces;
     bool hits_harder;
+    bool swells;                                   // the shots, and hit a larger area
     bool grown;                                    // needs as much room as an enemy
 };
 
@@ -51,7 +57,7 @@ struct Books
     int rate = 0;
 };
 
-// Takes the found items as bits
-[[nodiscard]] Stats stats_of(unsigned items, const Books& books = {});
+// Takes the found items as bits; who hurries is as fast as anybody can be
+[[nodiscard]] Stats stats_of(unsigned items, const Books& books = {}, bool hurries = false);
 
 }

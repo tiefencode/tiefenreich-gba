@@ -882,10 +882,10 @@ static void test_a_room_full_of_loot_still_leaves_its_reward()
     {
         World world = in_room(pushing_layout, seed);
         // What a locked chest holds, and a new item in place of the one before
-        for(int i = 0; i < 2; ++i) world.floor.rooms[0].loot[i] = { PickupKind::crystal, Item(), at(60 + 20 * i, 60) };
+        for(int i = 0; i < max_loot - 1; ++i) world.floor.rooms[0].loot[i] = { PickupKind::crystal, Item(), at(60 + 20 * i, 60) };
         for(int i = 0; i < 4; ++i) world.lay_down(finds_by_name[i]);
         for(int i = 0; i < 4; ++i) CHECK(items_lying(world, finds_by_name[i]) == (i == 3));
-        for(int i = 0; i < 2; ++i) CHECK(world.floor.rooms[0].loot[i].kind == PickupKind::crystal);
+        for(int i = 0; i < max_loot - 1; ++i) CHECK(world.floor.rooms[0].loot[i].kind == PickupKind::crystal);
         world.kill_all();
         CHECK(world.floor.rooms[0].cleared);
     }

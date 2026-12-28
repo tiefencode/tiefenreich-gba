@@ -256,7 +256,7 @@ local stood, last_x, last_y = 0, 0, 0
 local last_missed, last_events = 0, 0
 -- The worst cases of the acceptance, forced or waited for: a blue wave of three with a mage, four slimelets with a ring, four
 -- ratlings with bags, the fullest pause
-local FORCED = 1 << 5 | 1 << 8 | 1 << 9 | 1 << 10 | 1 << 11 | 1 << 12
+local FORCED = 1 << 5 | 1 << 8 | 1 << 9 | 1 << 10 | 1 << 11 | 1 << 12 | 1 << 13
 local real_items, real_visited = 0, {}
 local quick, quick_done, quick_count = 0, {}, 0
 local most_enemies, seen_ring, seen_bags, burst_bags, pause_frame = 0, false, false, nil, 0
@@ -415,7 +415,7 @@ local function on_frame()
         local ex, ey, count = nearest_enemy(x, y)
         local standing, near = staffs(x, y)
         local fights_boss = room == boss_room()
-        -- The worst case of the acceptance: three staffs with a fan of far shots that bounce and pierce, some of them chestnuts
+        -- The worst case of the acceptance: three staffs with a fan of far shots that bounce and pierce, some of them chestnuts and all swollen
         emu:write32(game + at.staffs_owned, 3)
         emu:write32(game + at.items, int(at.items) | FORCED)
         -- and with every book read to the original's limits
@@ -425,6 +425,7 @@ local function on_frame()
         emu:write8(game + at.stats + at.bounces, 1)
         emu:write8(game + at.stats + at.pierces, 1)
         emu:write8(game + at.stats + at.hits_harder, 1)
+        emu:write8(game + at.stats + at.swells, 1)
         emu:write8(game + at.stats + at.grown, 1)
         if count >= 3 then shot("wave" .. room) end
         fighting = count > 0
