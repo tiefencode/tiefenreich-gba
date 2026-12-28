@@ -349,7 +349,7 @@ public:
     void go_to_boss();
     void kill_all();
     void go_to_floor(int next);
-    void lay_down(const Find& find);
+    void give(const Find& find);
 
     // The staff button and the one for the one-use item count again only after they were let go
     void release_buttons();

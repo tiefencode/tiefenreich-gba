@@ -1083,8 +1083,8 @@ void World::go_to_floor(int next)
     _transition = fade_frames;
 }
 
-// In the middle of the room or near it
-void World::lay_down(const Find& find)
+// Right on the player, who takes it at once
+void World::give(const Find& find)
 {
     events = 0;
 
@@ -1093,16 +1093,10 @@ void World::lay_down(const Find& find)
         return;
     }
 
-    // One item at a time, as each needs a palette of its own
-    for(Pickup& pickup : floor.rooms[room].loot)
-    {
-        pickup.kind = pickup.kind == PickupKind::item && find.kind == PickupKind::item ? PickupKind::none : pickup.kind;
-    }
-
+    carried = is_use(find.kind) ? PickupKind::none : carried;
     // Not dropped as an item, which would be a random one
     Pickup& pickup = _drop(PickupKind::key, door_x, door_y);
-    pickup.kind = find.kind;
-    pickup.item = find.item;
+    pickup = { find.kind, find.item, player.position };
 }
 
 void World::_track_direction(Side direction, bool held)
@@ -3059,7 +3053,7 @@ void Game::step(const Input& input)
             }
             else
             {
-                world.lay_down(finds_by_name[chosen_item]);
+                world.give(finds_by_name[chosen_item]);
             }
 
             events |= world.events;
