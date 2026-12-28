@@ -519,6 +519,143 @@ constexpr Obstacle crypt_room_09_obstacles[] = {
     { Look::chest, { 258, 127, 20, 14 }, true },
 };
 
+constexpr Obstacle threshold_room_01_obstacles[] = {
+    { Look::column_stump, { 64, 50, 24, 12 }, false },
+    { Look::block_overgrown, { 232, 50, 24, 12 }, false },
+    { Look::block_overgrown, { 64, 118, 24, 12 }, false },
+    { Look::column_stump, { 232, 118, 24, 12 }, false },
+    { Look::crate, { 108, 58, 18, 12 }, true },
+    { Look::crate, { 196, 58, 18, 12 }, true },
+    { Look::crate, { 108, 114, 18, 12 }, true },
+    { Look::crate, { 196, 114, 18, 12 }, true },
+    { Look::barrel, { 124, 86, 16, 12 }, false },
+    { Look::barrel, { 176, 86, 16, 12 }, false },
+    { Look::crate, { 84, 82, 18, 12 }, true },
+    { Look::crate, { 216, 90, 18, 12 }, true },
+    { Look::crate, { 100, 138, 18, 12 }, true },
+    { Look::crate, { 200, 30, 18, 12 }, true },
+    { Look::barrel, { 80, 30, 16, 12 }, false },
+    { Look::barrel, { 220, 134, 16, 12 }, false },
+};
+
+constexpr Obstacle threshold_room_02_obstacles[] = {
+    { Look::sarcophagus, { 136, 82, 48, 16 }, false },
+    { Look::rocks_small, { 84, 90, 16, 8 }, true },
+    { Look::rocks_small, { 220, 90, 16, 8 }, true },
+    { Look::crate, { 44, 42, 18, 12 }, true },
+    { Look::crate, { 260, 42, 18, 12 }, true },
+    { Look::crate, { 44, 134, 18, 12 }, true },
+    { Look::crate, { 260, 134, 18, 12 }, true },
+};
+
+constexpr Obstacle threshold_room_03_obstacles[] = {
+    { Look::tablet, { 144, 50, 32, 12 }, false },
+    { Look::tablet, { 144, 118, 32, 12 }, false },
+    { Look::rocks_pile, { 64, 54, 24, 12 }, true },
+    { Look::rocks_pile, { 228, 114, 24, 12 }, true },
+    { Look::crate, { 100, 90, 18, 12 }, true },
+    { Look::barrel, { 72, 122, 16, 12 }, false },
+    { Look::barrel, { 224, 50, 16, 12 }, false },
+    { Look::chest, { 266, 43, 20, 14 }, true },
+};
+
+constexpr Obstacle threshold_room_04_obstacles[] = {
+    { Look::rock_spire, { 56, 46, 28, 12 }, false },
+    { Look::rock_spire, { 236, 118, 28, 12 }, false },
+    { Look::block_stack, { 236, 46, 36, 16 }, false },
+    { Look::block_stack, { 48, 114, 36, 16 }, false },
+    { Look::crate, { 116, 66, 18, 12 }, true },
+    { Look::crate, { 184, 106, 18, 12 }, true },
+    { Look::barrel, { 120, 118, 16, 12 }, false },
+    { Look::barrel, { 180, 54, 16, 12 }, false },
+    { Look::crate, { 76, 82, 18, 12 }, true },
+    { Look::crate, { 116, 98, 18, 12 }, true },
+    { Look::crate, { 200, 74, 18, 12 }, true },
+    { Look::crate, { 92, 138, 18, 12 }, true },
+    { Look::barrel, { 204, 134, 16, 12 }, false },
+    { Look::barrel, { 128, 82, 16, 12 }, false },
+};
+
+constexpr Obstacle threshold_room_05_obstacles[] = {
+    { Look::column_stump, { 148, 50, 24, 12 }, false },
+    { Look::block_overgrown, { 148, 66, 24, 12 }, false },
+    { Look::column_stump, { 148, 118, 24, 12 }, false },
+    { Look::block_moss, { 68, 90, 24, 12 }, true },
+    { Look::block_moss, { 228, 90, 24, 12 }, true },
+    { Look::barrel, { 96, 50, 16, 12 }, false },
+    { Look::barrel, { 204, 126, 16, 12 }, false },
+};
+
+constexpr Obstacle threshold_room_06_obstacles[] = {
+    { Look::block_stack, { 124, 78, 36, 16 }, false },
+    { Look::block_stack, { 164, 94, 36, 16 }, false },
+    { Look::rocks_pile, { 64, 62, 24, 12 }, true },
+    { Look::rocks_pile, { 232, 110, 24, 12 }, true },
+    { Look::crate, { 56, 118, 18, 12 }, true },
+    { Look::crate, { 248, 50, 18, 12 }, true },
+    { Look::barrel, { 92, 90, 16, 12 }, false },
+    { Look::barrel, { 216, 66, 16, 12 }, false },
+};
+
+constexpr Obstacle threshold_room_07_obstacles[] = {
+    { Look::rocks_pile, { 52, 42, 24, 12 }, true },
+    { Look::rocks_pile, { 244, 42, 24, 12 }, true },
+    { Look::rocks_pile, { 52, 130, 24, 12 }, true },
+    { Look::rocks_pile, { 244, 130, 24, 12 }, true },
+    { Look::column_stump, { 100, 86, 24, 12 }, false },
+    { Look::column_stump, { 196, 86, 24, 12 }, false },
+    { Look::crate, { 144, 58, 18, 12 }, true },
+    { Look::crate, { 160, 118, 18, 12 }, true },
+    { Look::barrel, { 64, 86, 16, 12 }, false },
+    { Look::barrel, { 236, 86, 16, 12 }, false },
+    { Look::crate, { 100, 50, 18, 12 }, true },
+    { Look::crate, { 200, 122, 18, 12 }, true },
+    { Look::crate, { 192, 54, 18, 12 }, true },
+    { Look::crate, { 108, 118, 18, 12 }, true },
+    { Look::barrel, { 152, 86, 16, 12 }, false },
+    { Look::barrel, { 52, 62, 16, 12 }, false },
+};
+
+constexpr Obstacle threshold_room_08_obstacles[] = {
+    { Look::column_stump, { 148, 54, 24, 12 }, false },
+    { Look::column_stump, { 148, 110, 24, 12 }, false },
+    { Look::wall_broken, { 60, 54, 44, 16 }, false },
+    { Look::rocks_pile, { 228, 122, 24, 12 }, true },
+    { Look::barrel, { 88, 118, 16, 12 }, false },
+    { Look::barrel, { 220, 50, 16, 12 }, false },
+    { Look::chest, { 150, 81, 20, 14 }, true },
+};
+
+constexpr Obstacle threshold_room_09_obstacles[] = {
+    { Look::rock_spire, { 148, 66, 28, 12 }, false },
+    { Look::wall_broken, { 140, 82, 44, 16 }, false },
+    { Look::rock_spire, { 148, 102, 28, 12 }, false },
+    { Look::block_moss, { 76, 90, 24, 12 }, true },
+    { Look::block_moss, { 224, 62, 24, 12 }, true },
+    { Look::crate, { 88, 50, 18, 12 }, true },
+    { Look::crate, { 204, 122, 18, 12 }, true },
+    { Look::crate, { 56, 126, 18, 12 }, true },
+    { Look::barrel, { 216, 94, 16, 12 }, false },
+    { Look::chest, { 262, 81, 20, 14 }, true },
+};
+
+constexpr Obstacle threshold_room_10_obstacles[] = {
+    { Look::block_stack, { 88, 82, 36, 16 }, false },
+    { Look::block_stack, { 196, 82, 36, 16 }, false },
+    { Look::crate, { 140, 54, 18, 12 }, true },
+    { Look::crate, { 164, 118, 18, 12 }, true },
+    { Look::barrel, { 52, 50, 16, 12 }, false },
+    { Look::barrel, { 248, 122, 16, 12 }, false },
+    { Look::crate, { 88, 46, 18, 12 }, true },
+    { Look::crate, { 212, 118, 18, 12 }, true },
+    { Look::crate, { 108, 118, 18, 12 }, true },
+    { Look::crate, { 196, 50, 18, 12 }, true },
+    { Look::crate, { 144, 86, 18, 12 }, true },
+    { Look::crate, { 236, 50, 18, 12 }, true },
+    { Look::barrel, { 64, 126, 16, 12 }, false },
+    { Look::barrel, { 168, 86, 16, 12 }, false },
+};
+
 struct RoomLayout
 {
     const Obstacle* obstacles;
@@ -529,7 +666,7 @@ struct RoomLayout
     int level;                                     // the floor it belongs to
 };
 
-constexpr int level_count = 3;
+constexpr int level_count = 4;
 
 constexpr RoomLayout room_layouts[] = {
     { depths_room_01_obstacles, 20, 2, -1, false, 0 },
@@ -557,7 +694,17 @@ constexpr RoomLayout room_layouts[] = {
     { crypt_room_07_obstacles, 14, 2, -1, false, 2 },
     { crypt_room_08_obstacles, 19, 3, 18, false, 2 },
     { crypt_room_09_obstacles, 20, 3, 19, false, 2 },
-    { nullptr, 0, 0, -1, false, 3 },
+    { threshold_room_01_obstacles, 16, 2, -1, false, 3 },
+    { threshold_room_02_obstacles, 7, 2, -1, false, 3 },
+    { threshold_room_03_obstacles, 8, 2, 7, false, 3 },
+    { threshold_room_04_obstacles, 14, 3, -1, true, 3 },
+    { threshold_room_05_obstacles, 7, 3, -1, true, 3 },
+    { threshold_room_06_obstacles, 8, 2, -1, false, 3 },
+    { threshold_room_07_obstacles, 16, 2, -1, false, 3 },
+    { threshold_room_08_obstacles, 7, 2, 6, false, 3 },
+    { threshold_room_09_obstacles, 10, 2, 9, false, 3 },
+    { threshold_room_10_obstacles, 14, 2, -1, false, 3 },
+    { nullptr, 0, 0, -1, false, 4 },
 };
 
 constexpr int max_obstacles = 22;

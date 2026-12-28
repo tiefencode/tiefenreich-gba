@@ -367,6 +367,17 @@ def orb(core, ring, rim):
     return result
 
 
+def shine(picture, foot_x, foot_y):
+    """A slanted strip of sunlight from the upper edge down to a brighter patch on the floor."""
+    for y in range(len(picture)):
+        middle = foot_x - (foot_y - y) * 0.364
+        for x in range(len(picture[0])):
+            strip = y <= foot_y and abs(x - middle) < 10
+            patch = ((x - foot_x) / 18) ** 2 + ((y - foot_y) / 8) ** 2 < 1
+            light = 0.09 * strip + 0.07 * patch
+            picture[y][x] = tuple(min(255, round(c + light * s)) for c, s in zip(picture[y][x], (255, 235, 178)))
+
+
 def water_drop():
     """A drop falling from the ceiling and its splash in three steps."""
     pale, blue = (222, 247, 255), (115, 165, 255)
@@ -718,12 +729,15 @@ def main():
     def solid(picture):
         return [[p or (0, 0, 0) for p in row] for row in picture]
 
-    for theme in ("depths", "cistern", "crypt"):
+    for theme in ("depths", "cistern", "crypt", "threshold"):
         picture = solid(halve(read_png(assets / f"rooms/{theme}/background.png")))
         if theme == "crypt":
-            # Two cages hang on short chains from the upper wall, beside its banners
+            # Two cages hang on short chains from the upper edge, beside the banners
             for cage, x in (("cage_01", 44), ("cage_02", 256)):
-                paste(picture, half(f"rooms/crypt/{cage}.png")[12:], x, 9)
+                paste(picture, half(f"rooms/crypt/{cage}.png")[12:], x, 0)
+        if theme == "threshold":
+            for x, y in ((92, 128), (120, 128), (236, 96)):
+                shine(picture, x, y)
         write_background(f"room_{theme}", picture, 512)
     title = solid(resize(read_png(assets / "ui/title_background.png"), 284, 160))
     title = [row[22:262] for row in title]

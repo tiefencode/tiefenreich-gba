@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 # The floors in the order of a run with the number of their rooms; the empty boss room is the same on all of them
-LEVELS = (("depths", 7), ("cistern", 9), ("crypt", 9))
+LEVELS = (("depths", 7), ("cistern", 9), ("crypt", 9), ("threshold", 10))
 ROOMS = [(level, theme, f"room_{i:02}") for level, (theme, count) in enumerate(LEVELS) for i in range(1, count + 1)]
 
 # Moved against the original, where only 8 px were left beside them: enemies need more, and a part of the room
@@ -17,7 +17,9 @@ ROOMS = [(level, theme, f"room_{i:02}") for level, (theme, count) in enumerate(L
 # In room 07 the barrels, which the original's player pushes away, would shut off the chest (spec.md, CHEST-4)
 MOVED = {("depths", "room_02", "barrel", 116, 30): (116, 22), ("depths", "room_02", "barrel", 184, 138): (184, 146),
          ("depths", "room_07", "barrel", 248, 26): (240, 26), ("depths", "room_07", "barrel", 276, 42): (276, 50),
-         ("cistern", "room_07", "crate", 216, 138): (216, 134)}
+         ("cistern", "room_07", "crate", 216, 138): (216, 134),
+         # It stood right in front of the door
+         ("threshold", "room_03", "chest", 276, 86): (276, 50)}
 CHEST = (20, 14)
 # The original's start room has none of its own: there the waves of the rooms beside it come in (spec.md, ROOM-1)
 START_ENEMIES = 2
@@ -52,6 +54,7 @@ def main():
         # An item room has no chest (spec.md, LEVEL-5)
         if spawn and not item:
             x, y = (round(float(v)) // 2 for v in spawn.groups())
+            x, y = MOVED.get((theme, room, "chest", x, y), (x, y))
             placed.append(("chest", x - CHEST[0] // 2, max(y - CHEST[1] // 2, 22), *CHEST, True))
         count = re.search(r"^enemy_count = (\d+)", text, re.M)
         rooms.append((f"{theme}_{room}", ENEMIES[int(count[1])] if count else START_ENEMIES, placed, item, level))

@@ -1012,7 +1012,7 @@ static void test_the_boss_closes_the_door_and_fights()
     }
     for(bool attack : seen) CHECK(attack);
     CHECK(most_shots >= 16);
-    CHECK(most_slimelets > 0 && most_slimelets <= max_helpers);
+    CHECK(most_slimelets > 0 && most_slimelets <= boss_rules[0].helpers_alive);
 }
 
 static void test_the_boss_attacks_at_a_fixed_interval()

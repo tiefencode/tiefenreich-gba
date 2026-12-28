@@ -190,8 +190,9 @@ static void test_the_rat_is_no_faster_than_fast_enemies()
 
 static void check_attacks(BossKind kind, int thrown, EnemyKind helper, int helper_hit_points)
 {
+    const BossRules& rules = boss_rules[int(kind)];
     World world = fight(kind, 5);
-    int seen[int(BossAttack::leap) + 1] = {};
+    int seen[int(BossAttack::piles) + 1] = {};
     for(int i = 0; i < 300 * 60; ++i)
     {
         const bool hits = world.boss.attack != BossAttack::leap && world.boss.attacking == boss_attack_frames - boss_attack_hit + 1;
@@ -202,7 +203,7 @@ static void check_attacks(BossKind kind, int thrown, EnemyKind helper, int helpe
             for(Enemy& enemy : world.enemies) enemy = Enemy();
         }
         world.step(Input());
-        CHECK(world.helpers() <= max_helpers);
+        CHECK(world.helpers() <= rules.helpers_alive);
         if(! hits) continue;
         ++seen[int(world.boss.attack)];
         const int shots = alive(world.enemy_shots);
@@ -212,16 +213,23 @@ static void check_attacks(BossKind kind, int thrown, EnemyKind helper, int helpe
             CHECK(shots == thrown);
             for(const EnemyShot& shot : world.enemy_shots) CHECK(! shot.alive || shot.glob);
         }
+        if(world.boss.attack == BossAttack::ring) CHECK(shots == 16);
+        if(world.boss.attack == BossAttack::piles)
+        {
+            CHECK(shots == troll_pile_count);
+            for(const EnemyShot& shot : world.enemy_shots) CHECK(! shot.alive || shot.pile);
+        }
         if(world.boss.attack != BossAttack::summon) continue;
-        CHECK(world.helpers() >= 2 && world.helpers() <= 3);
+        CHECK(world.helpers() >= rules.fewest_helpers && world.helpers() <= rules.most_helpers);
         for(const Enemy& enemy : world.enemies)
         {
             if(enemy.state == EnemyState::none) continue;
-            CHECK(enemy.kind == helper && enemy.hit_points == helper_hit_points);
+            CHECK(enemy.kind == helper && enemy.hit_points == helper_hit_points && enemy.state == EnemyState::chasing);
         }
     }
     CHECK(seen[int(BossAttack::burst)] && seen[int(BossAttack::globs)] && seen[int(BossAttack::summon)]);
-    CHECK(! seen[int(BossAttack::ring)]);
+    CHECK((seen[int(BossAttack::ring)] > 0) == (kind == BossKind::troll));
+    CHECK((seen[int(BossAttack::piles)] > 0) == (kind == BossKind::troll));
     CHECK((seen[int(BossAttack::leap)] > 0) == (kind == BossKind::spider));
 }
 
@@ -229,6 +237,7 @@ static void test_every_attack_has_its_size()
 {
     check_attacks(BossKind::rat, rat_bag_count, EnemyKind::ratling, ratling_hit_points);
     check_attacks(BossKind::spider, spider_web_count, EnemyKind::spiderling, spiderling_hit_points);
+    check_attacks(BossKind::troll, troll_ball_count, EnemyKind::warrior, zombie_hit_points);
 }
 
 // --- spider
@@ -361,8 +370,112 @@ static void test_only_the_first_floor_leads_to_the_well()
     }
 }
 
+// --- troll
+
+static void test_the_troll_attacks_at_a_fixed_interval()
+{
+    World world = fight(BossKind::troll);
+    CHECK(world.boss.hit_points == troll_hit_points);
+    int last = 0;
+    int attacks = 0;
+    for(int frame = 1; frame < 60 * 60; ++frame)
+    {
+        const bool attacked = world.boss.attacking;
+        world.step(Input());
+        if(attacked || ! world.boss.attacking) continue;
+        if(attacks++) CHECK(frame - last == troll_walk + boss_attack_frames);
+        last = frame;
+    }
+    CHECK(attacks > 25);
+}
+
+// The troll throws them while the player stands in the middle, then stays away
+static World with_piles(unsigned seed)
+{
+    World world = fight(BossKind::troll, seed);
+    world.boss.attack = BossAttack::piles;
+    world.boss.attacking = boss_attack_frames - boss_attack_hit + 1;
+    world.step(Input());
+    CHECK(alive(world.enemy_shots) == troll_pile_count);
+    world.boss.clock = 100000;
+    return world;
+}
+
+static void keep_away(World& world)
+{
+    world.boss.position = at(160, 90);
+    world.boss.attacking = 0;
+    world.boss.clock = 100000;
+    world.player.invulnerable = 10;
+}
+
+static void test_bone_piles_fall_and_lie()
+{
+    for(unsigned seed = 1; seed <= 50; ++seed)
+    {
+        World world = with_piles(seed);
+        for(const EnemyShot& shot : world.enemy_shots)
+        {
+            if(! shot.alive) continue;
+            CHECK(shot.pile && world.is_free(body_at(shot.position, 8, 6)));
+            const int x = (shot.position.x - world.player.position.x) / unit;
+            const int y = (shot.position.y - world.player.position.y) / unit;
+            CHECK(x * x + y * y > pile_reach * pile_reach);
+        }
+        // Far from all of them they stay, however long they fall
+        for(EnemyShot& shot : world.enemy_shots) if(shot.alive) shot.position = at(280, 140);
+        world.player.position = at(40, 40);
+        for(int i = 0; i < 300; ++i) { keep_away(world); world.step(Input()); }
+        CHECK(alive(world.enemy_shots) == troll_pile_count);
+        for(int i = 0; i < pile_stay_frames; ++i) { keep_away(world); world.step(Input()); }
+        for(const EnemyShot& shot : world.enemy_shots) CHECK(! shot.alive || ! shot.pile);
+    }
+}
+
+static World with_one_pile(int left)
+{
+    World world = fight(BossKind::troll);
+    keep_away(world);
+    world.player.position = at(40, 40);
+    world.enemy_shots[0] = EnemyShot();
+    world.enemy_shots[0].alive = world.enemy_shots[0].pile = true;
+    world.enemy_shots[0].position = at(240, 140);
+    world.enemy_shots[0].left = left;
+    return world;
+}
+
+static void test_a_bone_pile_bursts_when_the_player_comes_near_or_a_shot_hits_it()
+{
+    World near = with_one_pile(0);
+    near.player.position = at(240 - pile_reach + 2, 140);
+    near.step(Input());
+    CHECK(alive(near.enemy_shots) == 6 && ! near.enemy_shots[0].pile);
+
+    World falling = with_one_pile(20);
+    falling.player.position = at(240, 140);
+    falling.step(Input());
+    CHECK(alive(falling.enemy_shots) == 1 && falling.enemy_shots[0].pile);
+
+    World shot_at = with_one_pile(0);
+    put_deadly_shot(shot_at, at(240, 140));
+    shot_at.step(Input());
+    CHECK(alive(shot_at.enemy_shots) == 6 && ! shot_at.enemy_shots[0].pile);
+}
+
+static void test_the_piles_vanish_with_the_troll()
+{
+    World world = with_one_pile(0);
+    world.kill_all();
+    world.step(Input());
+    CHECK(! alive(world.enemy_shots));
+}
+
 int main()
 {
+    test_the_troll_attacks_at_a_fixed_interval();
+    test_bone_piles_fall_and_lie();
+    test_a_bone_pile_bursts_when_the_player_comes_near_or_a_shot_hits_it();
+    test_the_piles_vanish_with_the_troll();
     test_only_the_first_floor_leads_to_the_well();
     test_no_name_shows_in_the_well();
     test_the_exit_leads_to_the_middle_of_the_next_floor();

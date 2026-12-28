@@ -76,12 +76,12 @@ static void test_every_other_floor_holds_eight_different_rooms_of_its_own()
             CHECK(floor.count == 8);
             int items = 0;
             int chests = 0;
-            unsigned here = 0;
+            unsigned long long here = 0;
             for(int i = 0; i < floor.count; ++i)
             {
                 const int layout = floor.rooms[i].layout;
-                CHECK(! (here & 1u << layout));
-                here |= 1u << layout;
+                CHECK(! (here & 1ull << layout));
+                here |= 1ull << layout;
                 ++seen[layout];
                 CHECK((i == floor.boss) == (layout == boss_layout));
                 CHECK(i == floor.boss || room_layouts[layout].level == level);

@@ -78,7 +78,6 @@ constexpr int boss_dying_frames = 60;
 constexpr int boss_shot_speed = 341;
 constexpr int boss_shot_range = 160 * unit;
 constexpr int boss_glob_count = 5;
-constexpr int max_helpers = 4;                     // slimelets, ratlings or spiderlings alive
 constexpr int rat_hit_points = 1050;
 constexpr int rat_speed = 160;                     // 235 would be the original's 110 px/s
 constexpr int rat_run_min = 120;                   // it runs so long before it stands and attacks
@@ -90,7 +89,15 @@ constexpr int spider_run_min = 48;
 constexpr int spider_run_max = 72;
 constexpr int spider_rest = 60;                    // it still stands after an attack
 constexpr int spider_web_count = 2;
-// The parts of its leap: it crouches, its shadow follows, the shadow holds still, it falls and lands
+constexpr int troll_hit_points = 2100;
+constexpr int troll_walk = 88;                     // with its attack 2 s
+constexpr int troll_ball_count = 2;
+constexpr int troll_pile_count = 3;
+constexpr int pile_fall_frames = 54;
+constexpr int pile_interval = 24;                  // from one to the next that falls
+constexpr int pile_reach = 28;                     // the player sets it off
+constexpr int pile_stay_frames = 15 * 60;
+// The parts of the spider's leap: it crouches, its shadow follows, the shadow holds still, it falls and lands
 constexpr int leap_windup = 18;
 constexpr int leap_follow = 72;
 constexpr int leap_warn = 36;
@@ -225,6 +232,7 @@ struct EnemyShot
     int left;                                      // frames
     int duration;
     int damage = 1;                                // in half hearts
+    bool pile = false;                             // of bones: falls, lies and bursts at a touch
 };
 
 enum class EnemyKind : unsigned char { zombie, warrior, mage, slimelet, ratling, spiderling };
@@ -280,29 +288,33 @@ struct Cell
 };
 
 // In the order of the floors
-enum class BossKind : unsigned char { slime, rat, spider };
+enum class BossKind : unsigned char { slime, rat, spider, troll };
 enum class BossState : unsigned char { none, fighting, dying };
-enum class BossAttack : unsigned char { burst, ring, globs, summon, leap };
+enum class BossAttack : unsigned char { burst, ring, globs, summon, leap, piles };
 
 struct BossRules
 {
     int hit_points;
     int speed;
-    int thrown;                                    // globs, bags or web balls at once
+    int thrown;                                    // globs, bags, web or bone balls at once
     EnemyKind helper;
-    int fewest_helpers;                            // of a summoning, the most are 3
+    int fewest_helpers;                            // of a summoning
+    int most_helpers;
+    int helpers_alive;
     int attack_count;
-    BossAttack attacks[4];                         // summoning comes last, so a full room leaves it out
+    BossAttack attacks[5];                         // summoning comes last, so a full room leaves it out
 };
 
 // In the order of BossKind
 constexpr BossRules boss_rules[] = {
-    { boss_hit_points, boss_speed, boss_glob_count, EnemyKind::slimelet, 1, 4,
+    { boss_hit_points, boss_speed, boss_glob_count, EnemyKind::slimelet, 1, 3, 4, 4,
       { BossAttack::burst, BossAttack::ring, BossAttack::globs, BossAttack::summon } },
-    { rat_hit_points, rat_speed, rat_bag_count, EnemyKind::ratling, 2, 3,
+    { rat_hit_points, rat_speed, rat_bag_count, EnemyKind::ratling, 2, 3, 4, 3,
       { BossAttack::burst, BossAttack::globs, BossAttack::summon } },
-    { spider_hit_points, spider_speed, spider_web_count, EnemyKind::spiderling, 2, 4,
+    { spider_hit_points, spider_speed, spider_web_count, EnemyKind::spiderling, 2, 3, 4, 4,
       { BossAttack::burst, BossAttack::globs, BossAttack::leap, BossAttack::summon } },
+    { troll_hit_points, fast_speed, troll_ball_count, EnemyKind::warrior, 1, 1, 2, 5,
+      { BossAttack::ring, BossAttack::burst, BossAttack::globs, BossAttack::piles, BossAttack::summon } },
 };
 
 static_assert(sizeof(boss_rules) / sizeof(boss_rules[0]) == level_count);
@@ -447,6 +459,7 @@ private:
 
     [[nodiscard]] int _pause(EnemyKind kind);
     [[nodiscard]] int _boss_pause();
+    [[nodiscard]] bool _sets_off(const EnemyShot& pile) const;
     void _track_direction(Side direction, bool held);
     void _step_transition();
     void _leave_well();

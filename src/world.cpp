@@ -811,7 +811,7 @@ int World::helpers() const
 
     for(const Enemy& enemy : enemies)
     {
-        count += is_helper(enemy.kind) && fights(enemy);
+        count += fights(enemy);
     }
 
     return count;
@@ -868,7 +868,8 @@ int World::fade() const
 int World::_boss_pause()
 {
     return boss.kind == BossKind::rat ? rat_run_min + _random.draw(rat_run_max - rat_run_min + 1) :
-           boss.kind == BossKind::spider ? spider_run_min + _random.draw(spider_run_max - spider_run_min + 1) : boss_attack_interval;
+           boss.kind == BossKind::spider ? spider_run_min + _random.draw(spider_run_max - spider_run_min + 1) :
+           boss.kind == BossKind::troll ? troll_walk : boss_attack_interval;
 }
 
 // Frames to an enemy's next sound
@@ -1886,7 +1887,7 @@ void World::_spawn(EnemyKind kind, const Vec& position, EnemyColour colour)
             enemy = Enemy();
             enemy.kind = kind;
             enemy.colour = colour;
-            enemy.state = is_helper(kind) ? EnemyState::chasing : EnemyState::entering;
+            enemy.state = boss.state == BossState::none ? EnemyState::entering : EnemyState::chasing;
             enemy.position = position;
             enemy.hit_points = kind == EnemyKind::slimelet ? slimelet_hit_points :
                                kind == EnemyKind::ratling ? ratling_hit_points :
@@ -2237,6 +2238,12 @@ void World::_chase(int index)
     const Vec target = enemy.direct || last ? goal : enemy.way;
     Vec movement = towards(enemy.position, target, speed_of(enemy));
 
+    // A distance that rounds to nothing is walked too, or it would stand there for good
+    if(! movement.x && ! movement.y)
+    {
+        movement = { target.x - enemy.position.x, target.y - enemy.position.y };
+    }
+
     // Close behind another one it falls back, or the two would hold each other up
     for(int i = 0; i < max_enemies; ++i)
     {
@@ -2468,11 +2475,11 @@ void World::_step_boss()
 
         if(boss.clock <= 0)
         {
-            boss.attack = rules.attacks[_random.draw(rules.attack_count - (helpers() >= max_helpers))];
+            boss.attack = rules.attacks[_random.draw(rules.attack_count - (helpers() >= rules.helpers_alive))];
             const bool leaps = boss.attack == BossAttack::leap;
             boss.attacking = leaps ? leap_frames : boss_attack_frames;
             boss.rest = boss.kind == BossKind::spider ? spider_rest : 0;
-            // The rat and the spider run a whole way after they stood
+            // All but the slime walk a whole way after they stood
             boss.clock = _boss_pause() + (boss.kind == BossKind::slime ? 0 : boss.attacking + boss.rest);
         }
     }
@@ -2549,12 +2556,27 @@ void World::_boss_attack()
         }
         break;
 
+    case BossAttack::piles:
+        for(int i = 0; i < troll_pile_count; ++i)
+        {
+            Vec spot;
+
+            do
+            {
+                spot = { (near_x + _random.draw(far_x - near_x + 1)) * unit, (near_y + _random.draw(far_y - near_y + 1)) * unit };
+            }
+            while(distance_squared(spot, player.position) < 2 * pile_reach * pile_reach);
+
+            _add({ true, false, spot, {}, pile_fall_frames + i * pile_interval, 0, 0, true });
+        }
+        break;
+
     default:
     {
         constexpr Vec spots[] = { { -28, 0 }, { 28, 0 }, { 0, 20 } };
-        const int count = rules.fewest_helpers + _random.draw(4 - rules.fewest_helpers);
+        const int count = rules.fewest_helpers + _random.draw(rules.most_helpers - rules.fewest_helpers + 1);
 
-        for(int i = 0; i < count && helpers() < max_helpers; ++i)
+        for(int i = 0; i < count && helpers() < rules.helpers_alive; ++i)
         {
             const Vec spot = { limited(boss.position.x + spots[i].x * unit, near_x * unit, far_x * unit),
                                limited(boss.position.y + spots[i].y * unit, near_y * unit, far_y * unit) };
@@ -2592,6 +2614,19 @@ void World::_add(const EnemyShot& added)
     }
 }
 
+bool World::_sets_off(const EnemyShot& pile) const
+{
+    const Rect bones = body_at(pile.position, 9, 8);
+    bool hit = pile.left < -pile_stay_frames || distance_squared(pile.position, player.position) < pile_reach * pile_reach;
+
+    for(const Shot& shot : shots)
+    {
+        hit = hit || (shot.alive && overlaps(orb_at(shot.position), bones));
+    }
+
+    return hit;
+}
+
 void World::_step_enemy_shots()
 {
     const Rect hurtbox = { player.position.x / unit - 5, player.position.y / unit - 16, 10, 19 };
@@ -2607,9 +2642,9 @@ void World::_step_enemy_shots()
         shot.position.y += shot.velocity.y;
         --shot.left;
 
-        if(shot.glob)
+        if(shot.glob || shot.pile)
         {
-            if(shot.left <= 0)
+            if(shot.left <= 0 && (shot.glob || _sets_off(shot)))
             {
                 shot.alive = false;
                 events |= event_glob_lands;
