@@ -1,5 +1,5 @@
 -- Appended by tools/ways.sh to the lines that set dir, probe and seed. Jumps by the debug menu between the floors, the well,
--- the boss, the pause and a death in a drawn order, and looks whether the game still runs at the end.
+-- the boss, the pause, a new run and a death in a drawn order, and looks whether the game still runs at the end.
 local START, A, DOWN, UP, LEFT, RIGHT = 8, 1, 128, 64, 32, 16
 local frame, queue, ways = 0, {}, 0
 local last_count, last_change = 0, 0
@@ -18,7 +18,7 @@ end
 
 local function next_way()
     ways = ways + 1
-    local way = math.random(6)
+    local way = math.random(7)
     if way <= 2 then
         debug(3)
         for _ = 1, math.random(0, 3) do key(RIGHT) end
@@ -30,6 +30,9 @@ local function next_way()
     elseif way == 5 then
         -- Left alone with the boss until it has killed the player
         debug(0) key(A) hold(0, 1500)
+    elseif way == 6 then
+        -- Start anew in the pause: the question's second answer
+        key(START) hold(0, 8) key(DOWN) key(A) key(DOWN) key(A) hold(0, 100)
     else
         -- To the first floor, down into the well and up again
         debug(3)
