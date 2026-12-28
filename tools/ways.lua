@@ -34,11 +34,9 @@ local function next_way()
         -- Start anew in the pause: the question's second answer
         key(START) hold(0, 8) key(DOWN) key(A) key(DOWN) key(A) hold(0, 100)
     else
-        -- To the first floor, down into the well and up again
-        debug(3)
-        for _ = 1, 3 do key(LEFT) end
-        key(A) hold(0, 90)
-        debug(1) key(A) hold(0, 40)
+        -- A new run, up into the first floor, back down into the well and up again
+        key(START) hold(0, 8) key(DOWN) key(A) key(DOWN) key(A) hold(0, 100)
+        hold(UP, 130) hold(0, 60)
         hold(DOWN, 200) hold(0, 30) hold(UP, 130) hold(0, 40)
     end
 end

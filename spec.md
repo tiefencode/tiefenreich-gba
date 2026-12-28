@@ -656,7 +656,7 @@ troll's cauldron, coloured bosses, the blocked door on arrival.
 - **MOOD-1** In the Depths, a drop shall fall to a random spot of the floor
   1 to 3 s after the last one and end in a small splash, without a sound.
 - **MOOD-2** In the Zisterne, shallow water shall cover the floor, half
-  transparent, 6 px up the walls, still with a few wandering streaks of light. It
+  transparent, 6 px up the upper wall, still with a few wandering streaks of light. It
   is clearly bluer than the stone, with a bright line along the walls, and runs
   into the doorways. Figures and obstacles stand in it with their lowest
   8 px, a third of small ones, below a bright line, and cast no shadow; shots and
@@ -679,7 +679,7 @@ of every enemy, the spider's white.
 - **RAT-1** The rat shall run at its target for 2 to 3 s, then stand and attack
   once, choosing at random among burst, bags and ratlings.
 - **RAT-2** Bags shall fly and burst as the slime's globs do.
-- **RAT-3** The rat shall appear without a sound, as in the original.
+- **RAT-3** The rat and the spider shall appear without a sound, as in the original.
 - **SPIDER-1** The spider shall dash at its target for 0.8 to 1.2 s, faster than
   the player, then attack once and rest, choosing at random among leap, web
   balls, spit and spiderlings. Its rest is the time to hit it.

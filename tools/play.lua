@@ -257,7 +257,7 @@ local lingered, near_x, near_y = 0, 0, 0           -- on a few pixels, also when
 local last_missed, last_events = 0, 0
 -- The worst cases of the acceptance, forced or waited for: a blue wave of three with a mage, four slimelets with a ring, four
 -- ratlings with bags, four spiderlings with web balls, the fullest pause
-local FORCED = 1 << 5 | 1 << 8 | 1 << 9 | 1 << 10 | 1 << 11 | 1 << 12 | 1 << 13
+local FORCED = 1 << 5 | 1 << 7 | 1 << 8 | 1 << 9 | 1 << 10 | 1 << 11 | 1 << 12 | 1 << 13
 local real_items, real_visited = 0, {}
 local quick, quick_done, quick_count = 0, {}, 0
 local most_enemies, seen_ring, seen_thrown, burst_at, leapt, pause_frame = 0, false, {}, nil, false, 0
@@ -430,6 +430,18 @@ local function on_frame()
         emu:write8(game + at.stats + at.hits_harder, 1)
         emu:write8(game + at.stats + at.swells, 1)
         emu:write8(game + at.stats + at.grown, 1)
+        -- and, against a boss, all three staffs standing from the first frame to the last
+        if fights_boss and emu:read8(game + at.boss) == 1 then
+            for i = 0, 2 do
+                local base = game + at.staffs + i * at.staff_size
+                emu:write8(base, 1)
+                emu:write32(base + at.staff_position, (100 + 60 * i) * 256)
+                emu:write32(base + at.staff_position + 4, (i == 1 and 50 or 130) * 256)
+                emu:write32(base + at.staff_position + 8, 3)
+            end
+        elseif fights_boss and emu:read8(game + at.boss) == 2 then
+            for i = 0, 2 do emu:write8(game + at.staffs + i * at.staff_size, 0) end
+        end
         if count >= 3 then shot("wave" .. room) end
         fighting = count > 0
         if count > most_enemies then most_enemies = count end

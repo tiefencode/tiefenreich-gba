@@ -230,6 +230,16 @@ static void test_every_attack_has_its_size()
 
 // --- spider
 
+static void test_the_spider_dies_on_the_floor()
+{
+    World world = fight(BossKind::spider);
+    world.boss.attack = BossAttack::leap;
+    world.boss.attacking = leap_land + leap_fall + leap_warn;
+    CHECK(world.boss.height());
+    world.kill_all();
+    CHECK(world.boss.state == BossState::dying && ! world.boss.height());
+}
+
 static void test_the_spider_dashes_and_rests()
 {
     World world = fight(BossKind::spider);
@@ -361,6 +371,7 @@ int main()
     test_the_rat_runs_and_stands_to_attack();
     test_the_rat_is_no_faster_than_fast_enemies();
     test_every_attack_has_its_size();
+    test_the_spider_dies_on_the_floor();
     test_the_spider_dashes_and_rests();
     test_the_spider_lands_where_its_shadow_held_still();
     test_the_spider_neither_hurts_nor_is_hurt_in_the_air();
