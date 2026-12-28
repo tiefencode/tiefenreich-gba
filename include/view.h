@@ -90,6 +90,7 @@ private:
     bn::random _random;
 
     void _change_screen(const game::Game& game);
+    void _drop_background();
     void _make_background(const game::World& world);
     void _draw_story(const game::Game& game);
     void _write(const game::Game& game);

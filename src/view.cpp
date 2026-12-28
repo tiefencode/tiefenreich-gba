@@ -492,6 +492,12 @@ namespace
         return (enemy.facing == game::Side::down ? 0 : enemy.facing == game::Side::up ? 2 : 1) * 3 + step;
     }
 
+    // The slime's shots are yellow, the rat's red as every enemy's, the spider's white
+    [[nodiscard]] int shot_frame(const game::World& world)
+    {
+        return world.room == world.floor.boss ? world.level : 1;
+    }
+
     [[nodiscard]] int boss_frame(const game::Boss& boss, int clock)
     {
         const bool spider = boss.kind == game::BossKind::spider;
@@ -515,7 +521,7 @@ namespace
             return row * 4 + bn::min((game::boss_attack_frames - boss.attacking) / 8, 3);
         }
 
-        return (clock / 12) % 4;
+        return boss.rest ? 2 : (clock / 12) % 4;
     }
 }
 
@@ -668,10 +674,8 @@ void View::_change_screen(const game::Game& game)
     _menu_icons.clear();
     _stage.reset();
     _falling.reset();
-    _water.reset();
     _wader.reset();
-    _light.reset();
-    _background.reset();
+    _drop_background();
     bn::core::update();
 
     bn::sprite_palettes::set_fade_intensity(0);
@@ -684,11 +688,6 @@ void View::_change_screen(const game::Game& game)
     case game::Screen::playing:
         _make_background(game.world);
         _stage.emplace(_camera);
-        _light = bn::regular_bg_items::light.create_bg(0, 0);
-        _light->set_priority(light_priority);
-        _light->set_blending_enabled(true);
-        _light->set_visible(false);
-        bn::window::outside().set_show_bg(*_light, false);
         bn::rect_window::internal().set_camera(_camera);
         break;
 
@@ -716,6 +715,14 @@ void View::_change_screen(const game::Game& game)
     _write(game);
 }
 
+// All of it, as a picture needs half of the video memory in one piece
+void View::_drop_background()
+{
+    _water.reset();
+    _light.reset();
+    _background.reset();
+}
+
 void View::_make_background(const game::World& world)
 {
     _in_well = world.in_well;
@@ -739,6 +746,12 @@ void View::_make_background(const game::World& world)
         _water->set_z_order(-1);
         _water->set_blending_enabled(true);
     }
+
+    _light = bn::regular_bg_items::light.create_bg(0, 0);
+    _light->set_priority(light_priority);
+    _light->set_blending_enabled(true);
+    _light->set_visible(false);
+    bn::window::outside().set_show_bg(*_light, false);
 }
 
 void View::_draw_story(const game::Game& game)
@@ -952,9 +965,8 @@ void View::_draw_world(const game::World& world)
     if(_in_well != world.in_well)
     {
         // In and out of the well, in the dark: what showed goes before the new pictures come
-        _water.reset();
         _wader.reset();
-        _background.reset();
+        _drop_background();
         _stage.reset();
         bn::core::update();
         _make_background(world);
@@ -1008,8 +1020,7 @@ void View::_draw_room(const game::World& world)
 
             if(climbs)
             {
-                _water.reset();
-                _background.reset();
+                _drop_background();
             }
 
             stage.obstacles.clear();
@@ -1078,7 +1089,7 @@ void View::_draw_room(const game::World& world)
         for(int i = 0; i < game::max_enemy_shots; ++i)
         {
             stage.globs[i] = false;
-            stage.enemy_shots[i].set_item(bn::sprite_items::enemy_shot, world.room == world.floor.boss ? 0 : 1);
+            stage.enemy_shots[i].set_item(bn::sprite_items::enemy_shot, shot_frame(world));
         }
     }
 
@@ -1490,7 +1501,14 @@ void View::_draw_shots(const game::World& world)
         if(shot.glob != stage.globs[i])
         {
             stage.globs[i] = shot.glob;
-            sprite.set_item(shot.glob ? level_looks[world.level].thrown : bn::sprite_items::enemy_shot);
+            if(shot.glob)
+            {
+                sprite.set_item(level_looks[world.level].thrown);
+            }
+            else
+            {
+                sprite.set_item(bn::sprite_items::enemy_shot, shot_frame(world));
+            }
         }
 
         int height = game::shot_height + 1;

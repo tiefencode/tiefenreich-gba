@@ -85,7 +85,10 @@ constexpr int rat_run_min = 120;                   // it runs so long before it 
 constexpr int rat_run_max = 180;
 constexpr int rat_bag_count = 3;
 constexpr int spider_hit_points = 1800;
-constexpr int spider_attack_interval = 144;
+constexpr int spider_speed = 384;                  // faster than the player, as it rests long after each dash
+constexpr int spider_run_min = 48;
+constexpr int spider_run_max = 72;
+constexpr int spider_rest = 60;                    // it still stands after an attack
 constexpr int spider_web_count = 2;
 // The parts of its leap: it crouches, its shadow follows, the shadow holds still, it falls and lands
 constexpr int leap_windup = 18;
@@ -297,7 +300,7 @@ constexpr BossRules boss_rules[] = {
       { BossAttack::burst, BossAttack::ring, BossAttack::globs, BossAttack::summon } },
     { rat_hit_points, rat_speed, rat_bag_count, EnemyKind::ratling, 2, 3,
       { BossAttack::burst, BossAttack::globs, BossAttack::summon } },
-    { spider_hit_points, fast_speed, spider_web_count, EnemyKind::spiderling, 2, 4,
+    { spider_hit_points, spider_speed, spider_web_count, EnemyKind::spiderling, 2, 4,
       { BossAttack::burst, BossAttack::globs, BossAttack::leap, BossAttack::summon } },
 };
 
@@ -315,6 +318,7 @@ struct Boss
     int clock;
     int idle;                                      // frames to its next sound
     int attacking;                                 // frames left of the running attack
+    int rest;                                      // frames it still stands after that
     BossAttack attack;
     int timer;
     int flash;

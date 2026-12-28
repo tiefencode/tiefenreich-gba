@@ -230,23 +230,40 @@ static void test_every_attack_has_its_size()
 
 // --- spider
 
-static void test_the_spider_attacks_at_a_fixed_interval()
+static void test_the_spider_dashes_and_rests()
 {
     World world = fight(BossKind::spider);
     CHECK(world.boss.hit_points == spider_hit_points);
-    int since = 0;
+    int ran = 0;
+    int stood = 0;
     int attacks = 0;
     for(int i = 0; i < 60 * 60; ++i)
     {
-        const int before = world.boss.attacking;
-        const bool leapt = world.boss.attack == BossAttack::leap;
+        // Always far away, so it has somewhere to run
+        world.player.position = world.boss.position.x < 160 * unit ? at(280, 140) : at(40, 40);
+        const Vec before = world.boss.position;
+        const bool attacked = world.boss.attacking;
         world.step(Input());
-        ++since;
-        if(before || ! world.boss.attacking) continue;
-        if(attacks++) CHECK(since == spider_attack_interval + (leapt ? leap_frames : 0));
-        since = 0;
+        const int dx = world.boss.position.x - before.x;
+        const int dy = world.boss.position.y - before.y;
+        if(world.boss.attacking && ! attacked)
+        {
+            if(attacks++) CHECK(stood == spider_rest);
+            CHECK(ran >= spider_run_min - 1 && ran <= spider_run_max + 1);
+            ran = 0;
+            stood = 0;
+        }
+        else if(! attacked)
+        {
+            const bool runs = dx || dy;
+            if(runs) CHECK(std::abs(std::sqrt(double(dx) * dx + double(dy) * dy) - spider_speed) < 4);
+            CHECK(runs || ! ran);
+            ran += runs;
+            stood += ! runs;
+        }
     }
-    CHECK(attacks > 15);
+    CHECK(attacks > 12);
+    CHECK(spider_speed > stats_of(0).speed);
 }
 
 // Right before the spider leaves the ground
@@ -344,7 +361,7 @@ int main()
     test_the_rat_runs_and_stands_to_attack();
     test_the_rat_is_no_faster_than_fast_enemies();
     test_every_attack_has_its_size();
-    test_the_spider_attacks_at_a_fixed_interval();
+    test_the_spider_dashes_and_rests();
     test_the_spider_lands_where_its_shadow_held_still();
     test_the_spider_neither_hurts_nor_is_hurt_in_the_air();
     test_ratlings_go_with_the_rat();

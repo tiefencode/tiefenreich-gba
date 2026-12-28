@@ -867,7 +867,7 @@ int World::fade() const
 int World::_boss_pause()
 {
     return boss.kind == BossKind::rat ? rat_run_min + _random.draw(rat_run_max - rat_run_min + 1) :
-           boss.kind == BossKind::spider ? spider_attack_interval : boss_attack_interval;
+           boss.kind == BossKind::spider ? spider_run_min + _random.draw(spider_run_max - spider_run_min + 1) : boss_attack_interval;
 }
 
 // Frames to an enemy's next sound
@@ -2460,6 +2460,10 @@ void World::_step_boss()
             _boss_attack();
         }
     }
+    else if(boss.rest)
+    {
+        --boss.rest;
+    }
     else
     {
         if(! overlaps(body_at(boss.position, boss_half_width, boss_half_height),
@@ -2473,8 +2477,9 @@ void World::_step_boss()
             boss.attack = rules.attacks[_random.draw(rules.attack_count - (helpers() >= max_helpers))];
             const bool leaps = boss.attack == BossAttack::leap;
             boss.attacking = leaps ? leap_frames : boss_attack_frames;
-            // The rat runs a whole way after it stood, and the spider walks as long after a leap as else
-            boss.clock = _boss_pause() + (leaps || boss.kind == BossKind::rat ? boss.attacking : 0);
+            boss.rest = boss.kind == BossKind::spider ? spider_rest : 0;
+            // The rat and the spider run a whole way after they stood
+            boss.clock = _boss_pause() + (boss.kind == BossKind::slime ? 0 : boss.attacking + boss.rest);
         }
     }
 

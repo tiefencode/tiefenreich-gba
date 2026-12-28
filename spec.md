@@ -353,6 +353,7 @@ The rules are the original's. They extend the rules for the staff in stage 1.
 - **ENEMY-8** No enemy, helper or boss on any floor shall walk faster than one
   and a half times an ordinary enemy (45 px per s), so the player at 60 px per s
   gets away. Whatever is faster in the original walks at this pace or slower.
+  Only the spider dashes faster, as it rests long after it (SPIDER-1).
 
 ### 2b: Music
 
@@ -659,14 +660,16 @@ troll's cauldron, coloured bosses, the blocked door on arrival.
 
 BOSS-1, 3, 4 and 5 hold for every boss; its helpers count as slimelets do. Each
 new boss has one trait of its own and otherwise uses the slime's attacks with
-its own pictures and sounds.
+its own pictures and sounds. The slime's shots are yellow, the rat's red as those
+of every enemy, the spider's white.
 
 - **RAT-1** The rat shall run at its target for 2 to 3 s, then stand and attack
   once, choosing at random among burst, bags and ratlings.
 - **RAT-2** Bags shall fly and burst as the slime's globs do.
 - **RAT-3** The rat shall appear without a sound, as in the original.
-- **SPIDER-1** The spider shall walk and attack at a fixed interval, choosing at
-  random among leap, web balls, spit and spiderlings.
+- **SPIDER-1** The spider shall dash at its target for 0.8 to 1.2 s, faster than
+  the player, then attack once and rest, choosing at random among leap, web
+  balls, spit and spiderlings. Its rest is the time to hit it.
 - **SPIDER-2** WHEN it leaps, it shall leave the room upwards. Its shadow
   follows the target, holds still as a warning, and the spider lands there with
   a ring of shots. In the air it can neither hurt nor be hurt.
@@ -684,8 +687,8 @@ its own pictures and sounds.
 | Value | Rat | Spider | Troll | Source |
 |---|---|---|---|---|
 | Hit points | 350 | 450 | 700 | original |
-| Speed | 37.5 px per s | 45 px per s | 45 px per s | ENEMY-8; the original's rat has 55 |
-| Attack interval | one per stop | 2.4 s | 2 s | a quarter slower than the original, as the slime |
+| Speed | 37.5 px per s | 90 px per s | 45 px per s | ENEMY-8; the original's rat has 55, its spider 120 |
+| Attack interval | one per stop | one per stop, then 1 s of rest | 2 s | the troll a quarter slower than the original, as the slime |
 | Thrown at once | 3 bags | 2 web balls | 2 bone balls or 3 piles | simplified |
 | Shots of each burst object | 6 | 6 | 6 | as the slime's globs |
 | Helpers per summoning, most alive | 2 to 3, 4 | 2 to 3, 4 | 1, 2 | fewer than the original |

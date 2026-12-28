@@ -625,6 +625,8 @@ def main():
     purple = [orb((255, 255, 255), (250, 200, 255), (222, 110, 255))]
     slime = [orb((255, 255, 255), (240, 240, 120), (200, 190, 40))]
     red = [orb((255, 255, 255), (255, 120, 100), (200, 20, 24))]
+    # In colours the others have, as the palette is full
+    white = [orb((255, 255, 255), (235, 235, 245), (150, 170, 180))]
     health = [bar(8, n, (190, 200, 50), 0, 0) for n in range(9)]
     palette = shared_palette([staff, wet(staff)])
     write_sprite("staff", staff, (16, 32), palette)
@@ -640,7 +642,7 @@ def main():
     write_sprite("drop", drops_of_water, (8, 8), palette)
     write_sprite("slash", slashes, (32, 32), palette)
     write_sprite("shot", purple, (8, 8), palette)
-    write_sprite("enemy_shot", slime + red, (8, 8), palette)
+    write_sprite("enemy_shot", slime + red + white, (8, 8), palette)
     write_sprite("health_bar", health, (8, 8), palette)
     write_sprite("shadow", [ellipse(17, 6, 32, 16), ellipse(23, 8, 32, 16)], (32, 16))
     write_sprite("boss_shadow", [ellipse(56, 14, 64, 32)], (64, 32))
