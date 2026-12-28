@@ -48,8 +48,9 @@ struct Find
 
 // In the order of their German names, for the debug menu
 constexpr Find finds_by_name[] = {
-    { PickupKind::item, Item::frog }, { PickupKind::item, Item::needle }, { PickupKind::item, Item::package },
-    { PickupKind::item, Item::dried_meat }, { PickupKind::item, Item::snake }, { PickupKind::item, Item::stew },
+    { PickupKind::item, Item::frog }, { PickupKind::item, Item::needle }, { PickupKind::item, Item::evil_spell },
+    { PickupKind::item, Item::package }, { PickupKind::item, Item::dried_meat }, { PickupKind::item, Item::snake },
+    { PickupKind::item, Item::stew },
     { PickupKind::item, Item::feather }, { PickupKind::item, Item::arrow }, { PickupKind::glass_ball }, { PickupKind::herbs },
     { PickupKind::item, Item::ball }, { PickupKind::item, Item::chestnut }, { PickupKind::item, Item::goblin_juice },
     { PickupKind::item, Item::ferry_coin }, { PickupKind::item, Item::music_box }, { PickupKind::item, Item::bread },

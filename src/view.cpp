@@ -94,6 +94,7 @@
 #include "bn_sprite_items_item_ball.h"
 #include "bn_sprite_items_item_bean.h"
 #include "bn_sprite_items_item_damage_book.h"
+#include "bn_sprite_items_item_evil_spell.h"
 #include "bn_sprite_items_item_ferry_coin.h"
 #include "bn_sprite_items_item_frog.h"
 #include "bn_sprite_items_item_glass_ball.h"
@@ -271,6 +272,8 @@ namespace
           { "Ein Extraleben", "An extra life" } },
         { bn::sprite_items::item_key_ring, { "Schlüsselbund", "Bunch of Keys" },
           { "Zehn Schlüssel mehr", "Ten more keys" } },
+        { bn::sprite_items::item_evil_spell, { "Böser Spruch", "Wicked Spell" },
+          { "Etwas langsamer", "A bit slower" } },
         { bn::sprite_items::item_speed_book, { "Zauberbuch: Kunst des Laufens", "Spellbook: The Art of Running" },
           { "R: Etwas schneller", "R: A bit faster" } },
         { bn::sprite_items::item_range_book, { "Zauberbuch: Auf Distanz schießen", "Spellbook: Shooting from Afar" },
