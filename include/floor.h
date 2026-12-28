@@ -103,7 +103,7 @@ struct Floor
     Side exit;                                     // of the boss room
 };
 
-// One of the items whose bits are not set, of which there must be one
+// Evenly one of the items whose bits are not set, of which there must be one
 [[nodiscard]] Item draw_item(unsigned drawn, Random& random);
 
 // Lays out the floor of a level by the original's rules

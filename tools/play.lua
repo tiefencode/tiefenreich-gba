@@ -212,6 +212,8 @@ local function prepare(x, y, room)
         if since < 700 then return walk(x, y, 160, 90) end
         target = came
     end
+    -- The way into an unlocked item room stays open and starts no wave
+    if since > 1300 then target = came end
     if since > 1000 then
         -- The box stands in the way of the script, too
         local spot = since == 1001 and { 230, 90 } or INNER[target]

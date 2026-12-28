@@ -275,20 +275,10 @@ effects; enemy sizes.
 ### 2a: Items
 
 - **ITEM-1** Each item room shall hold one item, or none once ITEM-2 has none left.
-- **ITEM-2** For an item its tier shall be drawn first, then evenly one of the
-  tier's items not yet drawn in this run. A tier used up gives way to the next
-  lower one that is not, and if there is none, to the next higher one. No item
-  comes twice in a run: once all were drawn, there is none. Tiers and weights
-  are the original's, without Luck:
-
-  | Tier | Chance | Items |
-  |---|---|---|
-  | 0 | 12 of 96 | Box, Böser Spruch |
-  | 1 | 34 of 96 | Feder, Dörrfleisch, Hüpfball, Aufgeblasener Frosch |
-  | 2 | 27 of 96 | Siebenmeilen-Sneaker, Eintopf mit Allem, Power Brot, Zauberbohne, Dreizüngige Schlange, Kastanie, Koboldsaft, Schlüsselbund |
-  | 3 | 15 of 96 | Blutnadel, Geisterpfeil |
-  | 4 | 8 of 96 | Zauberkasten, Musikschachtel, Münze für den Fährmann |
-
+- **ITEM-2** An item shall be drawn evenly from the items not yet drawn in this
+  run, so none comes twice. Once all were drawn, there is none. The original's
+  tiers are left out on purpose: without Luck to shift them, the weak items
+  would come all the time.
 - **ITEM-3** WHEN the player touches an item, it shall take effect until the
   end of the run, and its name and effect shall show at the lower edge for 3 s.
 - **ITEM-4** Damage, fire rate, range and shot items shall also apply to the
