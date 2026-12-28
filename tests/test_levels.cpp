@@ -210,12 +210,8 @@ static void test_every_attack_of_the_rat_has_its_size()
     CHECK(! seen[int(BossAttack::ring)]);
 }
 
-static void test_ratlings_are_fast_and_go_with_the_rat()
+static void test_ratlings_go_with_the_rat()
 {
-    World world = arena();
-    Enemy& ratling = put_enemy(world, EnemyKind::ratling, at(200, 90));
-    run(world, 20);
-    CHECK(std::abs(200 * unit - ratling.position.x - 20 * ratling_speed) < 2 * ratling_speed);
     World last = fight(BossKind::rat);
     put_enemy(last, EnemyKind::ratling, at(60, 40));
     CHECK(last.helpers() == 1);
@@ -256,6 +252,6 @@ int main()
     test_crystals_are_rarer_on_the_later_floors();
     test_the_rat_runs_and_stands_to_attack();
     test_every_attack_of_the_rat_has_its_size();
-    test_ratlings_are_fast_and_go_with_the_rat();
+    test_ratlings_go_with_the_rat();
     return report();
 }

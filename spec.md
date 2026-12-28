@@ -338,7 +338,7 @@ The rules are the original's. They extend the rules for the staff in stage 1.
   shots, too.
 - **ENEMY-5** Half of all waves shall have one colour, worn by at least one
   enemy:
-  - Yellow: half as fast again; the original's more than doubles the speed.
+  - Yellow: as fast as ENEMY-8 allows; the original's more than doubles the speed.
   - Red: a hit costs a full heart.
   - Blue: WHEN it has died, one more of its kind shall stand up on its spot
     with full hit points, by chance blue again, otherwise plain. The original
@@ -347,6 +347,9 @@ The rules are the original's. They extend the rules for the staff in stage 1.
 - **ENEMY-6** Skeletons shall have the original's voice of their own: now and
   then, when hurt and when dying.
 - **ENEMY-7** WHEN the last enemy of a wave dies, all enemy shots shall vanish.
+- **ENEMY-8** No enemy, helper or boss on any floor shall walk faster than one
+  and a half times an ordinary enemy (45 px per s), so the player at 60 px per s
+  gets away. Whatever is faster in the original walks at this pace or slower.
 
 ### 2b: Music
 
@@ -672,12 +675,12 @@ its own pictures and sounds.
 | Value | Rat | Spider | Troll | Source |
 |---|---|---|---|---|
 | Hit points | 350 | 450 | 700 | original |
-| Speed | 37.5 px per s | 60 px per s | 45 px per s | original; the rat's 55 were too fast, the spider's is halved |
+| Speed | 37.5 px per s | 45 px per s | 45 px per s | ENEMY-8; the original's rat has 55 |
 | Attack interval | one per stop | 2.4 s | 2 s | a quarter slower than the original, as the slime |
 | Thrown at once | 3 bags | 2 web balls | 2 bone balls or 3 piles | simplified |
 | Shots of each burst object | 6 | 6 | 6 | as the slime's globs |
 | Helpers per summoning, most alive | 2 to 3, 4 | 2 to 3, 4 | 1, 2 | fewer than the original |
-| Helper hit points, speed | 7, 60 px per s | 3.5, 55 px per s | those of the skeleton warrior | original |
+| Helper hit points, speed | 7, 45 px per s | 3.5, 45 px per s | those of the skeleton warrior | hit points original, speed ENEMY-8 |
 
 | Value | Stage 4 | Source |
 |---|---|---|

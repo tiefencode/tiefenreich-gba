@@ -446,12 +446,7 @@ namespace
 
     [[nodiscard]] int speed_of(const Enemy& enemy)
     {
-        if(enemy.kind == EnemyKind::ratling)
-        {
-            return ratling_speed;
-        }
-
-        return enemy.colour == EnemyColour::yellow ? enemy_speed * 3 / 2 : enemy_speed;
+        return enemy.kind == EnemyKind::ratling || enemy.colour == EnemyColour::yellow ? fast_speed : enemy_speed;
     }
 
     // In half hearts

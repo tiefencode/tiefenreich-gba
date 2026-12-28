@@ -38,10 +38,10 @@ constexpr int hurt_frames = 15;
 constexpr int death_frames = 100;
 
 constexpr int enemy_speed = 128;                   // 60 px/s in the original
+constexpr int fast_speed = enemy_speed * 3 / 2;    // of yellow ones and ratlings, slower than the original's
 constexpr int zombie_hit_points = 84;              // of skeletons, too
 constexpr int slimelet_hit_points = 28;
 constexpr int ratling_hit_points = 28;
-constexpr int ratling_speed = 256;                 // 120 px/s in the original
 constexpr int mage_interval = 120;
 constexpr int mage_jitter = 18;
 constexpr int mage_shot_speed = 384;               // 180 px/s in the original

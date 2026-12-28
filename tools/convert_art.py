@@ -289,9 +289,9 @@ def noise(generator, cells):
 
 
 WELL_WATER = (26, 46, 52), (78, 112, 118)          # still, and its streaks of light
-CISTERN_WATER = (34, 104, 138), (120, 190, 205)
-WATER_LINE = (118, 172, 186)                       # where the Zisterne's water meets walls, figures and obstacles
-UNDER_WATER = (30, 72, 92)                         # its water over the floor, as it shows
+CISTERN_WATER = (20, 70, 96), (84, 142, 158)
+WATER_LINE = (88, 136, 150)                       # where the Zisterne's water meets walls, figures and obstacles
+UNDER_WATER = (22, 54, 70)                         # its water over the floor, as it shows
 
 
 def wet(frames, depth=8, follow=False):
@@ -702,7 +702,7 @@ def main():
     picture = solid(resize(read_png(assets / "ui/story/collapse.png"), 302, 170))
     write_background("story_collapse", [row[23:279] for row in picture], 256)
     write_background("well", solid(halve(read_png(assets / "rooms/well/background.png"))), 512)
-    write_water("cistern_water", lambda x, y: 17 <= x < 303 and 13 <= y < 160, CISTERN_WATER, (230, 250, 250))
+    write_water("cistern_water", lambda x, y: 17 <= x < 303 and 13 <= y < 160, CISTERN_WATER, (170, 200, 206))
     write_light("light", (160, 248, 112))
     write_water("well_water", lambda x, y: (x - 160) ** 2 + (y - 90) ** 2 < 71 ** 2 and not (143 <= x < 178 and y < 47), WELL_WATER)
     # The shaft falls on as long as wanted: below row 304 it repeats the 96 rows above, where its stones fit best

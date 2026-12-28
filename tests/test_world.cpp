@@ -506,13 +506,14 @@ static int pace_of(EnemyKind kind, EnemyColour colour = EnemyColour::none)
     return enemy.position.x - 60 * unit;
 }
 
-static void test_only_yellow_enemies_are_faster()
+static void test_yellow_enemies_and_ratlings_share_the_fast_pace()
 {
     const int pace = pace_of(EnemyKind::zombie);
     CHECK(pace_of(EnemyKind::warrior) == pace);
     CHECK(pace_of(EnemyKind::mage) == pace);
     const int yellow = pace_of(EnemyKind::zombie, EnemyColour::yellow);
     CHECK(yellow > pace * 5 / 4 && yellow < pace * 7 / 4);
+    CHECK(pace_of(EnemyKind::ratling) == yellow);
 }
 
 static void test_a_red_enemy_costs_a_full_heart()
@@ -1618,7 +1619,7 @@ int main()
     test_an_enemy_right_at_the_player_can_be_shot();
     test_waves_mix_zombies_and_warriors_with_one_mage_at_most();
     test_half_of_the_waves_wear_one_colour();
-    test_only_yellow_enemies_are_faster();
+    test_yellow_enemies_and_ratlings_share_the_fast_pace();
     test_a_red_enemy_costs_a_full_heart();
     test_another_one_stands_up_where_a_blue_enemy_died();
     test_one_that_stands_up_in_the_door_still_comes_in();
