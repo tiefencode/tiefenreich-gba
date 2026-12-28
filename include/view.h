@@ -58,6 +58,7 @@ private:
         bn::sprite_affine_mat_ptr pressed_beside;  // shared by all shots that have just bounced
         bn::sprite_affine_mat_ptr pressed_above;
         bool globs[game::max_enemy_shots] = {};
+        bool chestnuts[game::max_shots] = {};
         int lying[game::max_loot] = { -1, -1, -1 }; // what each sprite of loot shows
         int room = -1;
         int level = -1;

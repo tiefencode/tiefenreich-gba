@@ -75,6 +75,7 @@
 #include "bn_sprite_items_boss.h"
 #include "bn_sprite_items_boss_shadow.h"
 #include "bn_sprite_items_chest.h"
+#include "bn_sprite_items_chestnut.h"
 #include "bn_sprite_items_column_base.h"
 #include "bn_sprite_items_column_stump.h"
 #include "bn_sprite_items_crate.h"
@@ -1423,6 +1424,13 @@ void View::_draw_shots(const game::World& world)
         {
             stage.shots[i].set_position(screen(shot.position, game::orb_height + shot.lift));
             stage.shots[i].set_z_order(depth_order(shot.position, 6));
+            stage.shots[i].set_blending_enabled(world.stats.pierces);
+
+            if(shot.harder != stage.chestnuts[i])
+            {
+                stage.chestnuts[i] = shot.harder;
+                stage.shots[i].set_item(shot.harder ? bn::sprite_items::chestnut : bn::sprite_items::shot);
+            }
 
             if(shot.pressed)
             {

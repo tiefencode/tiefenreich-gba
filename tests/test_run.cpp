@@ -855,6 +855,7 @@ static void test_the_chestnut_makes_some_shots_hit_harder()
         ++shots;
         harder += world.shots[0].damage == harder_factor * base.damage;
         CHECK(world.shots[0].damage == base.damage || world.shots[0].damage == harder_factor * base.damage);
+        CHECK(world.shots[0].harder == (world.shots[0].damage > base.damage));
     }
     CHECK(harder > shots / harder_chance / 2 && harder < shots * 2 / harder_chance);
 }

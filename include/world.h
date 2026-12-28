@@ -189,6 +189,7 @@ struct Shot
     int travelled;
     int lift;                                      // px drawn higher, sinking after a staff's shot
     int damage;
+    bool harder;                                   // a chestnut
     unsigned hit;                                  // whom it went through: a bit per enemy
     bool hit_boss;
     int pressed;                                   // frames it stays flat after a bounce

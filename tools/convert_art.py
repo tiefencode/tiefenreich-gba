@@ -623,7 +623,12 @@ def main():
     write_sprite("staff_wet", wet(staff), (16, 32), palette)
     slashes = [slash(direction, width) for direction in ((1, 0), (0, 1)) for width in (5, 3)]
     drops_of_water = water_drop()
-    palette = shared_palette([purple, slime, red, health, slashes, drops_of_water])
+    # The lights and the drops need 12 colours, the chestnut takes the rest
+    lights = shared_palette([purple, slime, red, health, slashes, drops_of_water])
+    chestnut = [[(*p, 255) if p else (0, 0, 0, 0) for p in row] for row in resize(read_png(assets / "items/chestnut.png"), 24, 24)]
+    chestnut = [place(halve_figure(chestnut), 16, 16, bottom=False)]
+    palette = lights + quantise(histogram(p for row in chestnut[0] for p in row), 15 - len(lights))
+    write_sprite("chestnut", chestnut, (16, 16), palette)
     write_sprite("drop", drops_of_water, (8, 8), palette)
     write_sprite("slash", slashes, (32, 32), palette)
     write_sprite("shot", purple, (8, 8), palette)
