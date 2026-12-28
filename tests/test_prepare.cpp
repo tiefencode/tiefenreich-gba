@@ -908,9 +908,14 @@ static void test_the_debug_menu_leads_back_to_the_pause()
     run(game, 1);
     run(game, 1, "b");
     CHECK(game.screen == Screen::paused && game.choice == choice_debug);
+    // There B goes on with the game
     run(game, 1);
     run(game, 1, "b");
-    CHECK(game.screen == Screen::paused && game.choice == choice_debug);
+    CHECK(game.screen == Screen::playing);
+    run(game, 1);
+    run(game, 1, "s");
+    run(game, 1);
+    run(game, 1, "u");
     // Start goes on with the game from here, too
     confirm(game, 0);
     run(game, 1);

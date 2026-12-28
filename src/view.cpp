@@ -799,10 +799,10 @@ void View::_write_menu(const game::Game& game)
     const game::Find& find = game::finds_by_name[game.chosen_item];
     const bn::string_view item = game.choice == game::choice_item ?
                 item_looks[look_of(find.kind, find.item)].name[0] : bn::string_view("Item wählen");
-    const bn::string_view pause_lines[] = { _english ? "Continue" : "Weiter", _english ? "Reset room" : "Raum neu",
-                                            _english ? "To title" : "Zum Titel", _english ? "Deutsch" : "English", "Debug" };
+    const bn::string_view pause_lines[] = { _english ? "Reset room" : "Raum neu", _english ? "To title" : "Zum Titel",
+                                            _english ? "Deutsch" : "English", "Debug" };
     const bn::string_view debug_lines[] = { "Bossraum", "Alle töten", floor, item, "Zurück" };
-    const int count = debug || game::debug_menu ? 5 : 4;
+    const int count = debug ? 5 : game::debug_menu ? 4 : 3;
     const int chosen = debug ? game.choice - game::choice_boss : game.choice;
     const int middle = debug ? 10 : -32;
     constexpr int gap = 6;

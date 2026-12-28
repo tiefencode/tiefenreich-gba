@@ -341,9 +341,7 @@ local function on_frame()
         elseif pause_frame == 45 then
             emu:write32(game + at.items, real_items)
             for i = 0, at.room_count - 1 do emu:write8(game + room_field(i, at.visited), real_visited[i]) end
-        elseif pause_frame >= 50 and pause_frame < 53 then mask = 1 << DOWN
-        elseif pause_frame == 65 then shot("pause_reset")
-        elseif pause_frame >= 70 and pause_frame < 73 then
+        elseif pause_frame >= 50 and pause_frame < 53 then
             mask = 1 << A
             resumed = frame
         end
