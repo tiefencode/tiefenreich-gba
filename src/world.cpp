@@ -2900,8 +2900,9 @@ void Game::step(const Input& input)
         if((input.up && ! _last.up) || (input.down && ! _last.down))
         {
             const bool in_debug = choice >= choice_boss;
-            const int first = in_debug ? choice_boss : choice_reset;
-            const int last = in_debug ? choice_back : debug_menu ? choice_debug : choice_language;
+            const bool asks = choice >= choice_no;
+            const int first = in_debug ? choice_boss : asks ? choice_no : choice_reset;
+            const int last = in_debug ? choice_back : asks ? choice_yes : debug_menu ? choice_debug : choice_language;
             choice = input.up ? (choice == first ? last : choice - 1) : choice == last ? first : choice + 1;
             events = event_menu;
         }
@@ -2924,6 +2925,13 @@ void Game::step(const Input& input)
             break;
         }
 
+        if((choice == choice_no && confirm && ! start) || ((choice == choice_no || choice == choice_yes) && back))
+        {
+            choice = choice_restart;
+            events = event_menu;
+            break;
+        }
+
         if(! confirm && ! back)
         {
             break;
@@ -2931,9 +2939,9 @@ void Game::step(const Input& input)
 
         events = event_menu;
 
-        if(! resumes && choice == choice_title)
+        if(! resumes && choice == choice_restart)
         {
-            screen = Screen::title;
+            choice = choice_no;
             break;
         }
 
@@ -2953,6 +2961,10 @@ void Game::step(const Input& input)
         if(! resumes && choice == choice_reset)
         {
             world.reset_room();
+        }
+        else if(! resumes && choice == choice_yes)
+        {
+            world.start_in_well(_clock);
         }
         else if(debug_menu && ! resumes && choice >= choice_boss)
         {

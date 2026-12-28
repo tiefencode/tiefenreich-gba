@@ -1194,7 +1194,7 @@ static void test_the_screens_follow_the_start_button()
     CHECK(game.choice == choice_reset);
     run(game, 1);
     run(game, 1, "d");
-    CHECK(game.choice == choice_title);
+    CHECK(game.choice == choice_restart);
     run(game, 1);
     run(game, 1, "d");
     CHECK(game.choice == choice_language && ! game.english);
@@ -1206,11 +1206,28 @@ static void test_the_screens_follow_the_start_button()
     }
     run(game, 1);
     run(game, 1, "u");
+    // Restarting asks first: no and B lead back, up and down stay with the question
+    game.world.in_well = false;
+    for(const char* refusal : { "a", "b" })
+    {
+        run(game, 1);
+        run(game, 1, "a");
+        CHECK(game.screen == Screen::paused && game.choice == choice_no);
+        run(game, 1);
+        run(game, 1, refusal);
+        CHECK(game.screen == Screen::paused && game.choice == choice_restart && ! game.world.in_well);
+    }
     run(game, 1);
     run(game, 1, "a");
-    CHECK(game.screen == Screen::title && game.english);
+    for(int choice : { choice_yes, choice_no, choice_yes })
+    {
+        run(game, 1);
+        run(game, 1, "d");
+        CHECK(game.choice == choice);
+    }
     run(game, 1);
-    run(game, 1, "s");
+    run(game, 1, "a");
+    CHECK(game.screen == Screen::playing && game.world.in_well && game.english);
     game.world.finished = true;
     run(game, 1);
     CHECK(game.screen == Screen::ending);

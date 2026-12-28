@@ -166,9 +166,11 @@ not used.
 - **MENU-1** The pause screen shall show three rounded panels on black, dark with
   a light rim: the map at the upper left, the menu at the upper right, the items across
   the lower part.
-- **MENU-2** The menu shall offer "Raum neu", which resets the room (PUSH-12), "Zum
-  Titel", the other language (LANG-1), and "Debug" in every build but the
+- **MENU-2** The menu shall offer "Raum neu", which resets the room (PUSH-12),
+  "Neustart", the other language (LANG-1), and "Debug" in every build but the
   cartridge's. Up and down choose, A confirms, Start and B go on with the game.
+- **MENU-7** "Neustart" shall ask "Nein" or "Ja" first, with "Nein" chosen. "Ja"
+  begins a new run in the well; "Nein" and B lead back to the menu.
 - **MENU-3** The map shall have room for a floor of 6 x 4 rooms.
 - **MENU-4** The items shall show as icons in the order of the item list, in a
   grid of 20 places. One-use items and spell books read are no part of them.

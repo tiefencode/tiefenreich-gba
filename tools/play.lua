@@ -326,7 +326,7 @@ local function on_frame()
         if quick == 1 and level == 1 then shot("fight" .. int(at.room)) end
         quick = quick < 31 and quick + 1 or 0
     elseif (screen == 1 and pause_frame < 5 and rooms_cleared() >= 4) or screen == 2 then
-        -- Pause in the middle of the run, look at the fullest map with every item, then reset the room
+        -- Pause in the middle of the run, look at the fullest map with every item, refuse a restart, then reset the room
         pause_frame = pause_frame + 1
         if pause_frame < 5 then mask = 1 << START end
         -- Before the pause screen is drawn
@@ -341,7 +341,12 @@ local function on_frame()
         elseif pause_frame == 45 then
             emu:write32(game + at.items, real_items)
             for i = 0, at.room_count - 1 do emu:write8(game + room_field(i, at.visited), real_visited[i]) end
-        elseif pause_frame >= 50 and pause_frame < 53 then
+        elseif pause_frame >= 50 and pause_frame < 53 then mask = 1 << DOWN
+        elseif pause_frame >= 56 and pause_frame < 59 then mask = 1 << A
+        elseif pause_frame == 65 then shot("restart")
+        elseif pause_frame >= 66 and pause_frame < 69 then mask = 1 << B
+        elseif pause_frame >= 72 and pause_frame < 75 then mask = 1 << UP
+        elseif pause_frame >= 78 and pause_frame < 81 then
             mask = 1 << A
             resumed = frame
         end
