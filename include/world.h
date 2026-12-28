@@ -437,8 +437,9 @@ constexpr bool debug_menu = false;
 constexpr bool debug_menu = true;
 #endif
 
-// What the pause offers, in its order, then the debug menu behind its last entry
-enum PauseChoice { choice_reset, choice_title, choice_language, choice_debug,
+// What the pause offers, in its order, then the question before a restart and the debug menu
+enum PauseChoice { choice_reset, choice_restart, choice_language, choice_debug,
+                   choice_no, choice_yes,
                    choice_boss, choice_kill, choice_floor, choice_item, choice_back };
 
 enum class Screen : unsigned char { title, playing, paused, ending, story };

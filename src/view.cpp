@@ -714,11 +714,14 @@ void View::_write_menu(const game::Game& game)
     const game::Find& find = game::finds_by_name[game.chosen_item];
     const bn::string_view item = game.choice == game::choice_item ?
                 item_looks[look_of(find.kind, find.item)].name[0] : bn::string_view("Item wählen");
-    const bn::string_view pause_lines[] = { _english ? "Reset room" : "Raum neu", _english ? "To title" : "Zum Titel",
+    const bn::string_view pause_lines[] = { _english ? "Reset room" : "Raum neu", _english ? "Restart" : "Neustart",
                                             _english ? "Deutsch" : "English", "Debug" };
     const bn::string_view debug_lines[] = { "Bossraum", "Alle töten", floor, item, "Zurück" };
-    const int count = debug ? 5 : game::debug_menu ? 4 : 3;
-    const int chosen = debug ? game.choice - game::choice_boss : game.choice;
+    const bn::string_view restart_lines[] = { _english ? "Restart?" : "Neustart?", _english ? "No" : "Nein", _english ? "Yes" : "Ja" };
+    const bool asks = ! debug && game.choice >= game::choice_no;
+    const bn::string_view* lines = debug ? debug_lines : asks ? restart_lines : pause_lines;
+    const int count = debug ? 5 : asks || ! game::debug_menu ? 3 : 4;
+    const int chosen = debug ? game.choice - game::choice_boss : asks ? game.choice - game::choice_no + 1 : game.choice;
     const int middle = debug ? 10 : -32;
     constexpr int gap = 6;
     constexpr int mark_width = 6;
@@ -726,7 +729,7 @@ void View::_write_menu(const game::Game& game)
 
     for(int i = 0; i < count; ++i)
     {
-        const bn::string_view& line = debug ? debug_lines[i] : pause_lines[i];
+        const bn::string_view& line = lines[i];
         const int width = _text.width(line);
         const int x = debug ? -width / 2 : 41;
         const int y = middle + (2 * i - count + 1) * menu_step / 2;
