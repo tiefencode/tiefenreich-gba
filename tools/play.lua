@@ -323,7 +323,7 @@ local function on_frame()
         if quick == 20 then shot("debug") end
         -- An item's text comes back as the menu goes
         if quick == 28 then emu:write32(game + at.found_left, 120) end
-        if quick == 22 and level == 1 then shot("fight" .. int(at.room)) end
+        if quick == 31 and level == 1 then shot("fight" .. int(at.room)) end
         quick = quick < 31 and quick + 1 or 0
     elseif (screen == 1 and pause_frame < 5 and rooms_cleared() >= 4) or screen == 2 then
         -- Pause in the middle of the run, look at the fullest map with every item, then reset the room
@@ -381,7 +381,7 @@ local function on_frame()
             log:write(string.format("playing: highest load %d %% in room %d with %d enemy shots and events %x, mean %.1f %%, missed %d of %d frames\n",
                 value(0), value(5), value(6), value(7), value(1) / value(2), value(3), value(2)))
             log:write(string.format("seen: %d enemies at once, ring among four slimelets %s, bags among four ratlings " .. tostring(seen_bags) .. ", pause %s and in " .. quick_count .. " fights\n", most_enemies,
-                tostring(seen_ring), tostring(pause_frame > 65)))
+                tostring(seen_ring), tostring(pause_frame > 50)))
             log:write(string.format("crates: pushed in %d frames, %d broken, boxed in %s, at most %d frames from the door to the first enemy, jammed ones removed %d times\n",
                 pushed, broken, tostring(boxed), longest_delay, helped))
             log:write(string.format("one-use items: %d used\n", uses - 1))

@@ -1263,21 +1263,20 @@ void View::_draw_wader(const game::World& world)
 
 void View::_move_water()
 {
-    // The light wanders through the first colours, the last one is the still water
-    constexpr int steps = 14;
+    // The light wanders through the first colours, the last ones are the still water and its edge
+    constexpr int steps = 13;
     constexpr int step_frames = 8;
 
     if(_clock % step_frames == 0)
     {
-        const bn::span<const bn::color> still = bn::regular_bg_items::well_water.palette_item().colors_ref();
+        bn::bg_palette_ptr palette = _water->palette();
         bn::color colors[16];
 
         for(int i = 0; i < 16; ++i)
         {
-            colors[i] = i && i <= steps ? still[1 + (i - 1 + _clock / step_frames) % steps] : still[i];
+            colors[i] = palette.colors()[i && i <= steps ? 1 + i % steps : i];
         }
 
-        bn::bg_palette_ptr palette = _water->palette();
         palette.set_colors(colors);
     }
 }
@@ -1572,7 +1571,7 @@ void View::_play(unsigned events, int level)
         { game::event_player_hurt, 2, { player_hurt_1, player_hurt_2, player_hurt_1 }, 1, 1 },
         { game::event_boss_dies, 1, { boss_dies, boss_dies, boss_dies }, 1, 1, 0 },
         { game::event_boss_dies, 1, { rat_dies, rat_dies, rat_dies }, 1, 1, 1 },
-        { game::event_boss_appears, 1, { boss_appears, boss_appears, boss_appears }, 1, 1 },
+        { game::event_boss_appears, 1, { boss_appears, boss_appears, boss_appears }, 1, 1, 0 },
         { game::event_exit_appears, 1, { exit_appears, exit_appears, exit_appears }, 0.6, 1 },
         { game::event_staffs_gone, 1, { staff_gone, staff_gone, staff_gone }, 0.8, 1 },
         { game::event_staff_breaks, 1, { staff_break, staff_break, staff_break }, 1, 1 },

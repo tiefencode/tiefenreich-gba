@@ -288,22 +288,40 @@ def noise(generator, cells):
     return at
 
 
-WATER = (26, 46, 52)
+WELL_WATER = (26, 46, 52), (78, 112, 118)          # still, and its streaks of light
+CISTERN_WATER = (34, 104, 138), (120, 190, 205)
+WATER_LINE = (118, 172, 186)                       # where the Zisterne's water meets walls, figures and obstacles
+UNDER_WATER = (30, 72, 92)                         # its water over the floor, as it shows
 
 
-def wet(frames, depth=6):
-    """The same figures standing in water: their lowest rows are mixed with its colour."""
+def wet(frames, depth=8, follow=False):
+    """The same figures standing in water: their lowest rows take its colour below a bright line, which reaches a
+    little beside them. With follow the line runs along the lower edge, for what stands on a wide foot."""
     bottom = max(y for y, row in enumerate(frames[0]) if any(row))
     top = min(y for y, row in enumerate(frames[0]) if any(row))
-    line = bottom + 1 - min(depth, (bottom + 1 - top) // 3)
-    return [[[p and tuple((a + b) // 2 for a, b in zip(p, WATER)) if y >= line else p for p in row]
-             for y, row in enumerate(frame)] for frame in frames]
+    depth = min(depth, (bottom + 1 - top) // 3)
+    soaked = []
+    for frame in frames:
+        width = len(frame[0])
+        picture = [list(row) for row in frame]
+        for x in range(width):
+            foot = max((y for y in range(len(frame)) if frame[y][x]), default=0) if follow else bottom
+            line = foot + 1 - depth
+            if foot < bottom - 10:
+                continue
+            for y in range(line, len(frame)):
+                if frame[y][x]:
+                    picture[y][x] = WATER_LINE if y == line else tuple(round(c * 0.35 + w * 0.65) for c, w in zip(frame[y][x], UNDER_WATER))
+                elif y == line and any(frame[y][max(x - 2, 0):x + 3]):
+                    picture[y][x] = WATER_LINE
+        soaked.append(picture)
+    return soaked
 
 
-def write_water(name, covers):
+def write_water(name, covers, colours, line=None):
     """Water over a room picture where covers(x, y) says so: still, with a few streaks of light. The streaks are
-    phases of slow waves in the first 14 colours, which the game rotates; the last colour is the still water."""
-    steps, still = 14, 15
+    phases of slow waves in the first 13 colours, which the game rotates; then come the still water and its edge."""
+    steps, still, edge = 13, 14, 15
     generator = random.Random(4)
     bend, shines = noise(generator, 4), noise(generator, 8)
     indices = [[0] * 512 for _ in range(256)]
@@ -311,10 +329,11 @@ def write_water(name, covers):
         for x in range(320):
             if covers(x, y):
                 phase = 1 + int(((x + 4 * y) / 64 + bend(x, y)) * steps) % steps
-                indices[y + 38][x + 96] = still if shines(x, y) < 0.6 else phase
-    light = {0: 1, 1: 0.45, 13: 0.45}
-    palette = [tuple(round(a + (b - a) * light.get(i, 0)) for a, b in zip(WATER, (78, 112, 118))) for i in range(still)]
-    write_bmp(OUT / f"{name}.bmp", indices, [(0, 0, 0)] + palette)
+                ends = line and not all(covers(x + dx, y + dy) for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)))
+                indices[y + 38][x + 96] = edge if ends else still if shines(x, y) < 0.6 else phase
+    light = {0: 1, 1: 0.45, 12: 0.45}
+    palette = [tuple(round(a + (b - a) * light.get(i, 0)) for a, b in zip(*colours)) for i in range(still)]
+    write_bmp(OUT / f"{name}.bmp", indices, [(0, 0, 0)] + palette + [line or colours[0]])
     (OUT / f"{name}.json").write_text(json.dumps({"type": "regular_bg", "bpp_mode": "bpp_4"}, indent=4) + "\n")
 
 
@@ -565,7 +584,7 @@ def main():
 
     # They live in the water only
     rat = wet(cells(half("bosses/rat_boss.png"), 64, 64))
-    ratling = wet([place(c, 32, 32) for c in cells(half("enemies/ratling.png"), 24, 16)], 3)
+    ratling = wet([place(c, 32, 32) for c in cells(half("enemies/ratling.png"), 24, 16)], 4)
     bag = [place(half("enemies/projectiles/plague_bag.png"), 32, 32, bottom=False)]
     palette = shared_palette([rat, ratling, bag])
     write_sprite("rat", rat, (64, 64), palette)
@@ -616,12 +635,12 @@ def main():
     for group in groups:
         pictures = {name: half(f"rooms/obstacles/{name}.png") for name in group}
         with_chests = "crate" in group
-        soaked = {name: wet([picture])[0] for name, picture in pictures.items()}
+        soaked = {name: wet([picture], follow=True)[0] for name, picture in pictures.items()}
         palette = shared_palette([list(pictures.values()), list(soaked.values())] +
-                                 ([chests, wet(chests)] + [gold] * 12 if with_chests else []))
+                                 ([chests, wet(chests, follow=True)] + [gold] * 12 if with_chests else []))
         if with_chests:
             write_sprite("chest", chests, (32, 64), palette)
-            write_sprite("chest_wet", wet(chests), (32, 64), palette)
+            write_sprite("chest_wet", wet(chests, follow=True), (32, 64), palette)
             write_sprite("splinter", splinters(), (8, 8), palette)
             write_sprite("dust", [dust(age) for age in range(4)], (32, 32), palette)
         for name, picture in pictures.items():
@@ -681,9 +700,9 @@ def main():
     picture = solid(resize(read_png(assets / "ui/story/collapse.png"), 302, 170))
     write_background("story_collapse", [row[23:279] for row in picture], 256)
     write_background("well", solid(halve(read_png(assets / "rooms/well/background.png"))), 512)
-    write_water("cistern_water", lambda x, y: 17 <= x < 303 and 13 <= y < 160)
+    write_water("cistern_water", lambda x, y: 17 <= x < 303 and 13 <= y < 160, CISTERN_WATER, (230, 250, 250))
     write_light("light", (160, 248, 112))
-    write_water("well_water", lambda x, y: (x - 160) ** 2 + (y - 90) ** 2 < 71 ** 2 and not (143 <= x < 178 and y < 47))
+    write_water("well_water", lambda x, y: (x - 160) ** 2 + (y - 90) ** 2 < 71 ** 2 and not (143 <= x < 178 and y < 47), WELL_WATER)
     # The shaft falls on as long as wanted: below row 304 it repeats the 96 rows above, where its stones fit best
     shaft = solid(resize(read_png(assets / "ui/story/shaft.png"), 192, 576))[:304]
     while len(shaft) < 464:

@@ -630,8 +630,9 @@ troll's cauldron, coloured bosses, the blocked door on arrival.
   every 1 to 3 s and end in a small splash, without a sound.
 - **MOOD-2** In the Zisterne, shallow water shall cover the floor, half
   transparent, a little up the walls, still with a few wandering streaks of
-  light. Figures and obstacles stand in it with their lowest 6 px and cast no
-  shadow; shots and pickups are dry. It looks and moves as the well's (WELL-6).
+  light. It is clearly bluer than the stone, with a bright line along the walls.
+  Figures and obstacles stand in it with their lowest 8 px, below a bright line,
+  and cast no shadow; shots and pickups are dry. It moves as the well's (WELL-6).
   Sheets already mixed with its colour show them, so no figure takes a second
   sprite as in the well.
 - **MOOD-3** In the Krypta, two cages shall hang still on the upper wall, part
@@ -649,6 +650,7 @@ its own pictures and sounds.
 - **RAT-1** The rat shall run at its target for 2 to 3 s, then stand and attack
   once, choosing at random among burst, bags and ratlings.
 - **RAT-2** Bags shall fly and burst as the slime's globs do.
+- **RAT-3** The rat shall appear without a sound, as in the original.
 - **SPIDER-1** The spider shall walk and attack at a fixed interval, choosing at
   random among leap, web balls, spit and spiderlings.
 - **SPIDER-2** WHEN it leaps, it shall leave the room upwards. Its shadow
@@ -667,7 +669,7 @@ its own pictures and sounds.
 | Value | Rat | Spider | Troll | Source |
 |---|---|---|---|---|
 | Hit points | 350 | 450 | 700 | original |
-| Speed | 55 px per s | 60 px per s | 45 px per s | original; the spider's is halved |
+| Speed | 37.5 px per s | 60 px per s | 45 px per s | original; the rat's 55 were too fast, the spider's is halved |
 | Attack interval | one per stop | 2.4 s | 2 s | a quarter slower than the original, as the slime |
 | Thrown at once | 3 bags | 2 web balls | 2 bone balls or 3 piles | simplified |
 | Shots of each burst object | 6 | 6 | 6 | as the slime's globs |
