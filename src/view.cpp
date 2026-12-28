@@ -564,7 +564,6 @@ void View::_change_screen(const game::Game& game)
         _light->set_visible(false);
         bn::window::outside().set_show_bg(*_light, false);
         bn::rect_window::internal().set_camera(_camera);
-        _draw_world(game.world);
         break;
 
     case game::Screen::story:
@@ -1011,11 +1010,11 @@ void View::_draw_bursts(const game::World& world)
         const int order = room_order - (y + room_centre_y + size.h);
         bn::sprite_ptr& cloud = stage.dust[bursts];
         cloud.set_visible(age < 20);
+        cloud.set_position(x, y - 6);
+        cloud.set_z_order(order);
 
         if(age % 5 <= 1)
         {
-            cloud.set_position(x, y - 6);
-            cloud.set_z_order(order);
             show_frame(cloud, bn::sprite_items::dust, bn::min(age / 5, 3));
         }
 

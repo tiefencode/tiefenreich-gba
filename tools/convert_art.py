@@ -592,12 +592,9 @@ def main():
     items = {"feather": "wind_feather", "sneakers": "sneaker", "dried_meat": "dried_meat", "stew": "broth", "bread": "bread",
              "bean": "magic_bean", "needle": "needle", "box": "tv",
              "snake": "three_tounged_snake", "ball": "bouncy_ball_2", "arrow": "ghost_arrow", "chestnut": "chestnut"}
-    pictures = {name: halve_figure(read_png(assets / f"items/{file}.png")) for name, file in items.items()}
-    # Two share a palette, or not all would fit on the pause screen
-    for pair in (("bread", "box"), ("chestnut", "feather"), ("stew", "needle"), ("dried_meat", "snake"), ("bean", "ball"), ("sneakers", "arrow")):
-        palette = shared_palette([[pictures[name] for name in pair]])
-        for name in pair:
-            write_sprite(f"item_{name}", [pictures[name]], (16, 16), palette)
+    for name, file in items.items():
+        picture = read_png(assets / f"items/{file}.png")
+        write_sprite(f"item_{name}", [halve_figure(picture)], (16, 16))
 
     # The one-use items, in the order of game::PickupKind, share one palette, as one may lie while another is carried
     book = read_png(assets / "items/book_2.png")
