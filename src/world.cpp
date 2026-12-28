@@ -1,7 +1,6 @@
 #include "world.h"
 
 #include <algorithm>
-#include <bit>
 #include <initializer_list>
 
 namespace game
@@ -18,7 +17,6 @@ namespace
     constexpr int door_reach = 14;                 // how far a door's corridor overlaps the playfield
     constexpr int leave_margin = 12;
     constexpr int chest_reach = 3;                 // more than a step of the fastest player, who stops that far off
-    constexpr int muzzle_distance = 14;
     constexpr int staff_offset = 6;
     constexpr int staff_lift = 15;
     constexpr int shot_half = 2;
@@ -1030,9 +1028,6 @@ void World::go_to_floor(int next)
         return;
     }
 
-    // What lay on the floor left behind can come again, and found items too before there are none left to draw
-    constexpr int most_on_a_floor = 5;
-    _drawn = std::popcount(items) + most_on_a_floor > item_count ? 0 : items;
     in_well = false;
     _laid_out = true;
     _enter_floor(next);
@@ -1199,29 +1194,7 @@ void World::_step_player(const Input& input)
     if(shooting && armed && player.since_shot >= stats.fire_interval)
     {
         const Vec direction = outwards(player.facing);
-        Vec position = player.position;
-
-        // Close to an obstacle or enemy the shot starts there instead of behind it
-        for(int i = 0; i < muzzle_distance; ++i)
-        {
-            const Vec next = { position.x + direction.x * unit, position.y + direction.y * unit };
-            bool stopped = _stops_shot(next) ||
-                    (boss.state == BossState::fighting && overlaps(orb_at(position), hurtbox_of(boss)));
-
-            for(const Enemy& enemy : enemies)
-            {
-                stopped |= hits(orb_at(position), enemy);
-            }
-
-            if(stopped)
-            {
-                break;
-            }
-
-            position = next;
-        }
-
-        _shoot(position, { direction.x * shot_speed, direction.y * shot_speed }, 0);
+        _shoot(player.position, { direction.x * shot_speed, direction.y * shot_speed }, 0);
         player.since_shot = 0;
     }
 }
@@ -1517,7 +1490,7 @@ void World::_swing()
     }
 }
 
-// Whether a point of the box lies in the quarter circle before the player, with nothing in between
+// Whether a point of the box lies in the quarter circle before the player, with nothing up to its middle
 bool World::_strikes(const Rect& hurtbox) const
 {
     const Vec direction = outwards(player.facing);
@@ -1530,34 +1503,17 @@ bool World::_strikes(const Rect& hurtbox) const
         return false;
     }
 
-    // Only what stands close can be in between, as looking at every obstacle for every point costs whole frames
-    const Standing* close[max_obstacles];
-    int close_count = 0;
+    const Vec middle = { hurtbox.x + hurtbox.w / 2, hurtbox.y + hurtbox.h / 2 + shot_height };
 
-    for(int i = 0; i < layout().obstacle_count; ++i)
+    for(int step = 1; step <= 4; ++step)
     {
-        const Standing& obstacle = obstacles[i];
+        const Vec position = { (x + (middle.x - x) * step / 4) * unit, (y + (middle.y - y) * step / 4) * unit };
 
-        if(! obstacle.shoot_over && overlaps(reach, obstacle.footprint))
+        if(hits_obstacle(obstacles, layout().obstacle_count, body_at(position, shot_half, shot_half), true))
         {
-            close[close_count++] = &obstacle;
+            return false;
         }
     }
-
-    const auto blocked = [&](const Vec& position)
-    {
-        const Rect body = body_at(position, shot_half, shot_half);
-
-        for(int i = 0; i < close_count; ++i)
-        {
-            if(overlaps(body, close[i]->footprint))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    };
 
     for(int row = hurtbox.y; row <= hurtbox.y + hurtbox.h; row += 2)
     {
@@ -1568,19 +1524,7 @@ bool World::_strikes(const Rect& hurtbox) const
             const int ahead = dx * direction.x + dy * direction.y;
             const int aside = absolute(dx * direction.y) + absolute(dy * direction.x);
 
-            if(ahead < aside || dx * dx + dy * dy > sword_reach * sword_reach)
-            {
-                continue;
-            }
-
-            bool free = true;
-
-            for(int step = 1; step <= 4 && free; ++step)
-            {
-                free = ! blocked({ (x + dx * step / 4) * unit, (y + dy * step / 4) * unit });
-            }
-
-            if(free)
+            if(ahead >= aside && dx * dx + dy * dy <= sword_reach * sword_reach)
             {
                 return true;
             }
@@ -1629,11 +1573,10 @@ PickupKind World::_draw_use()
     return PickupKind(int(PickupKind::item) + 1 + _random.draw(use_count));
 }
 
-// Evenly from the items not drawn yet, and once all were, from those not found
+// Evenly from the items not drawn yet, and once all were, from all again
 Item World::_draw_item()
 {
-    constexpr unsigned all = (1u << item_count) - 1;
-    _drawn = _drawn != all ? _drawn : items != all ? items : 0;
+    _drawn = _drawn == (1u << item_count) - 1 ? 0 : _drawn;
     int left = item_count;
 
     for(int i = 0; i < item_count; ++i)
@@ -2721,8 +2664,6 @@ void World::_step_chest()
 // Each thing lying in the room becomes another of its kind
 void World::_reroll()
 {
-    constexpr unsigned all = (1u << item_count) - 1;
-
     for(Pickup& pickup : floor.rooms[room].loot)
     {
         const int kind = int(pickup.kind);
@@ -2734,13 +2675,7 @@ void World::_reroll()
 
         if(pickup.kind == PickupKind::item)
         {
-            _drawn |= items | bit(pickup.item);
-            _drawn = _drawn == all ? items | bit(pickup.item) : _drawn;
-
-            if(_drawn != all)
-            {
-                pickup.item = _draw_item();
-            }
+            pickup.item = _draw_item();
             continue;
         }
 

@@ -344,7 +344,7 @@ private:
     };
 
     Random _random;
-    unsigned _drawn;                               // items already lying somewhere or found
+    unsigned _drawn;                               // items drawn since all were last used up
     bool _held[4] = {};
     unsigned char _order[4];
     int _order_size = 0;
