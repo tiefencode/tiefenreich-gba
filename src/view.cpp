@@ -3,6 +3,8 @@
 #include "bn_bg_palette_ptr.h"
 #include "bn_bg_palettes.h"
 #include "bn_blending.h"
+#include "bn_rect_window.h"
+#include "bn_window.h"
 #include "bn_color.h"
 #include "bn_core.h"
 #include "bn_math.h"
@@ -23,6 +25,9 @@
 #include "bn_regular_bg_items_cistern_water.h"
 #include "bn_regular_bg_items_room_cistern.h"
 #include "bn_regular_bg_items_room_depths.h"
+#include "bn_regular_bg_items_light.h"
+#include "bn_regular_bg_items_menu.h"
+#include "bn_regular_bg_items_menu_debug.h"
 #include "bn_regular_bg_items_title.h"
 #include "bn_regular_bg_items_story_collapse.h"
 #include "bn_regular_bg_items_story_forest.h"
@@ -150,17 +155,15 @@ namespace
     constexpr int slot_y = -64;
     constexpr int status_priority = 0;             // of the hardware's layers, 3 for the room and its figures
     constexpr int wading_priority = 1;
+    constexpr int light_priority = 1;
     constexpr int water_priority = 2;
-    constexpr int menu_top = -10;
-    constexpr int menu_step = 18;
     constexpr int water_edge = 47;                 // the row of the well's stairs above which they are dry
     constexpr bn::fixed music_volume = 0.5;
     constexpr int music_pieces = 4;
     constexpr int music_parts = 20;                // of one piece in the module
-    constexpr int still_frames = 12;
-    constexpr bn::fixed pause_fade = 0.4;
     constexpr int growing_frames = 42;                 // three wobbles
     constexpr int text_order = -100;               // the text generator keeps only 8 bits
+    constexpr int menu_step = 18;
 
     // Rows of the player sheet, four frames each
     enum PlayerRow { idle_front, walk_front, shoot_front, idle_right, walk_right, shoot_right,
@@ -173,6 +176,13 @@ namespace
         bn::color(31, 31, 31), bn::color(31, 31, 31), bn::color(31, 31, 31), bn::color(31, 31, 31)
     };
     constexpr bn::sprite_palette_item white_palette(white_colors, bn::bpp_mode::BPP_4);
+
+    // The font uses two colours, its letters and their shade
+    constexpr bn::color chosen_colors[16] = {
+        bn::color(), bn::color(), bn::color(), bn::color(), bn::color(), bn::color(), bn::color(), bn::color(),
+        bn::color(), bn::color(), bn::color(), bn::color(), bn::color(6, 3, 1), bn::color(), bn::color(31, 26, 12), bn::color()
+    };
+    constexpr bn::sprite_palette_item chosen_palette(chosen_colors, bn::bpp_mode::BPP_4);
 
     // Butano's font with the German letters it lacks
     constexpr bn::utf8_character letters[] = {
@@ -245,17 +255,16 @@ namespace
         const bn::regular_bg_item& room;
         const bn::regular_bg_item* water;          // over its floor, null where it is dry
         const bn::sprite_item& boss;
-        const bn::sprite_item& helper;
         const bn::sprite_item& thrown;
         const char* name;
         const char* won;
     };
 
     constexpr LevelLook level_looks[] = {
-        { bn::regular_bg_items::room_depths, nullptr, bn::sprite_items::boss, bn::sprite_items::slimelet, bn::sprite_items::glob,
+        { bn::regular_bg_items::room_depths, nullptr, bn::sprite_items::boss, bn::sprite_items::glob,
           "Die Tiefen", "Der Schleim ist besiegt." },
         { bn::regular_bg_items::room_cistern, &bn::regular_bg_items::cistern_water, bn::sprite_items::rat,
-          bn::sprite_items::ratling, bn::sprite_items::bag, "Zisterne", "Die Ratte ist besiegt." },
+          bn::sprite_items::bag, "Zisterne", "Die Ratte ist besiegt." },
     };
     static_assert(sizeof(level_looks) / sizeof(level_looks[0]) == game::level_count);
 
@@ -503,7 +512,6 @@ View::Stage::Stage(const bn::camera_ptr& camera) :
     for(int i = 0; i < health_cells; ++i)
     {
         health.push_back(fixed_icon(bn::sprite_items::health_bar, -28 + i * 8, 72));
-        health.back().set_visible(false);
     }
 
     for(int i = 0; i < 4; ++i)
@@ -538,34 +546,6 @@ View::Stage::Stage(const bn::camera_ptr& camera) :
     }
 }
 
-// One palette after the other, as fading all sprites at once would take the text along
-void View::Stage::dim(bn::fixed fade, bn::fixed grey)
-{
-    const auto fade_one = [&](const bn::sprite_ptr& sprite)
-    {
-        bn::sprite_palette_ptr palette = sprite.palette();
-        palette.set_fade(bn::color(0, 0, 0), fade);
-        palette.set_grayscale_intensity(grey);
-    };
-
-    for(const bn::sprite_ptr* sprite : { &player, &player_shadow, &slash, &take_bar, &boss, &boss_shadow, &key, &slot, &slot_back, &carried,
-                                         &drop })
-    {
-        fade_one(*sprite);
-    }
-
-    const bn::ivector<bn::sprite_ptr>* groups[] = { &hearts, &staffs, &crystals, &loot, &health, &doors, &enemies,
-                                                    &enemy_shadows, &shots, &enemy_shots, &obstacles, &dust, &splinters };
-
-    for(const bn::ivector<bn::sprite_ptr>* group : groups)
-    {
-        for(const bn::sprite_ptr& sprite : *group)
-        {
-            fade_one(sprite);
-        }
-    }
-}
-
 View::View() :
     _camera(bn::camera_ptr::create(0, 0)),
     _text(font)
@@ -587,20 +567,7 @@ void View::update(const game::Game& game)
     }
     else if(game.choice != _choice || game.chosen_level != _chosen_level || game.chosen_item != _chosen_item)
     {
-        // The item's name shows only while its line is chosen
-        const bool same_text = (game.choice >= game::choice_boss) == (_choice >= game::choice_boss) &&
-                               (game.choice == game::choice_item) == (_choice == game::choice_item) &&
-                               game.chosen_level == _chosen_level && game.chosen_item == _chosen_item;
-
-        if(same_text)
-        {
-            _choice = game.choice;
-            _mark(_choice);
-        }
-        else
-        {
-            _write(game);
-        }
+        _write(game);
     }
 
     if(game.screen == game::Screen::story)
@@ -618,21 +585,12 @@ void View::update(const game::Game& game)
     {
         _draw_world(game.world);
     }
-    else if(game.screen == game::Screen::paused && _stillness < still_frames)
-    {
-        ++_stillness;
-        const bn::fixed share = bn::fixed(_stillness) / still_frames;
-        // Paused while the room fades in or out, it stays that dark
-        _dim(bn::max(share * pause_fade, bn::fixed(game.world.fade()) / game::fade_frames), share);
-    }
 
     _play(game.events, game.world.level);
 }
 
 void View::_change_screen(const game::Game& game)
 {
-    const bool in_game = game.screen == game::Screen::playing || game.screen == game::Screen::paused;
-    const bool was_in_game = _stage.has_value();
     const bool starts = _screen == game::Screen::title || _screen == game::Screen::story;
     _screen = game.screen;
     bn::sound::stop_all();
@@ -656,34 +614,49 @@ void View::_change_screen(const game::Game& game)
         bn::music::set_position(_clock % music_pieces * music_parts);
     }
 
-    if(in_game != was_in_game || ! in_game)
-    {
-        // The old picture goes first, both together do not fit into video memory, which the update frees
-        _text_sprites.clear();
-        _marks.clear();
-        _map_sprites.clear();
-        _stage.reset();
-        _falling.reset();
-        _water.reset();
-        _wader.reset();
-        _background.reset();
-        bn::core::update();
+    // The old picture goes first, both together do not fit into video memory, which the update frees
+    _text_sprites.clear();
+    _menu_icons.clear();
+    _stage.reset();
+    _falling.reset();
+    _water.reset();
+    _wader.reset();
+    _light.reset();
+    _background.reset();
+    bn::core::update();
 
-        if(in_game)
-        {
-            _make_background(game.world);
-            _stage.emplace(_camera);
-            _draw_world(game.world);
-        }
-        else if(game.screen == game::Screen::story)
-        {
-            _picture = -1;
-        }
-        else if(game.screen != game::Screen::map)
-        {
-            const bool title = game.screen == game::Screen::title;
-            _background = (title ? bn::regular_bg_items::title : bn::regular_bg_items::ending).create_bg(0, 0);
-        }
+    bn::sprite_palettes::set_fade_intensity(0);
+    bn::blending::set_fade_alpha(0);
+    bn::blending::set_transparency_alpha(0.5);
+    bn::bg_palettes::set_fade(bn::color(0, 0, 0), game.screen == game::Screen::ending ? bn::fixed(0.6) : bn::fixed(0));
+
+    switch(game.screen)
+    {
+    case game::Screen::playing:
+        _make_background(game.world);
+        _stage.emplace(_camera);
+        _light = bn::regular_bg_items::light.create_bg(0, 0);
+        _light->set_priority(light_priority);
+        _light->set_blending_enabled(true);
+        _light->set_visible(false);
+        bn::window::outside().set_show_bg(*_light, false);
+        bn::rect_window::internal().set_camera(_camera);
+        break;
+
+    case game::Screen::story:
+        _picture = -1;
+        break;
+
+    case game::Screen::title:
+        _background = bn::regular_bg_items::title.create_bg(0, 0);
+        break;
+
+    case game::Screen::ending:
+        _background = bn::regular_bg_items::ending.create_bg(0, 0);
+        break;
+
+    default:
+        break;
     }
 
     if(starts && game.screen == game::Screen::playing)
@@ -691,36 +664,7 @@ void View::_change_screen(const game::Game& game)
         bn::sound_items::story_splash.play();
     }
 
-    bn::sprite_palettes::set_fade_intensity(0);
-    bn::blending::set_fade_alpha(0);
-    bn::blending::set_transparency_alpha(0.5);
-    const bool paused = game.screen == game::Screen::paused;
-
-    // Time stops: the room loses its colours, at once when the map leads back to the pause
-    if(! paused || ! was_in_game)
-    {
-        _stillness = paused ? still_frames : 0;
-        _dim(paused ? pause_fade : game.screen == game::Screen::ending ? bn::fixed(0.6) : bn::fixed(0), paused ? 1 : 0);
-    }
-
-    if(_stage)
-    {
-        // It has the text's colours, so it hides behind the menu instead of being dimmed
-        _stage->number.set_visible(_stage->number.visible() && ! paused);
-    }
-
     _write(game);
-}
-
-void View::_dim(bn::fixed fade, bn::fixed grey)
-{
-    bn::bg_palettes::set_fade(bn::color(0, 0, 0), fade);
-    bn::bg_palettes::set_grayscale_intensity(grey);
-
-    if(_stage)
-    {
-        _stage->dim(fade, grey);
-    }
 }
 
 void View::_make_background(const game::World& world)
@@ -797,49 +741,79 @@ void View::_draw_story(const game::Game& game)
     }
 }
 
+void View::_draw_items(unsigned items)
+{
+    constexpr int columns = 10;
+    constexpr int rows = 2;
+    static_assert(game::item_count <= columns * rows);
+    int place = 0;
+
+    for(int i = 0; i < game::item_count; ++i)
+    {
+        if(items & game::bit(game::Item(i)))
+        {
+            _menu_icons.push_back(item_looks[i].picture.create_sprite(-99 + place % columns * 22, 32 + place / columns * 24));
+            ++place;
+        }
+    }
+}
+
 void View::_write_menu(const game::Game& game)
 {
-    // Its text and what showed on the lower edge leave the video memory before the new text comes: in a full room
-    // there is no place for both
-    _stage->name.clear();
-    _stage->named = -1;
-    bn::core::update();
-
     const bool debug = game::debug_menu && game.choice >= game::choice_boss;
+    _background = (debug ? bn::regular_bg_items::menu_debug : bn::regular_bg_items::menu).create_bg(0, 0);
+
+    _menu_icons.clear();
+
+    if(debug)
+    {
+        _text.generate(0, -56, "DEBUG", _text_sprites);
+    }
+    else
+    {
+        _draw_map(game.world);
+        _draw_items(game.world.items);
+    }
+
     bn::string<16> floor("Etage ");
     floor += bn::to_string<2>(game.chosen_level + 1);
 
     const game::Find& find = game::finds_by_name[game.chosen_item];
     const bn::string_view item = game.choice == game::choice_item ?
                 item_looks[look_of(find.kind, find.item)].name : bn::string_view("Item wählen");
-    const bn::string_view pause_lines[] = { "Weiter", "Karte", "Raum zurücksetzen", "Zum Titel", "Debug" };
+    const bn::string_view pause_lines[] = { "Weiter", "Raum neu", "Zum Titel", "Debug" };
     const bn::string_view debug_lines[] = { "Bossraum", "Alle töten", floor, item, "Zurück" };
-    const int count = game::debug_menu ? 5 : 4;
-    _text.generate(0, menu_top - 28, debug ? "DEBUG" : "PAUSE", _text_sprites);
+    const int count = debug ? 5 : game::debug_menu ? 4 : 3;
+    const int chosen = debug ? game.choice - game::choice_boss : game.choice;
+    const int middle = debug ? 10 : -32;
+    constexpr int gap = 6;
+    constexpr int mark_width = 6;
+    _text.set_left_alignment();
 
     for(int i = 0; i < count; ++i)
     {
         const bn::string_view& line = debug ? debug_lines[i] : pause_lines[i];
-        _menu_widths[i] = _text.width(line);
-        _text.generate(0, menu_top + i * menu_step, line, _text_sprites);
+        const int width = _text.width(line);
+        const int x = debug ? -width / 2 : 44;
+        const int y = middle + (2 * i - count + 1) * menu_step / 2;
+
+        if(i == chosen)
+        {
+            const bool sideways = game.choice == game::choice_floor || game.choice == game::choice_item;
+            _text.set_palette_item(chosen_palette);
+            _text.generate(x - gap - mark_width, y, sideways ? "<" : ">", _text_sprites);
+
+            if(sideways)
+            {
+                _text.generate(x + width + gap, y, ">", _text_sprites);
+            }
+        }
+
+        _text.generate(x, y, line, _text_sprites);
+        _text.set_palette_item(bn::sprite_items::font.palette_item());
     }
 
-    _text.generate(0, 0, ">", _marks);
-    _text.generate(0, 0, "<", _marks);
-    _mark(game.choice);
-}
-
-// Puts the two marks around the chosen line, pointing outwards where left and right choose
-void View::_mark(int choice)
-{
-    const int line = choice < game::choice_boss ? choice : choice - game::choice_boss;
-    const bool outwards = choice == game::choice_floor || choice == game::choice_item;
-    const int side = _menu_widths[line] / 2;
-    constexpr int gap = 6;
-    constexpr int mark_width = 6;
-    constexpr int middle = 16;                     // of the sprite, whose left edge the letter stands at
-    _marks[outwards].set_position(middle - side - gap - mark_width, menu_top + line * menu_step);
-    _marks[! outwards].set_position(middle + side + gap, menu_top + line * menu_step);
+    _text.set_center_alignment();
 }
 
 void View::_write(const game::Game& game)
@@ -848,8 +822,6 @@ void View::_write(const game::Game& game)
     _chosen_level = game.chosen_level;
     _chosen_item = game.chosen_item;
     _text_sprites.clear();
-    _marks.clear();
-    _map_sprites.clear();
 
     switch(game.screen)
     {
@@ -859,11 +831,6 @@ void View::_write(const game::Game& game)
 
     case game::Screen::paused:
         _write_menu(game);
-        break;
-
-    case game::Screen::map:
-        _text.generate(0, -66, "Karte", _text_sprites);
-        _draw_map(game.world);
         break;
 
     case game::Screen::ending:
@@ -879,9 +846,11 @@ void View::_write(const game::Game& game)
 
 void View::_draw_map(const game::World& world)
 {
-    constexpr int wide = 32;
-    constexpr int high = 24;
-    enum MapFrame { unknown, visited, current, left_behind };
+    constexpr int wide = 21;
+    constexpr int high = 15;
+    constexpr int middle_x = -48;
+    constexpr int middle_y = -32;
+    enum MapFrame { unknown, visited, current, left_behind, boss };
     int left = 0;
     int right = 0;
     int top = 0;
@@ -904,24 +873,24 @@ void View::_draw_map(const game::World& world)
             continue;
         }
 
-        const int x = room.x * wide - (left + right) * wide / 2;
-        const int y = room.y * high - (top + bottom) * high / 2 + 8;
-        const auto show = [&](const bn::sprite_item& item, int frame, int lift = 0)
+        const int x = middle_x + room.x * wide - (left + right) * wide / 2;
+        const int y = middle_y + room.y * high - (top + bottom) * high / 2;
+        const auto show = [&](int frame)
         {
-            bn::sprite_ptr sprite = item.create_sprite(x, y - lift, frame);
-            sprite.set_z_order(-_map_sprites.size());
-            _map_sprites.push_back(bn::move(sprite));
+            bn::sprite_ptr sprite = bn::sprite_items::map.create_sprite(x, y, frame);
+            sprite.set_z_order(-_menu_icons.size());
+            _menu_icons.push_back(bn::move(sprite));
         };
-        show(bn::sprite_items::map, i == world.room ? current : room.visited ? visited : unknown);
+        show(i == world.room ? current : room.visited ? visited : unknown);
 
         if(i == world.floor.boss)
         {
-            show(level_looks[world.level].helper, 0, 9);
+            show(boss);
         }
 
         if(world.has_loot(i))
         {
-            show(bn::sprite_items::map, left_behind);
+            show(left_behind);
         }
     }
 }
@@ -963,6 +932,7 @@ void View::_draw_world(const game::World& world)
     _draw_enemies(world);
     _draw_boss(world);
     _draw_shots(world);
+    _draw_light(world);
     _draw_status(world);
 
     const bn::fixed_point focus = screen(world.player.position, 8);
@@ -992,7 +962,6 @@ void View::_draw_room(const game::World& world)
 
             stage.obstacles.clear();
             stage.dust.clear();
-            stage.bursts = 0;
             stage.splinters.clear();
             bn::core::update();
 
@@ -1205,11 +1174,11 @@ void View::_draw_bursts(const game::World& world)
         const int order = room_order - (y + room_centre_y + size.h);
         bn::sprite_ptr& cloud = stage.dust[bursts];
         cloud.set_visible(age < 20);
+        cloud.set_position(x, y - 6);
+        cloud.set_z_order(order);
 
         if(age % 5 <= 1)
         {
-            cloud.set_position(x, y - 6);
-            cloud.set_z_order(order);
             show_frame(cloud, bn::sprite_items::dust, bn::min(age / 5, 3));
         }
 
@@ -1243,17 +1212,15 @@ void View::_draw_bursts(const game::World& world)
         ++bursts;
     }
 
-    for(int i = bursts; i < stage.bursts; ++i)
+    for(int i = bursts; i < stage.dust.size(); ++i)
     {
         stage.dust[i].set_visible(false);
-
-        for(int j = 0; j < burst_splinters; ++j)
-        {
-            stage.splinters[i * burst_splinters + j].set_visible(false);
-        }
     }
 
-    stage.bursts = bursts;
+    for(int i = bursts * burst_splinters; i < stage.splinters.size(); ++i)
+    {
+        stage.splinters[i].set_visible(false);
+    }
 }
 
 // The player stands under the water, and what sticks out of it is drawn once more above
@@ -1393,11 +1360,6 @@ void View::_draw_boss(const game::World& world)
     const game::Boss& boss = world.boss;
     const bool shown = boss.state != game::BossState::none;
 
-    if(! shown && ! stage.boss.visible())
-    {
-        return;
-    }
-
     stage.boss.set_visible(shown);
     stage.boss_shadow.set_visible(shown && ! _water);
 
@@ -1478,32 +1440,41 @@ void View::_draw_shots(const game::World& world)
     }
 }
 
+// A pillar of light on the player: it opens, stands and closes
+void View::_draw_light(const game::World& world)
+{
+    _light->set_visible(world.light);
+
+    if(world.light)
+    {
+        constexpr int widest = 18;
+        const int age = game::light_frames - world.light;
+        const int half = bn::min(bn::min(2 + age * 2, world.light), widest);
+        const bn::fixed_point feet = screen(world.player.position);
+        bn::rect_window::internal().set_boundaries(-room_centre_y, feet.x() - half, feet.y() + 3, feet.x() + half);
+    }
+}
+
 void View::_draw_status(const game::World& world)
 {
     Stage& stage = *_stage;
 
     const int hearts = world.stats.half_hearts / 2;
     const int held = world.staffs_held();
-    const bool blinks = (world.recharge / 16) % 2;
-    const int icons = (((hearts * 32 + world.player.half_hearts) * 4 + held) * 4 + world.staffs_owned) * 2 + blinks;
 
-    if(icons != stage.icons)
+    for(int i = 0; i < max_hearts; ++i)
     {
-        stage.icons = icons;
+        const int halves = bn::clamp(world.player.half_hearts - i * 2, 0, 2);
+        stage.hearts[i].set_visible(i < hearts);
+        show_frame(stage.hearts[i], bn::sprite_items::heart, halves);
+    }
 
-        for(int i = 0; i < max_hearts; ++i)
-        {
-            const int halves = bn::clamp(world.player.half_hearts - i * 2, 0, 2);
-            stage.hearts[i].set_visible(i < hearts);
-            show_frame(stage.hearts[i], bn::sprite_items::heart, halves);
-        }
-
-        // One for each staff: bright while held, dim while it stands, blinking while the last one comes back
-        for(int i = 0; i < game::max_staffs; ++i)
-        {
-            stage.crystals[i].set_visible(i < world.staffs_owned || (i == 0 && blinks));
-            show_frame(stage.crystals[i], bn::sprite_items::crystal, i < held ? 0 : 1);
-        }
+    // One for each staff: bright while held, dim while it stands, blinking while the last one comes back
+    for(int i = 0; i < game::max_staffs; ++i)
+    {
+        const bool blinks = i == 0 && (world.recharge / 16) % 2;
+        stage.crystals[i].set_visible(i < world.staffs_owned || blinks);
+        show_frame(stage.crystals[i], bn::sprite_items::crystal, i < held ? 0 : 1);
     }
 
     // Each number pops up large and shrinks into place

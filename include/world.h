@@ -99,6 +99,7 @@ constexpr int story_break = 2;                     // the picture in which the g
 constexpr int story_shake_start = story_fade_frames + 60;  // time to look at the picture first
 constexpr int story_shake_frames = 48;
 constexpr int found_frames = 180;
+constexpr int light_frames = 60;
 
 constexpr int max_enemies = 8;
 constexpr int max_shots = 12;
@@ -332,6 +333,7 @@ public:
     Item found;                                    // the last one, named for a while
     PickupKind found_kind;                         // an item or a one-use item
     int found_left;
+    int light;                                     // frames the herbs still shine on the player
     PickupKind carried;                            // the one-use item, or none
     int keys;
     int level;                                     // which floor of the run this is, from 0
@@ -364,7 +366,7 @@ private:
     };
 
     Random _random;
-    unsigned _drawn;                               // items already lying somewhere or found
+    unsigned _drawn;                               // items drawn since all were last used up
     bool _held[4] = {};
     unsigned char _order[4];
     int _order_size = 0;
@@ -422,8 +424,7 @@ private:
     void _step_pickups();
     void _step_chest();
     void _use();
-    [[nodiscard]] bool _reroll();
-    [[nodiscard]] bool _read();
+    void _reroll();
     void _step_doors();
     [[nodiscard]] Item _draw_item();
     [[nodiscard]] PickupKind _draw_use();
@@ -461,10 +462,10 @@ constexpr bool debug_menu = true;
 #endif
 
 // What the pause offers, in its order, then the debug menu behind its last entry
-enum PauseChoice { choice_continue, choice_map, choice_reset, choice_title, choice_debug,
+enum PauseChoice { choice_continue, choice_reset, choice_title, choice_debug,
                    choice_boss, choice_kill, choice_floor, choice_item, choice_back };
 
-enum class Screen : unsigned char { title, playing, paused, map, ending, story };
+enum class Screen : unsigned char { title, playing, paused, ending, story };
 
 class Game
 {

@@ -318,6 +318,12 @@ def write_water(name, covers):
     (OUT / f"{name}.json").write_text(json.dumps({"type": "regular_bg", "bpp_mode": "bpp_4"}, indent=4) + "\n")
 
 
+def write_light(name, colour):
+    """A background of one colour. Laid half transparent over the room, it shines where the game cuts a window for it."""
+    write_bmp(OUT / f"{name}.bmp", [[1] * 256 for _ in range(256)], [(0, 0, 0), colour] + [(0, 0, 0)] * 14)
+    (OUT / f"{name}.json").write_text(json.dumps({"type": "regular_bg", "bpp_mode": "bpp_4"}, indent=4) + "\n")
+
+
 def ellipse(width, height, cell_width, cell_height):
     result = [[None] * cell_width for _ in range(cell_height)]
     for y in range(cell_height):
@@ -462,17 +468,60 @@ def slot(size, radius):
                 edge = min(x, y, size - 1 - x, size - 1 - y) < 1 or not all(inside(x + i, y + j, 0) for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1)))
                 if edge:
                     rim[left + y][left + x] = (grey, grey, grey)
-                back[left + y][left + x] = (0, 0, 0)
-                back[left + y + 1][left + x] = (0, 0, 0)
+                # The hardware blends all by half, so every other pixel makes it a quarter
+                if (x + y) % 2:
+                    back[left + y][left + x] = (0, 0, 0)
+                if not inside(x, y + 1, 0):
+                    back[left + y + 1][left + x] = (0, 0, 0)
     return rim, back
 
 
 def map_cell(fill, rim):
-    result = [[None] * 32 for _ in range(32)]
-    for y in range(6, 26):
-        for x in range(2, 30):
-            result[y][x] = rim if x in (2, 29) or y in (6, 25) else fill
+    result = [[None] * 32 for _ in range(16)]
+    for y in range(1, 14):
+        for x in range(6, 25):
+            side, end = x in (6, 24), y in (1, 13)
+            if not (side and end):
+                result[y][x] = rim if side or end else fill
     return result
+
+
+def drawn(rows, colours):
+    """A mark of the map, in the middle of its cell."""
+    picture = [[colours.get(c) for c in row] for row in rows]
+    result = [[None] * 32 for _ in range(16)]
+    paste(result, picture, 15 - len(rows[0]) // 2, 7 - len(rows) // 2)
+    return result
+
+
+def panel(picture, left, top, width, height, radius=11):
+    """A rounded panel of the pause screen, dark with a light rim."""
+    def inside(x, y, edge):
+        dx = max(left + radius - x, x - (left + width - 1 - radius), 0)
+        dy = max(top + radius - y, y - (top + height - 1 - radius), 0)
+        if not (left + edge <= x < left + width - edge and top + edge <= y < top + height - edge):
+            return False
+        return not (dx and dy) or dx * dx + dy * dy <= (radius - edge + 0.3) ** 2
+
+    for y in range(top, top + height):
+        for x in range(left, left + width):
+            for edge, colour in ((1, (206, 206, 214)), (2, (110, 110, 124)), (3, (44, 41, 58))):
+                if inside(x, y, edge):
+                    picture[y][x] = colour
+
+
+def menu(panels, places):
+    """The pause screen behind its texts and icons."""
+    picture = [[(0, 0, 0)] * 240 for _ in range(160)]
+    for box in panels:
+        panel(picture, *box)
+    for left, top in places:
+        for y in range(20):
+            for x in range(20):
+                side, end = x in (0, 19), y in (0, 19)
+                if not (side and end):
+                    picture[top + y][left + x] = (74, 70, 92) if side or end else (56, 53, 72)
+    return picture
 
 
 def main():
@@ -604,14 +653,16 @@ def main():
     for name, picture in uses.items():
         write_sprite(f"item_{name}", picture, (16, 16), palette)
 
-    # The map's rooms: unknown, visited, the player's, and the mark for something left behind
-    mark = [[None] * 32 for _ in range(32)]
-    for y in range(32):
-        for x in range(32):
-            if abs(x - 15.5) + abs(y - 15.5) < 6:
-                mark[y][x] = (255, 200, 60) if abs(x - 15.5) + abs(y - 15.5) < 5 else (16, 12, 20)
-    write_sprite("map", [map_cell((36, 32, 44), (72, 66, 84)), map_cell((96, 104, 84), (150, 160, 130)),
-                         map_cell((214, 214, 190), (255, 255, 255)), mark], (32, 32))
+    # The map's rooms: unknown, visited, the player's, and the marks for something left behind and the boss
+    mark = drawn(["....k....", "...kyk...", "..kyyyk..", ".kyyyyyk.", "kyyyyyyyk", ".kyyyyyk.", "..kyyyk..", "...kyk...", "....k...."],
+                 {"k": (16, 12, 20), "y": (255, 200, 60)})
+    boss_mark = drawn(["..kkkk..", ".krrrrk.", "krwrrwrk", "krwrrwrk", "krrrrrrk", ".kkkkkk."],
+                      {"k": (16, 12, 20), "r": (208, 56, 48), "w": (255, 255, 255)})
+    write_sprite("map", [map_cell((56, 52, 70), (92, 88, 108)), map_cell((96, 104, 84), (150, 160, 130)),
+                         map_cell((214, 214, 190), (255, 255, 255)), mark, boss_mark], (32, 16))
+    write_background("menu", menu(((4, 4, 136, 88), (144, 4, 92, 88), (4, 96, 232, 58)),
+                                  [(11 + 22 * x, 102 + 24 * y) for y in range(2) for x in range(10)]), 256)
+    write_background("menu_debug", menu(((4, 4, 232, 150),), ()), 256)
     font(OUT.parent / "third_party/butano/common/graphics/common_variable_8x16_font.bmp")
 
     def solid(picture):
@@ -631,6 +682,7 @@ def main():
     write_background("story_collapse", [row[23:279] for row in picture], 256)
     write_background("well", solid(halve(read_png(assets / "rooms/well/background.png"))), 512)
     write_water("cistern_water", lambda x, y: 17 <= x < 303 and 13 <= y < 160)
+    write_light("light", (160, 248, 112))
     write_water("well_water", lambda x, y: (x - 160) ** 2 + (y - 90) ** 2 < 71 ** 2 and not (143 <= x < 178 and y < 47))
     # The shaft falls on as long as wanted: below row 304 it repeats the 96 rows above, where its stones fit best
     shaft = solid(resize(read_png(assets / "ui/story/shaft.png"), 192, 576))[:304]

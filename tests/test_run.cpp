@@ -1045,18 +1045,28 @@ static void test_the_player_carries_one_one_use_item()
     CHECK(! world.player.dead && world.carried == PickupKind::none);
 }
 
-static void test_herbs_fill_all_hearts_but_not_full_ones()
+static void test_herbs_fill_all_hearts()
 {
     World world = carrying(PickupKind::herbs);
-    run(world, 1, "x");
-    CHECK(world.carried == PickupKind::herbs);
     world.player.half_hearts = 1;
-    run(world, 5, "x");
-    CHECK(world.player.half_hearts == 1);
-    run(world, 1);
     run(world, 1, "x");
     CHECK(world.player.half_hearts == world.stats.half_hearts && world.carried == PickupKind::none);
     CHECK(world.events & event_heal);
+}
+
+static void test_only_the_herbs_shine_and_only_for_a_moment()
+{
+    World world = carrying(PickupKind::herbs);
+    world.player.half_hearts = 1;
+    lay(world, PickupKind::heart);
+    run(world, 1);
+    CHECK(world.player.half_hearts > 1 && ! world.light);
+    run(world, 1, "x");
+    CHECK(world.light == light_frames);
+    run(world, light_frames - 1);
+    CHECK(world.light == 1);
+    run(world, 1);
+    CHECK(! world.light);
 }
 
 static void test_a_held_button_does_not_use_an_item_after_a_pause()
@@ -1106,7 +1116,7 @@ static void test_books_end_at_the_originals_limits()
 
 static void test_the_glass_ball_changes_what_lies_in_the_room()
 {
-    int others = 0;
+    int others = 0, changed = 0;
     for(unsigned seed = 1; seed <= 100; ++seed)
     {
         World world = around(boss_layout, seed);
@@ -1115,8 +1125,6 @@ static void test_the_glass_ball_changes_what_lies_in_the_room()
         world.floor.rooms[0].cleared = true;
         world.player.position = at(100, 90);
         world.carried = PickupKind::glass_ball;
-        run(world, 1, "x");
-        CHECK(world.carried == PickupKind::glass_ball);
         Pickup (&loot)[max_loot] = world.floor.rooms[0].loot;
         loot[0] = { PickupKind::item, Item::feather, at(200, 60) };
         loot[1] = { PickupKind::key, Item(), at(200, 90) };
@@ -1124,60 +1132,42 @@ static void test_the_glass_ball_changes_what_lies_in_the_room()
         run(world, 1);
         run(world, 1, "x");
         CHECK(world.carried == PickupKind::none);
-        CHECK(loot[0].kind == PickupKind::item && loot[0].item != Item::feather && loot[0].position.y == 60 * unit);
+        CHECK(loot[0].kind == PickupKind::item && loot[0].position.y == 60 * unit);
         CHECK(loot[1].kind != PickupKind::none && loot[1].kind < PickupKind::item && loot[1].kind != PickupKind::key);
         CHECK(is_use(loot[2].kind) && loot[2].kind != PickupKind::herbs);
         others += loot[1].kind == PickupKind::crystal;
+        changed += loot[0].item != Item::feather;
     }
     CHECK(others > 10 && others < 60);
+    CHECK(changed > 80);
 }
 
 static void test_the_glass_ball_never_runs_out_of_items()
 {
     World world = carrying(PickupKind::glass_ball);
-    world.items = bit(Item::snake);
     Pickup& lying = world.floor.rooms[0].loot[0];
     lying = { PickupKind::item, Item::feather, at(200, 60) };
+    unsigned seen = 0;
     for(int i = 0; i < 5 * item_count; ++i)
     {
-        const Item before = lying.item;
         world.carried = PickupKind::glass_ball;
         run(world, 1);
         run(world, 1, "x");
-        CHECK(world.carried == PickupKind::none && lying.kind == PickupKind::item);
-        CHECK(lying.item != before && lying.item != Item::snake && int(lying.item) < item_count);
+        CHECK(world.carried == PickupKind::none && lying.kind == PickupKind::item && int(lying.item) < item_count);
+        seen |= bit(lying.item);
     }
-
-    // All others are found: nothing to change it into
-    world.items = ((1u << item_count) - 1) & ~bit(lying.item);
-    const Item last = lying.item;
-    for(int i = 0; i < item_count; ++i)
-    {
-        world.carried = PickupKind::glass_ball;
-        run(world, 1);
-        run(world, 1, "x");
-    }
-    CHECK(world.carried == PickupKind::glass_ball && lying.item == last);
+    CHECK(seen == (1u << item_count) - 1);
 }
 
-static void test_a_book_at_its_limit_is_kept()
+static void test_any_one_use_item_is_used_up_even_without_effect()
 {
-    for(PickupKind kind : { PickupKind::speed_book, PickupKind::range_book, PickupKind::rate_book, PickupKind::damage_book })
+    for(PickupKind kind : one_use)
     {
-        World world = arena();
-        int read = 0;
-        for(int i = 0; i < 30; ++i)
-        {
-            const Stats before = world.stats;
-            world.carried = kind;
-            run(world, 1);
-            run(world, 1, "x");
-            const bool changed = before.speed != world.stats.speed || before.range != world.stats.range ||
-                                 before.damage != world.stats.damage || before.fire_interval != world.stats.fire_interval;
-            CHECK(changed == (world.carried == PickupKind::none));
-            read += changed;
-        }
-        CHECK(read == (kind == PickupKind::speed_book ? 10 : kind == PickupKind::range_book || kind == PickupKind::rate_book ? 7 : 30));
+        World world = carrying(kind);
+        world.books = { 30, 30, 30, 30 };
+        world.stats = stats_of(0, world.books);
+        run(world, 1, "x");
+        CHECK(world.carried == PickupKind::none);
     }
 }
 
@@ -1231,12 +1221,13 @@ int main()
     test_enemies_chase_the_nearest_of_several_staffs();
     test_all_staffs_come_along_to_the_next_room();
     test_the_player_carries_one_one_use_item();
-    test_herbs_fill_all_hearts_but_not_full_ones();
+    test_herbs_fill_all_hearts();
+    test_only_the_herbs_shine_and_only_for_a_moment();
     test_a_held_button_does_not_use_an_item_after_a_pause();
     test_a_book_raises_its_value_for_the_run_each_time();
     test_books_end_at_the_originals_limits();
     test_the_glass_ball_changes_what_lies_in_the_room();
     test_the_glass_ball_never_runs_out_of_items();
-    test_a_book_at_its_limit_is_kept();
+    test_any_one_use_item_is_used_up_even_without_effect();
     return report();
 }

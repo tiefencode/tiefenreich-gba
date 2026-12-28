@@ -29,7 +29,6 @@ private:
     struct Stage
     {
         explicit Stage(const bn::camera_ptr& camera);
-        void dim(bn::fixed fade, bn::fixed grey);
 
         bn::sprite_ptr player;
         bn::sprite_ptr player_shadow;
@@ -66,8 +65,6 @@ private:
         int drop_age = 0;                          // frames since it began to fall, below 0 until the next one
         int named = -1;                            // the item or floor whose text shows
         bool effect_due = false;                   // the item's second line, a frame later
-        int icons = -1;                            // the hearts and crystals that show
-        int bursts = 0;
         int counts = -1;                           // the keys, hearts and one-use item that show
         bn::vector<bn::sprite_ptr, 24> name;
         bn::vector<bn::sprite_ptr, 2> keys;
@@ -76,12 +73,11 @@ private:
     bn::camera_ptr _camera;
     bn::sprite_text_generator _text;
     bn::vector<bn::sprite_ptr, 40> _text_sprites;
-    bn::vector<bn::sprite_ptr, 2> _marks;          // around the chosen line of the menu
-    int _menu_widths[5] = {};
-    bn::vector<bn::sprite_ptr, 3 * game::room_count> _map_sprites;
+    bn::vector<bn::sprite_ptr, 64> _menu_icons;    // the map and the items
     bn::optional<bn::regular_bg_ptr> _background;
     bn::optional<bn::regular_bg_ptr> _water;       // over the room's picture, under the figures
     bn::optional<bn::sprite_ptr> _wader;           // what shows of the player above the water
+    bn::optional<bn::regular_bg_ptr> _light;       // over everything but the status, seen only through a window
     bool _in_well = false;
     bn::optional<Stage> _stage;
     bn::optional<bn::sprite_ptr> _falling;         // the figure in the shaft of the story
@@ -91,16 +87,14 @@ private:
     int _chosen_item = 0;
     int _picture = 0;                              // of the story
     int _clock = 0;
-    int _stillness = 0;                            // frames the pause has drained the room's colours
     bn::random _random;
 
     void _change_screen(const game::Game& game);
-    void _dim(bn::fixed fade, bn::fixed grey);
     void _make_background(const game::World& world);
     void _draw_story(const game::Game& game);
     void _write(const game::Game& game);
     void _write_menu(const game::Game& game);
-    void _mark(int choice);
+    void _draw_items(unsigned items);
     void _draw_map(const game::World& world);
     void _draw_world(const game::World& world);
     void _draw_room(const game::World& world);
@@ -112,6 +106,7 @@ private:
     void _draw_enemies(const game::World& world);
     void _draw_boss(const game::World& world);
     void _draw_shots(const game::World& world);
+    void _draw_light(const game::World& world);
     void _draw_status(const game::World& world);
     void _play(unsigned events, int level);
 };

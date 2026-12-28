@@ -10,8 +10,8 @@ their bosses, played in one go. Built in stages, each playable on its own.
   texts, built in three parts, below.
 - **Stage 4** (approved 2026-12-26): the other three floors, each with its mood
   and boss, built in four steps, below.
-- **Later, in no stage yet:** light and lantern, status effects, coins and
-  shop, hell and water temple. The well gets the light of the original's
+- **Later, in no stage yet:** light and lantern, Belladonna, status effects, coins
+  and shop, hell and water temple. The well gets the light of the original's
   lantern, its cone of light without setting anything on fire.
 - **Dropped for now (2026-12-26):** items charged by staffs or crystals, as they
   add too much complexity. The one-use items stay.
@@ -37,6 +37,8 @@ A native GBA demake for a physical small run of 10 to 25 cartridges.
   camera follows the player and stops at the room's edge.
 - The player walks in eight directions and faces four. B shoots; holding it
   fixes facing and shot direction.
+- A shot starts in the player's figure and its range counts from there. The
+  original's starts 28 px ahead.
 - Three hearts, counted in halves. A hit costs half a heart and makes the
   player invulnerable for one second.
 - A zombie finds its way around obstacles and hurts by touch. Close behind
@@ -123,7 +125,8 @@ the floor is said in stage 2, Random floor.
 - **SWORD-2** A strike shall hurt every enemy in a quarter circle in front of
   the player and throw it away from the player, the boss without the throw. The
   arc is seen for 6 frames, 4 in the original.
-- **SWORD-3** Obstacles that stop shots shall also stop a strike.
+- **SWORD-3** Obstacles that stop shots shall also stop a strike, looked at only
+  on the way to the enemy's middle, as in the original.
 
 ### Hearts
 
@@ -146,15 +149,31 @@ the floor is said in stage 2, Random floor.
 ### Screens
 
 - **SCREEN-1** The game shall start with the title picture. Start begins a run.
-- **SCREEN-2** Start shall pause and resume the game. The pause offers continue,
-  the map, resetting the room and back to the title, over the room. As if
-  time stood still, the room loses its colours within 0.2 s, with its figures and
-  obstacles, and is dimmed, so the menu stays readable.
+- **SCREEN-2** Start shall pause and resume the game. The pause screen shows
+  at once in place of the room (Pause screen).
 - **SCREEN-3** WHEN the player dies, a new run shall start in room 01 after the
   death animation.
 - **SCREEN-4** WHEN the player leaves through the exit of the last floor, one
   closing picture with a short text shall appear. Start leads back to the title.
 - **SCREEN-5** All texts shall be German.
+
+### Pause screen
+
+Map, items and menu at once, laid out as in The Minish Cap, whose graphics are
+not used.
+
+- **MENU-1** The pause screen shall show three rounded panels on black, dark with
+  a light rim: the map at the upper left, the menu at the upper right, the items across
+  the lower part.
+- **MENU-2** The menu shall offer "Weiter", "Raum neu", which resets the room
+  (PUSH-12), "Zum Titel", and "Debug" in every build but the cartridge's. Up and
+  down choose, A confirms.
+- **MENU-3** The map shall have room for a floor of 6 x 4 rooms.
+- **MENU-4** The items shall show as icons in the order of the item list, in a
+  grid of 20 places. One-use items and spell books read are no part of them.
+  They are only looked at: no cursor, no descriptions.
+- **MENU-5** The debug menu shall show in one large panel of the same style.
+- **MENU-6** The room shall come back as it was left.
 
 ### Sound
 
@@ -241,8 +260,7 @@ effects; enemy sizes.
 
 ### 2a: Floor map
 
-- **MAP-1** The pause shall offer the map. It fills the
-  screen, and any button leads back.
+- **MAP-1** The pause screen shall show the map in a panel of its own (MENU-3).
 - **MAP-2** The map shall show visited rooms, rooms next to them as unknown,
   and where the player is.
 - **MAP-3** A visited room with a pickup, item or closed chest left in it
@@ -252,8 +270,8 @@ effects; enemy sizes.
 ### 2a: Items
 
 - **ITEM-1** Each item room shall hold one item.
-- **ITEM-2** An item shall be drawn evenly from the items not yet found in this
-  run.
+- **ITEM-2** An item shall be drawn evenly from the items not yet drawn in this
+  run, and once all were, from all again.
 - **ITEM-3** WHEN the player touches an item, it shall take effect until the
   end of the run, and its name and effect shall show at the lower edge for 3 s.
 - **ITEM-4** Damage, fire rate, range and shot items shall also apply to the
@@ -520,18 +538,22 @@ Madness, which the port does not have.
 
 - **USE-1** The player shall carry at most one one-use item. It shows
   in the upper right corner in a rounded frame, as the active item in Whining
-  of Meli-Sack; the frame stays when it is empty. WHILE one is carried, another
+  of Meli-Sack, over a back that darkens the room by a quarter. The frame
+  shows all the time in the game, also when it is empty and in the well. WHILE one is carried, another
   stays where it lies; the original swaps them.
 - **USE-2** WHEN the player presses R, the carried item shall take effect once
-  and be gone. One that would do nothing is kept.
+  and be gone, also when it changes nothing, so it never keeps the player from
+  taking another. The original keeps herbs at full health.
 - **USE-3** Chests and room rewards can hold one, each of the six with equal
-  chance. They do not count as items found (ITEM-2) and can come again.
-- **USE-4** Heilkräuter shall fill all hearts. At full health R does nothing.
+  chance. They are not among the items drawn (ITEM-2) and can come again.
+- **USE-4** Heilkräuter shall fill all hearts, and a green pillar of light shall
+  stand on the player for 1 s.
 - **USE-5** Each of the four spell books shall raise its value for the rest of
   the run, every time one is read, up to the limits below. The two books
   that stage 2 had among the items are one-use items now, as in the original.
 - **USE-6** Glaskugel shall turn everything lying in the room into another of
-  its kind: items, one-use items, and pickups. Chests stay.
+  its kind: items, one-use items, and pickups. Chests stay. Only when all items
+  were drawn (ITEM-2) can one turn into itself.
 - **USE-7** WHEN the player picks one up, its name and effect shall show as in
   ITEM-3. A death shall take it and what the books gave.
 

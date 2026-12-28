@@ -54,9 +54,10 @@ int main()
     std::printf("staff_size = %zu, staff_position = %zu,\n", sizeof(Staff), offsetof(Staff, position));
     std::printf("fire_interval = %zu, range = %zu, fans = %zu, bounces = %zu, pierces = %zu, grown = %zu,\n", offsetof(Stats, fire_interval),
                 offsetof(Stats, range), offsetof(Stats, fans), offsetof(Stats, bounces), offsetof(Stats, pierces), offsetof(Stats, grown));
-    std::printf("room_size = %zu, next = %zu, locked = %zu, cleared = %zu, chest = %zu, loot = %zu,\n", sizeof(Room),
-                offsetof(Room, next), offsetof(Room, locked), offsetof(Room, cleared), offsetof(Room, chest),
+    std::printf("room_size = %zu, next = %zu, locked = %zu, cleared = %zu, visited = %zu, chest = %zu, loot = %zu,\n", sizeof(Room),
+                offsetof(Room, next), offsetof(Room, locked), offsetof(Room, cleared), offsetof(Room, visited), offsetof(Room, chest),
                 offsetof(Room, loot));
+    std::printf("room_count = %d, item_count = %d,\n", room_count, item_count);
     std::printf("pickup_size = %zu, pickup_position = %zu,\n", sizeof(Pickup), offsetof(Pickup, position));
     std::printf("levels = %d,\nchests = { ", level_count);
 

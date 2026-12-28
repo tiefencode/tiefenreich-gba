@@ -257,6 +257,7 @@ local last_missed, last_events = 0, 0
 -- The worst cases of the acceptance, forced or waited for: a blue wave of three with a mage, four slimelets with a ring, four
 -- ratlings with bags, the fullest pause
 local FORCED = 1 << 5 | 1 << 8 | 1 << 9 | 1 << 10 | 1 << 11
+local real_items, real_visited = 0, {}
 local quick, quick_done, quick_count = 0, {}, 0
 local most_enemies, seen_ring, seen_bags, burst_bags, pause_frame = 0, false, false, nil, 0
 local function on_frame()
@@ -319,22 +320,30 @@ local function on_frame()
     if quick > 0 then
         local keys = { START, UP, A, UP, UP, LEFT, B, START }
         mask = quick % 4 < 2 and 1 << keys[quick // 4 + 1] or 0
+        if quick == 20 then shot("debug") end
         -- An item's text comes back as the menu goes
         if quick == 28 then emu:write32(game + at.found_left, 120) end
         if quick == 22 and level == 1 then shot("fight" .. int(at.room)) end
         quick = quick < 31 and quick + 1 or 0
-    elseif (screen == 1 and pause_frame < 5 and rooms_cleared() >= 4) or screen == 2 or screen == 3 then
-        -- Pause in the middle of the run, look at the map, go back and reset the room
+    elseif (screen == 1 and pause_frame < 5 and rooms_cleared() >= 4) or screen == 2 then
+        -- Pause in the middle of the run, look at the fullest map with every item, then reset the room
         pause_frame = pause_frame + 1
-        if pause_frame < 5 then mask = 1 << START
-        elseif pause_frame >= 15 and pause_frame < 18 then mask = 1 << DOWN
-        elseif pause_frame >= 30 and pause_frame < 33 then mask = 1 << A
-        elseif pause_frame == 45 then shot("map")
-        elseif pause_frame >= 50 and pause_frame < 53 then mask = 1 << B
-        elseif pause_frame == 65 then shot("pause")
-        elseif pause_frame >= 70 and pause_frame < 73 then mask = 1 << DOWN
-        elseif pause_frame == 80 then shot("pause_reset")
-        elseif pause_frame >= 85 and pause_frame < 88 then
+        if pause_frame < 5 then mask = 1 << START end
+        -- Before the pause screen is drawn
+        if pause_frame == 1 then
+            real_items = emu:read32(game + at.items)
+            emu:write32(game + at.items, (1 << at.item_count) - 1)
+            for i = 0, at.room_count - 1 do
+                real_visited[i] = emu:read8(game + room_field(i, at.visited))
+                emu:write8(game + room_field(i, at.visited), 1)
+            end
+        elseif pause_frame == 40 then shot("pause")
+        elseif pause_frame == 45 then
+            emu:write32(game + at.items, real_items)
+            for i = 0, at.room_count - 1 do emu:write8(game + room_field(i, at.visited), real_visited[i]) end
+        elseif pause_frame >= 50 and pause_frame < 53 then mask = 1 << DOWN
+        elseif pause_frame == 65 then shot("pause_reset")
+        elseif pause_frame >= 70 and pause_frame < 73 then
             mask = 1 << A
             resumed = frame
         end
@@ -342,7 +351,7 @@ local function on_frame()
         -- Left alone, so the story comes
         if frame == 100 then shot("title") end
         story = 0
-    elseif screen == 5 then
+    elseif screen == 4 then
         story = story + 1
         if story % 100 == 50 then shot("story" .. story) end
         -- Watched to its end the first time, skipped after the ending
@@ -366,7 +375,7 @@ local function on_frame()
                 emu:read32(probe + 4) / emu:read32(probe + 8)))
         end
         mask = well < 100 and 1 << DOWN or well < 160 and 1 << B or 1 << UP
-    elseif screen == 4 then
+    elseif screen == 3 then
         pressed = pressed + 1
         if pressed == 20 then
             shot("ending")
