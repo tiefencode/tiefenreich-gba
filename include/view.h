@@ -62,8 +62,6 @@ private:
         int room = -1;
         int named = -1;                            // the item whose text shows
         bool effect_due = false;                   // its second line, a frame later
-        int icons = -1;                            // the hearts and crystals that show
-        int bursts = 0;
         int counts = -1;                           // the keys, hearts and one-use item that show
         bn::vector<bn::sprite_ptr, 24> name;
         bn::vector<bn::sprite_ptr, 2> keys;

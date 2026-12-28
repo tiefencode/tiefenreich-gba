@@ -425,7 +425,6 @@ View::Stage::Stage(const bn::camera_ptr& camera) :
     for(int i = 0; i < health_cells; ++i)
     {
         health.push_back(fixed_icon(bn::sprite_items::health_bar, -28 + i * 8, 72));
-        health.back().set_visible(false);
     }
 
     for(int i = 0; i < 4; ++i)
@@ -890,7 +889,6 @@ void View::_draw_room(const game::World& world)
         {
             stage.obstacles.clear();
             stage.dust.clear();
-            stage.bursts = 0;
             stage.splinters.clear();
             bn::core::update();
         }
@@ -1076,17 +1074,15 @@ void View::_draw_bursts(const game::World& world)
         ++bursts;
     }
 
-    for(int i = bursts; i < stage.bursts; ++i)
+    for(int i = bursts; i < stage.dust.size(); ++i)
     {
         stage.dust[i].set_visible(false);
-
-        for(int j = 0; j < burst_splinters; ++j)
-        {
-            stage.splinters[i * burst_splinters + j].set_visible(false);
-        }
     }
 
-    stage.bursts = bursts;
+    for(int i = bursts * burst_splinters; i < stage.splinters.size(); ++i)
+    {
+        stage.splinters[i].set_visible(false);
+    }
 }
 
 // The player stands under the water, and what sticks out of it is drawn once more above
@@ -1219,11 +1215,6 @@ void View::_draw_boss(const game::World& world)
     const game::Boss& boss = world.boss;
     const bool shown = boss.state != game::BossState::none;
 
-    if(! shown && ! stage.boss.visible())
-    {
-        return;
-    }
-
     stage.boss.set_visible(shown);
     stage.boss_shadow.set_visible(shown);
 
@@ -1308,26 +1299,20 @@ void View::_draw_status(const game::World& world)
 
     const int hearts = world.stats.half_hearts / 2;
     const int held = world.staffs_held();
-    const bool blinks = (world.recharge / 16) % 2;
-    const int icons = (((hearts * 32 + world.player.half_hearts) * 4 + held) * 4 + world.staffs_owned) * 2 + blinks;
 
-    if(icons != stage.icons)
+    for(int i = 0; i < max_hearts; ++i)
     {
-        stage.icons = icons;
+        const int halves = bn::clamp(world.player.half_hearts - i * 2, 0, 2);
+        stage.hearts[i].set_visible(i < hearts);
+        show_frame(stage.hearts[i], bn::sprite_items::heart, halves);
+    }
 
-        for(int i = 0; i < max_hearts; ++i)
-        {
-            const int halves = bn::clamp(world.player.half_hearts - i * 2, 0, 2);
-            stage.hearts[i].set_visible(i < hearts);
-            show_frame(stage.hearts[i], bn::sprite_items::heart, halves);
-        }
-
-        // One for each staff: bright while held, dim while it stands, blinking while the last one comes back
-        for(int i = 0; i < game::max_staffs; ++i)
-        {
-            stage.crystals[i].set_visible(i < world.staffs_owned || (i == 0 && blinks));
-            show_frame(stage.crystals[i], bn::sprite_items::crystal, i < held ? 0 : 1);
-        }
+    // One for each staff: bright while held, dim while it stands, blinking while the last one comes back
+    for(int i = 0; i < game::max_staffs; ++i)
+    {
+        const bool blinks = i == 0 && (world.recharge / 16) % 2;
+        stage.crystals[i].set_visible(i < world.staffs_owned || blinks);
+        show_frame(stage.crystals[i], bn::sprite_items::crystal, i < held ? 0 : 1);
     }
 
     // Each number pops up large and shrinks into place
