@@ -421,11 +421,71 @@ def tinted(image, tint):
 
 
 def map_cell(fill, rim):
-    result = [[None] * 32 for _ in range(32)]
-    for y in range(6, 26):
-        for x in range(2, 30):
-            result[y][x] = rim if x in (2, 29) or y in (6, 25) else fill
+    result = [[None] * 32 for _ in range(16)]
+    for y in range(1, 14):
+        for x in range(6, 25):
+            side, end = x in (6, 24), y in (1, 13)
+            if not (side and end):
+                result[y][x] = rim if side or end else fill
     return result
+
+
+def drawn(rows, colours):
+    """A mark of the map, in the middle of its cell."""
+    picture = [[colours.get(c) for c in row] for row in rows]
+    result = [[None] * 32 for _ in range(16)]
+    paste(result, picture, 15 - len(rows[0]) // 2, 7 - len(rows) // 2)
+    return result
+
+
+def panel(picture, left, top, width, height, radius=11):
+    """A rounded panel of the pause screen, dark with a light rim and a shadow below."""
+    def inside(x, y, edge):
+        dx = max(left + radius - x, x - (left + width - 1 - radius), 0)
+        dy = max(top + radius - y, y - (top + height - 1 - radius), 0)
+        if not (left + edge <= x < left + width - edge and top + edge <= y < top + height - edge):
+            return False
+        return not (dx and dy) or dx * dx + dy * dy <= (radius - edge + 0.3) ** 2
+
+    colours = ((12, 11, 18), (206, 206, 214), (110, 110, 124), (44, 41, 58))
+    for y in range(top, top + height + 2):
+        for x in range(left, left + width):
+            if inside(x, y - 2, 0):
+                picture[y][x] = (8, 7, 12)
+            for edge, colour in enumerate(colours):
+                if inside(x, y, edge):
+                    picture[y][x] = colour
+
+
+def menu(panels, places):
+    """The pause screen behind its texts and icons."""
+    picture = [[(26, 24, 36) if (x + y) % 8 == 0 or (x - y) % 8 == 0 else (20, 18, 28) for x in range(240)] for y in range(160)]
+    for box in panels:
+        panel(picture, *box)
+    for left, top in places:
+        for y in range(20):
+            for x in range(20):
+                side, end = x in (0, 19), y in (0, 19)
+                if not (side and end):
+                    picture[top + y][left + x] = (74, 70, 92) if side or end else (56, 53, 72)
+    return picture
+
+
+def pairs(pictures):
+    """Names in twos whose colours suit one palette best, so that all items fit on the pause screen."""
+    def loss(names):
+        counts = histogram(p for n in names for row in pictures[n] for p in row)
+        palette = quantise(counts, 15)
+        return sum(n * min(distance(c, p) for p in palette) for c, n in counts.items())
+
+    left = list(pictures)
+    while left:
+        first = max(left, key=lambda n: loss([n]))
+        left.remove(first)
+        second = min(left, key=lambda n: loss([first, n]), default=None)
+        if second:
+            left.remove(second)
+        yield [first] + ([second] if second else [])
 
 
 def main():
@@ -523,18 +583,25 @@ def main():
              "bean": "magic_bean", "needle": "needle", "box": "tv", "rate_book": "book_2", "range_book": "book_2",
              "snake": "three_tounged_snake", "ball": "bouncy_ball_2", "arrow": "ghost_arrow", "chestnut": "chestnut"}
     tints = {"rate_book": (1, 0.7, 0.4), "range_book": (0.59, 0.7, 1)}
+    pictures = {}
     for name, file in items.items():
         picture = read_png(assets / f"items/{file}.png")
-        write_sprite(f"item_{name}", [halve_figure(tinted(picture, tints[name]) if name in tints else picture)], (16, 16))
+        pictures[name] = halve_figure(tinted(picture, tints[name]) if name in tints else picture)
+    for pair in pairs(pictures):
+        palette = shared_palette([[pictures[name] for name in pair]])
+        for name in pair:
+            write_sprite(f"item_{name}", [pictures[name]], (16, 16), palette)
 
-    # The map's rooms: unknown, visited, the player's, and the mark for something left behind
-    mark = [[None] * 32 for _ in range(32)]
-    for y in range(32):
-        for x in range(32):
-            if abs(x - 15.5) + abs(y - 15.5) < 6:
-                mark[y][x] = (255, 200, 60) if abs(x - 15.5) + abs(y - 15.5) < 5 else (16, 12, 20)
-    write_sprite("map", [map_cell((36, 32, 44), (72, 66, 84)), map_cell((96, 104, 84), (150, 160, 130)),
-                         map_cell((214, 214, 190), (255, 255, 255)), mark], (32, 32))
+    # The map's rooms: unknown, visited, the player's, and the marks for something left behind and the boss
+    mark = drawn(["....k....", "...kyk...", "..kyyyk..", ".kyyyyyk.", "kyyyyyyyk", ".kyyyyyk.", "..kyyyk..", "...kyk...", "....k...."],
+                 {"k": (16, 12, 20), "y": (255, 200, 60)})
+    boss_mark = drawn(["..kkkk..", ".krrrrk.", "krwrrwrk", "krwrrwrk", "krrrrrrk", ".kkkkkk."],
+                      {"k": (16, 12, 20), "r": (208, 56, 48), "w": (255, 255, 255)})
+    write_sprite("map", [map_cell((56, 52, 70), (92, 88, 108)), map_cell((96, 104, 84), (150, 160, 130)),
+                         map_cell((214, 214, 190), (255, 255, 255)), mark, boss_mark], (32, 16))
+    write_background("menu", menu(((4, 4, 136, 88), (144, 4, 92, 88), (4, 96, 232, 58)),
+                                  [(11 + 22 * x, 102 + 24 * y) for y in range(2) for x in range(10)]), 256)
+    write_background("menu_debug", menu(((4, 4, 232, 150),), ()), 256)
     font(OUT.parent / "third_party/butano/common/graphics/common_variable_8x16_font.bmp")
 
     def solid(picture):

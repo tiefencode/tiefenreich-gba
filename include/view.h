@@ -67,9 +67,7 @@ private:
     bn::camera_ptr _camera;
     bn::sprite_text_generator _text;
     bn::vector<bn::sprite_ptr, 40> _text_sprites;
-    bn::vector<bn::sprite_ptr, 2> _marks;          // around the chosen line of the menu
-    int _menu_widths[5] = {};
-    bn::vector<bn::sprite_ptr, 3 * game::room_count> _map_sprites;
+    bn::vector<bn::sprite_ptr, 3 * game::room_count + game::item_count> _menu_icons;  // the map and the items
     bn::optional<bn::regular_bg_ptr> _background;
     bn::optional<bn::regular_bg_ptr> _water;       // over the room's picture, under the figures
     bn::optional<bn::sprite_ptr> _wader;           // what shows of the player above the water
@@ -91,7 +89,8 @@ private:
     void _draw_story(const game::Game& game);
     void _write(const game::Game& game);
     void _write_menu(const game::Game& game);
-    void _mark(int choice);
+    void _open_menu(const game::Game& game);
+    void _draw_items(unsigned items);
     void _draw_map(const game::World& world);
     void _draw_world(const game::World& world);
     void _draw_room(const game::World& world);

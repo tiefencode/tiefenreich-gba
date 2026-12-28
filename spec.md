@@ -143,15 +143,33 @@ the floor is said in stage 2, Random floor.
 ### Screens
 
 - **SCREEN-1** The game shall start with the title picture. Start begins a run.
-- **SCREEN-2** Start shall pause and resume the game. The pause offers continue,
-  the map, resetting the room and back to the title, over the room. As if
-  time stood still, the room loses its colours within 0.2 s, with its figures and
-  obstacles, and is dimmed, so the menu stays readable.
+- **SCREEN-2** Start shall pause and resume the game. As if time stood still,
+  the room loses its colours within 0.2 s, with its figures and obstacles, and
+  is dimmed; then the pause screen covers it (Pause screen).
 - **SCREEN-3** WHEN the player dies, a new run shall start in room 01 after the
   death animation.
 - **SCREEN-4** WHEN the player leaves through the exit, one closing picture
   with a short text shall appear. Start leads back to the title.
 - **SCREEN-5** All texts shall be German.
+
+### Pause screen
+
+Map, items and menu at once, laid out as in The Minish Cap, whose graphics are
+not used.
+
+- **MENU-1** The pause screen shall show three rounded panels, dark with a light
+  rim: the map at the upper left, the menu at the upper right, the items across
+  the lower part.
+- **MENU-2** The menu shall offer "Weiter", "Raum neu", which resets the room
+  (PUSH-12), "Zum Titel", and "Debug" in every build but the cartridge's. Up and
+  down choose, A confirms. It does not scroll: six entries fit.
+- **MENU-3** The map shall have room for a floor of 6 x 4 rooms.
+- **MENU-4** The items shall show as icons in the order of the item list, in a
+  grid of 20 places. They are only looked at: no cursor, no descriptions.
+- **MENU-5** The debug menu shall show in one large panel of the same style.
+- **MENU-6** The room's figures leave the video memory while the pause screen
+  shows, as there is no palette left for the icons beside them. The room comes
+  back as it was left.
 
 ### Sound
 
@@ -238,8 +256,7 @@ effects; enemy sizes.
 
 ### 2a: Floor map
 
-- **MAP-1** The pause shall offer the map. It fills the
-  screen, and any button leads back.
+- **MAP-1** The pause screen shall show the map in a panel of its own (MENU-3).
 - **MAP-2** The map shall show visited rooms, rooms next to them as unknown,
   and where the player is.
 - **MAP-3** A visited room with a pickup, item or closed chest left in it

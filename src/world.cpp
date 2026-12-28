@@ -2774,9 +2774,9 @@ void Game::step(const Input& input)
 
         events = event_menu;
 
-        if(! start && (choice == choice_map || choice == choice_title))
+        if(! start && choice == choice_title)
         {
-            screen = choice == choice_map ? Screen::map : Screen::title;
+            screen = Screen::title;
             break;
         }
 
@@ -2815,14 +2815,6 @@ void Game::step(const Input& input)
 
         world.release_staff_button();
         screen = Screen::playing;
-        break;
-
-    case Screen::map:
-        if(input.any && ! _last.any)
-        {
-            screen = Screen::paused;
-            events = event_menu;
-        }
         break;
 
     case Screen::ending:
