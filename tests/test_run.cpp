@@ -1093,18 +1093,76 @@ static void test_the_glass_ball_changes_what_lies_in_the_room()
     CHECK(others > 10 && others < 60);
 }
 
-static void test_the_glass_ball_leaves_an_item_when_none_is_left()
+static void test_the_glass_ball_and_chests_never_run_out_of_items()
 {
     World world = carrying(PickupKind::glass_ball);
-    for(int i = 0; i < 3 * item_count; ++i)
+    world.items = bit(Item::snake);
+    Pickup& lying = world.floor.rooms[0].loot[0];
+    lying = { PickupKind::item, Item::feather, at(200, 60) };
+    for(int i = 0; i < 5 * item_count; ++i)
     {
-        world.floor.rooms[0].loot[0] = { PickupKind::item, Item::feather, at(200, 60) };
+        const Item before = lying.item;
         world.carried = PickupKind::glass_ball;
         run(world, 1);
         run(world, 1, "x");
-        CHECK(world.floor.rooms[0].loot[0].kind == PickupKind::item);
+        CHECK(world.carried == PickupKind::none && lying.kind == PickupKind::item);
+        CHECK(lying.item != before && lying.item != Item::snake && int(lying.item) < item_count);
     }
-    CHECK(world.floor.rooms[0].loot[0].item == Item::feather);
+
+    // All others are found: nothing to change it into
+    world.items = ((1u << item_count) - 1) & ~bit(lying.item);
+    const Item last = lying.item;
+    for(int i = 0; i < item_count; ++i)
+    {
+        world.carried = PickupKind::glass_ball;
+        run(world, 1);
+        run(world, 1, "x");
+    }
+    CHECK(world.carried == PickupKind::glass_ball && lying.item == last);
+
+    int items = 0;
+    for(unsigned seed = 1; seed <= 60; ++seed)
+    {
+        World chest = at_chest(chest_layout, Chest::locked, seed);
+        Pickup& other = chest.floor.rooms[0].loot[2];
+        other = { PickupKind::item, Item::feather, at(30, 30) };
+        chest.player.position = at(30, 150);
+        for(int i = 0; i < item_count - 1; ++i)
+        {
+            chest.carried = PickupKind::glass_ball;
+            run(chest, 1);
+            run(chest, 1, "x");
+        }
+        other = Pickup();
+        const Rect& box = chest.layout().obstacles[chest.layout().chest].footprint;
+        chest.player.position = at(box.x + box.w / 2, box.y + box.h + player_half_height);
+        chest.keys = 1;
+        run(chest, 1);
+        items += count_loot(chest, PickupKind::item);
+        for(const Pickup& pickup : chest.floor.rooms[0].loot) CHECK(int(pickup.item) < item_count);
+    }
+    CHECK(items);
+}
+
+static void test_a_book_at_its_limit_is_kept()
+{
+    for(PickupKind kind : { PickupKind::speed_book, PickupKind::range_book, PickupKind::rate_book, PickupKind::damage_book })
+    {
+        World world = arena();
+        int read = 0;
+        for(int i = 0; i < 30; ++i)
+        {
+            const Stats before = world.stats;
+            world.carried = kind;
+            run(world, 1);
+            run(world, 1, "x");
+            const bool changed = before.speed != world.stats.speed || before.range != world.stats.range ||
+                                 before.damage != world.stats.damage || before.fire_interval != world.stats.fire_interval;
+            CHECK(changed == (world.carried == PickupKind::none));
+            read += changed;
+        }
+        CHECK(read == (kind == PickupKind::speed_book ? 10 : kind == PickupKind::range_book || kind == PickupKind::rate_book ? 7 : 30));
+    }
 }
 
 int main()
@@ -1161,6 +1219,7 @@ int main()
     test_a_book_raises_its_value_for_the_run_each_time();
     test_books_end_at_the_originals_limits();
     test_the_glass_ball_changes_what_lies_in_the_room();
-    test_the_glass_ball_leaves_an_item_when_none_is_left();
+    test_the_glass_ball_and_chests_never_run_out_of_items();
+    test_a_book_at_its_limit_is_kept();
     return report();
 }

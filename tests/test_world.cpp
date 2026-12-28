@@ -1458,7 +1458,11 @@ static void test_the_boss_and_the_returning_staff_are_heard_on_the_way_in()
 static void go_down(World& world)
 {
     world.player.position = at(160, 150);
-    for(int i = 0; i < 200 && (! world.in_well || world.fade()); ++i) run(world, 1, "d");
+    for(int i = 0; i < 200 && (! world.in_well || world.fade()); ++i)
+    {
+        run(world, 1, "d");
+        CHECK(! (world.events & event_door_closes));
+    }
 }
 
 static void go_up(World& world)
@@ -1518,6 +1522,26 @@ static void test_the_way_into_the_well_is_shut_in_a_fight_and_only_in_the_first_
         elsewhere.enter(i, Side::up);
         CHECK((elsewhere.door(Side::down) != DoorState::none) ==
               (elsewhere.floor.rooms[i].next[int(Side::down)] >= 0 || (i == boss_room && elsewhere.floor.exit == Side::down)));
+    }
+}
+
+static void test_the_well_keeps_the_run_after_a_jump_of_the_debug_menu()
+{
+    for(bool boss : { false, true })
+    {
+        World world(1);
+        world.start_in_well(3);
+        run(world, fade_frames + 1);
+        if(boss) world.go_to_boss();
+        else world.go_to_floor(0);
+        run(world, 2 * fade_frames);
+        if(boss) world.enter(start_room, Side::up);
+        world.keys = 7;
+        world.items = bit(Item::feather);
+        go_down(world);
+        CHECK(world.in_well);
+        go_up(world);
+        CHECK(! world.in_well && world.keys == 7 && world.items == bit(Item::feather));
     }
 }
 
@@ -1592,5 +1616,6 @@ int main()
     test_the_boss_and_the_returning_staff_are_heard_on_the_way_in();
     test_the_first_room_leads_back_into_the_well();
     test_the_way_into_the_well_is_shut_in_a_fight_and_only_in_the_first_room();
+    test_the_well_keeps_the_run_after_a_jump_of_the_debug_menu();
     return report();
 }

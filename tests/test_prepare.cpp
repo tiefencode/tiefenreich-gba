@@ -868,6 +868,14 @@ static void test_a_room_full_of_loot_still_leaves_its_reward()
     }
 }
 
+static void test_a_one_use_item_laid_down_leaves_the_item()
+{
+    World world = in_room(pushing_layout);
+    world.lay_down({ PickupKind::item, Item::feather });
+    world.lay_down({ PickupKind::glass_ball });
+    CHECK(items_lying(world, { PickupKind::item, Item::feather }) == 1 && items_lying(world, { PickupKind::glass_ball }) == 1);
+}
+
 static void test_the_debug_menu_leads_back_to_the_pause()
 {
     static Game game;
@@ -915,6 +923,7 @@ int main()
     test_the_debug_menu_leads_to_the_boss();
     test_the_debug_menu_kills_all_enemies();
     test_the_debug_menu_leads_to_every_floor();
+    test_a_one_use_item_laid_down_leaves_the_item();
     test_the_debug_menu_leads_back_to_the_pause();
     test_the_debug_menu_lays_down_every_item();
     test_a_room_full_of_loot_still_leaves_its_reward();

@@ -563,6 +563,7 @@ void World::start_in_well(unsigned seed)
 void World::_return_to_well()
 {
     enter(start_room, Side::down);
+    events &= ~unsigned(event_door_closes);
     _to_well = false;
     in_well = true;
     waiting = false;
@@ -967,6 +968,7 @@ void World::go_to_boss()
     }
 
     in_well = false;
+    _laid_out = true;
 
     for(int i = 0; i < room_count; ++i)
     {
@@ -1030,6 +1032,7 @@ void World::go_to_floor(int next)
     constexpr int most_on_a_floor = 5;
     _drawn = std::popcount(items) + most_on_a_floor > item_count ? 0 : items;
     in_well = false;
+    _laid_out = true;
     _enter_floor(next);
     _transition = fade_frames;
 }
@@ -1047,7 +1050,7 @@ void World::lay_down(const Find& find)
     // One item at a time, as each needs a palette of its own
     for(Pickup& pickup : floor.rooms[room].loot)
     {
-        pickup.kind = pickup.kind == PickupKind::item ? PickupKind::none : pickup.kind;
+        pickup.kind = pickup.kind == PickupKind::item && find.kind == PickupKind::item ? PickupKind::none : pickup.kind;
     }
 
     // Not dropped as an item, which would be a random one
@@ -1624,9 +1627,11 @@ PickupKind World::_draw_use()
     return PickupKind(int(PickupKind::item) + 1 + _random.draw(use_count));
 }
 
-// Evenly from the items not drawn yet; far fewer lie on a floor than there are
+// Evenly from the items not drawn yet, and once all were, from those not found
 Item World::_draw_item()
 {
+    constexpr unsigned all = (1u << item_count) - 1;
+    _drawn = _drawn != all ? _drawn : items != all ? items : 0;
     int left = item_count;
 
     for(int i = 0; i < item_count; ++i)
@@ -2711,10 +2716,11 @@ void World::_step_chest()
     }
 }
 
-// Each thing lying in the room becomes another of its kind; false if there is none
+// Each thing lying in the room becomes another of its kind; false if nothing changes
 bool World::_reroll()
 {
-    bool found_any = false;
+    constexpr unsigned all = (1u << item_count) - 1;
+    bool changed = false;
 
     for(Pickup& pickup : floor.rooms[room].loot)
     {
@@ -2725,21 +2731,45 @@ bool World::_reroll()
             continue;
         }
 
-        found_any = true;
-
         if(pickup.kind == PickupKind::item)
         {
-            _drawn |= bit(pickup.item);
-            pickup.item = _drawn == (1u << item_count) - 1 ? pickup.item : _draw_item();
+            _drawn |= items | bit(pickup.item);
+            _drawn = _drawn == all ? items | bit(pickup.item) : _drawn;
+
+            if(_drawn != all)
+            {
+                pickup.item = _draw_item();
+                changed = true;
+            }
             continue;
         }
+
+        changed = true;
 
         const int first = int(is_use(pickup.kind) ? PickupKind::speed_book : PickupKind::half_heart);
         const int count = is_use(pickup.kind) ? use_count : int(PickupKind::item) - first;
         pickup.kind = PickupKind(first + (kind - first + 1 + _random.draw(count - 1)) % count);
     }
 
-    return found_any;
+    return changed;
+}
+
+// False for a book whose value is at its limit
+bool World::_read()
+{
+    Books more = books;
+    ++(carried == PickupKind::speed_book ? more.speed : carried == PickupKind::range_book ? more.range :
+       carried == PickupKind::damage_book ? more.damage : more.rate);
+    const Stats read = stats_of(items, more);
+
+    if(read.speed == stats.speed && read.range == stats.range && read.damage == stats.damage && read.fire_interval == stats.fire_interval)
+    {
+        return false;
+    }
+
+    books = more;
+    stats = read;
+    return true;
 }
 
 void World::_use()
@@ -2766,22 +2796,14 @@ void World::_use()
         break;
 
     case PickupKind::speed_book:
-        ++books.speed;
-        events |= event_pickup;
-        break;
-
     case PickupKind::range_book:
-        ++books.range;
-        events |= event_pickup;
-        break;
-
     case PickupKind::damage_book:
-        ++books.damage;
-        events |= event_pickup;
-        break;
-
     case PickupKind::rate_book:
-        ++books.rate;
+        if(! _read())
+        {
+            return;
+        }
+
         events |= event_pickup;
         break;
 
@@ -2789,7 +2811,6 @@ void World::_use()
         return;
     }
 
-    stats = stats_of(items, books);
     carried = PickupKind::none;
 }
 

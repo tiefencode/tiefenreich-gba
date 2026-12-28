@@ -17,6 +17,14 @@ namespace
         int hearts;
     };
 
+    // What a book adds and where it ends, in the units above; range at the width of the screen
+    constexpr int book_speed = 10;
+    constexpr int book_range = 20;
+    constexpr int book_damage = 3;
+    constexpr int most_speed = 200;
+    constexpr int most_range = 240;
+    constexpr int most_rate = 12;
+
     constexpr Effect effects[item_count] = {
         { 10, 0, 0, 0, 0 },
         { 30, 0, 0, 0, 0 },
@@ -49,12 +57,10 @@ Stats stats_of(unsigned items, const Books& books)
         }
     }
 
-    // The original's books and limits: 10 % speed up to twice, 0.75 damage, half a shot more up to six per second.
-    // Range ends at the width of the screen, as nothing beyond it shows
-    sum.speed = std::min(sum.speed + 10 * books.speed, 200);
-    sum.range = std::min(sum.range + 20 * books.range, 240);
-    sum.damage += 3 * books.damage;
-    sum.rate = std::min(sum.rate + books.rate, 12);
+    sum.speed = std::min(sum.speed + book_speed * books.speed, most_speed);
+    sum.range = std::min(sum.range + book_range * books.range, most_range);
+    sum.damage += book_damage * books.damage;
+    sum.rate = std::min(sum.rate + books.rate, most_rate);
 
     const bool fans = items & bit(Item::snake);
     return {
