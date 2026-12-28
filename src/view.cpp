@@ -24,6 +24,7 @@
 #include "bn_regular_bg_items_ending.h"
 #include "bn_regular_bg_items_cistern_water.h"
 #include "bn_regular_bg_items_room_cistern.h"
+#include "bn_regular_bg_items_room_crypt.h"
 #include "bn_regular_bg_items_room_depths.h"
 #include "bn_regular_bg_items_light.h"
 #include "bn_regular_bg_items_menu.h"
@@ -131,6 +132,9 @@
 #include "bn_sprite_items_dust.h"
 #include "bn_sprite_items_rat.h"
 #include "bn_sprite_items_ratling.h"
+#include "bn_sprite_items_spider.h"
+#include "bn_sprite_items_spiderling.h"
+#include "bn_sprite_items_web.h"
 #include "bn_sprite_items_slimelet.h"
 #include "bn_sprite_items_staff.h"
 #include "bn_sprite_items_statue_niche.h"
@@ -287,6 +291,7 @@ namespace
           { "Die Tiefen", "The Depths" } },
         { bn::regular_bg_items::room_cistern, &bn::regular_bg_items::cistern_water, bn::sprite_items::rat,
           bn::sprite_items::bag, { "Zisterne", "Cistern" } },
+        { bn::regular_bg_items::room_crypt, nullptr, bn::sprite_items::spider, bn::sprite_items::web, { "Krypta", "Crypt" } },
     };
     static_assert(sizeof(level_looks) / sizeof(level_looks[0]) == game::level_count);
 
@@ -379,11 +384,11 @@ namespace
         // In the order of game::EnemyKind
         static constexpr const bn::sprite_item* items[] = { &bn::sprite_items::zombie, &bn::sprite_items::warrior,
                                                             &bn::sprite_items::mage, &bn::sprite_items::slimelet,
-                                                            &bn::sprite_items::ratling };
+                                                            &bn::sprite_items::ratling, &bn::sprite_items::spiderling };
         static constexpr const bn::sprite_item* wet_items[] = { &bn::sprite_items::zombie_wet, &bn::sprite_items::warrior_wet,
                                                                 &bn::sprite_items::mage_wet, &bn::sprite_items::slimelet,
-                                                                &bn::sprite_items::ratling };
-        static_assert(sizeof(items) / sizeof(items[0]) == int(game::EnemyKind::ratling) + 1);
+                                                                &bn::sprite_items::ratling, &bn::sprite_items::spiderling };
+        static_assert(sizeof(items) / sizeof(items[0]) == int(game::EnemyKind::spiderling) + 1);
         static_assert(sizeof(wet_items) == sizeof(items));
         return *(wet ? wet_items : items)[int(kind)];
     }
@@ -472,20 +477,25 @@ namespace
 
     [[nodiscard]] int boss_frame(const game::Boss& boss, int clock)
     {
+        const bool spider = boss.kind == game::BossKind::spider;
+
         if(boss.state == game::BossState::dying)
         {
-            return 12 + bn::min((game::boss_dying_frames - boss.timer) / 15, 3);
+            return (spider ? 16 : 12) + bn::min((game::boss_dying_frames - boss.timer) / 15, 3);
+        }
+
+        if(boss.attacking && boss.attack == game::BossAttack::leap)
+        {
+            // Crouched before and after, its legs spread in the air
+            return boss.height() ? 7 : 5;
         }
 
         if(boss.attacking)
         {
-            if(boss.kind == game::BossKind::rat)
-            {
-                return 4 + bn::min((game::boss_attack_frames - boss.attacking) / 8, 3);
-            }
-
-            const bool spits = boss.attack == game::BossAttack::burst || boss.attack == game::BossAttack::globs;
-            return (spits ? 8 : 4) + bn::min((game::boss_attack_frames - boss.attacking) / 8, 3);
+            const bool spits = boss.attack == game::BossAttack::burst;
+            const bool throws = boss.attack == game::BossAttack::globs;
+            const int row = boss.kind == game::BossKind::rat ? 1 : spider ? (spits ? 3 : 2) : spits || throws ? 2 : 1;
+            return row * 4 + bn::min((game::boss_attack_frames - boss.attacking) / 8, 3);
         }
 
         return (clock / 12) % 4;
@@ -859,7 +869,7 @@ void View::_write(const game::Game& game)
         break;
 
     case game::Screen::ending:
-        _text.generate(0, -20, _english ? "The rat is defeated." : "Die Ratte ist besiegt.", _text_sprites);
+        _text.generate(0, -20, _english ? "The spider is defeated." : "Die Spinne ist besiegt.", _text_sprites);
         _text.generate(0, 0, _english ? "You have escaped the depths." : "Du bist den Tiefen entkommen.", _text_sprites);
         _text.generate(0, 40, "START", _text_sprites);
         break;
@@ -1390,7 +1400,7 @@ void View::_draw_boss(const game::World& world)
 
     if(shown)
     {
-        stage.boss.set_position(screen(boss.position, 25));
+        stage.boss.set_position(screen(boss.position, 25 + boss.height()));
         const bn::sprite_item& look = level_looks[world.level].boss;
         show_frame(stage.boss, look, boss_frame(boss, _clock));
         stage.boss.set_palette(boss.flash ? white_palette : look.palette_item());
@@ -1577,6 +1587,7 @@ void View::_play(unsigned events, int level)
         { game::event_player_hurt, 2, { player_hurt_1, player_hurt_2, player_hurt_1 }, 1, 1 },
         { game::event_boss_dies, 1, { boss_dies, boss_dies, boss_dies }, 1, 1, 0 },
         { game::event_boss_dies, 1, { rat_dies, rat_dies, rat_dies }, 1, 1, 1 },
+        { game::event_boss_dies, 1, { spider_dies, spider_dies, spider_dies }, 1, 1, 2 },
         { game::event_boss_appears, 1, { boss_appears, boss_appears, boss_appears }, 1, 1, 0 },
         { game::event_exit_appears, 1, { exit_appears, exit_appears, exit_appears }, 0.6, 1 },
         { game::event_staffs_gone, 1, { staff_gone, staff_gone, staff_gone }, 0.8, 1 },
@@ -1595,18 +1606,23 @@ void View::_play(unsigned events, int level)
         { game::event_swing, 1, { swing, swing, swing }, 0.7, 1 },
         { game::event_boss_shot, 1, { boss_shot, boss_shot, boss_shot }, 0.8, 1, 0 },
         { game::event_boss_shot, 1, { rat_shot, rat_shot, rat_shot }, 0.8, 1, 1 },
+        { game::event_boss_shot, 2, { spider_shot_1, spider_shot_2, spider_shot_1 }, 0.8, 1, 2 },
         { game::event_enemy_dies, 1, { enemy_dies, enemy_dies, enemy_dies }, 0.8, 1 },
         { game::event_skeleton_dies, 1, { skeleton_dies, skeleton_dies, skeleton_dies }, 0.8, 1 },
         { game::event_slimelet_dies, 1, { slimelet_dies, slimelet_dies, slimelet_dies }, 0.7, 1, 0 },
         { game::event_slimelet_dies, 1, { ratling_dies, ratling_dies, ratling_dies }, 0.7, 1, 1 },
+        { game::event_slimelet_dies, 1, { spiderling_dies, spiderling_dies, spiderling_dies }, 0.7, 1, 2 },
         { game::event_glob_lands, 1, { glob_splat, glob_splat, glob_splat }, 0.6, 1, 0 },
         { game::event_glob_lands, 1, { bag_split, bag_split, bag_split }, 0.6, 1, 1 },
+        { game::event_glob_lands, 1, { web_rip, web_rip, web_rip }, 0.6, 1, 2 },
         { game::event_boss_idle, 2, { boss_idle_1, boss_idle_2, boss_idle_1 }, 0.7, 1, 0 },
         { game::event_boss_idle, 2, { rat_idle_1, rat_idle_2, rat_idle_1 }, 0.7, 1, 1 },
+        { game::event_boss_idle, 2, { spider_idle_1, spider_idle_2, spider_idle_1 }, 0.7, 1, 2 },
         { game::event_enemy_idle, 2, { enemy_idle_1, enemy_idle_2, enemy_idle_1 }, 0.6, 1 },
         { game::event_skeleton_idle, 2, { skeleton_idle_1, skeleton_idle_2, skeleton_idle_1 }, 0.6, 1 },
         { game::event_slimelet_idle, 2, { boss_idle_1, boss_idle_2, boss_idle_1 }, 0.4, 2, 0 },
         { game::event_slimelet_idle, 2, { rat_idle_1, rat_idle_2, rat_idle_1 }, 0.4, 2, 1 },
+        { game::event_slimelet_idle, 2, { spider_idle_1, spider_idle_2, spider_idle_1 }, 0.4, 2, 2 },
         { game::event_enemy_hurt, 1, { enemy_hurt, enemy_hurt, enemy_hurt }, 0.6, 1 },
         { game::event_skeleton_hurt, 1, { skeleton_hurt, skeleton_hurt, skeleton_hurt }, 0.6, 1 },
         { game::event_impact, 3, { impact_1, impact_2, impact_3 }, 0.8, 1 },

@@ -645,7 +645,7 @@ troll's cauldron, coloured bosses, the blocked door on arrival.
   Sheets already mixed with its colour show them, so no figure takes a second
   sprite as in the well.
 - **MOOD-3** In the Krypta, two cages shall hang still on the upper wall, part
-  of the room picture.
+  of the room picture, so figures pass in front of them.
 - **MOOD-4** In the Schwelle, slanted strips of light shall lie in the room,
   part of the room picture.
 - **MOOD-5** No mood effect shall change a rule or hide an enemy or a shot.
@@ -666,6 +666,7 @@ its own pictures and sounds.
   follows the target, holds still as a warning, and the spider lands there with
   a ring of shots. In the air it can neither hurt nor be hurt.
 - **SPIDER-3** Web balls shall burst as globs do, and spit is the slime's burst.
+  The spider dies with the voice of the original's small one, as it has none.
 - **TROLL-1** The troll shall walk and attack at a fixed interval, choosing at
   random among ring, burst, bone balls, bone piles and summoning a skeleton
   warrior.

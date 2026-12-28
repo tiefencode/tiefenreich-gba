@@ -185,13 +185,14 @@ static void test_the_rat_is_no_faster_than_fast_enemies()
     CHECK(rat_speed <= fast_speed);
 }
 
-static void test_every_attack_of_the_rat_has_its_size()
+static void check_attacks(BossKind kind, int thrown, EnemyKind helper, int helper_hit_points)
 {
-    World world = fight(BossKind::rat, 5);
-    int seen[4] = {};
-    for(int i = 0; i < 200 * 60; ++i)
+    World world = fight(kind, 5);
+    int seen[int(BossAttack::leap) + 1] = {};
+    for(int i = 0; i < 300 * 60; ++i)
     {
-        const bool hits = world.boss.attacking == boss_attack_frames - boss_attack_hit + 1;
+        const bool hits = world.boss.attack != BossAttack::leap && world.boss.attacking == boss_attack_frames - boss_attack_hit + 1;
+        seen[int(BossAttack::leap)] += world.boss.attack == BossAttack::leap && world.boss.attacking == 1;
         if(hits)
         {
             for(EnemyShot& shot : world.enemy_shots) shot.alive = false;
@@ -205,7 +206,7 @@ static void test_every_attack_of_the_rat_has_its_size()
         if(world.boss.attack == BossAttack::burst) CHECK(shots >= 6 && shots <= 8);
         if(world.boss.attack == BossAttack::globs)
         {
-            CHECK(shots == rat_bag_count);
+            CHECK(shots == thrown);
             for(const EnemyShot& shot : world.enemy_shots) CHECK(! shot.alive || shot.glob);
         }
         if(world.boss.attack != BossAttack::summon) continue;
@@ -213,11 +214,91 @@ static void test_every_attack_of_the_rat_has_its_size()
         for(const Enemy& enemy : world.enemies)
         {
             if(enemy.state == EnemyState::none) continue;
-            CHECK(enemy.kind == EnemyKind::ratling && enemy.hit_points == ratling_hit_points);
+            CHECK(enemy.kind == helper && enemy.hit_points == helper_hit_points);
         }
     }
     CHECK(seen[int(BossAttack::burst)] && seen[int(BossAttack::globs)] && seen[int(BossAttack::summon)]);
     CHECK(! seen[int(BossAttack::ring)]);
+    CHECK((seen[int(BossAttack::leap)] > 0) == (kind == BossKind::spider));
+}
+
+static void test_every_attack_has_its_size()
+{
+    check_attacks(BossKind::rat, rat_bag_count, EnemyKind::ratling, ratling_hit_points);
+    check_attacks(BossKind::spider, spider_web_count, EnemyKind::spiderling, spiderling_hit_points);
+}
+
+// --- spider
+
+static void test_the_spider_attacks_at_a_fixed_interval()
+{
+    World world = fight(BossKind::spider);
+    CHECK(world.boss.hit_points == spider_hit_points);
+    int since = 0;
+    int attacks = 0;
+    for(int i = 0; i < 60 * 60; ++i)
+    {
+        const int before = world.boss.attacking;
+        const bool leapt = world.boss.attack == BossAttack::leap;
+        world.step(Input());
+        ++since;
+        if(before || ! world.boss.attacking) continue;
+        if(attacks++) CHECK(since == spider_attack_interval + (leapt ? leap_frames : 0));
+        since = 0;
+    }
+    CHECK(attacks > 15);
+}
+
+// Right before the spider leaves the ground
+static World leaping()
+{
+    World world = fight(BossKind::spider);
+    world.boss.position = at(100, 90);
+    world.player.position = at(220, 90);
+    world.boss.attack = BossAttack::leap;
+    world.boss.attacking = leap_frames;
+    world.boss.clock = 10000;
+    run(world, leap_windup);
+    CHECK(! world.boss.height() && world.boss.position.x == at(100, 90).x);
+    return world;
+}
+
+static void test_the_spider_lands_where_its_shadow_held_still()
+{
+    World world = leaping();
+    run(world, leap_follow);
+    CHECK(world.boss.height() == leap_height);
+    const Vec shadow = world.boss.position;
+    CHECK(std::abs(shadow.x - at(100, 90).x - leap_follow * leap_speed) < unit);
+    world.player.position = at(40, 40);
+    run(world, leap_warn);
+    CHECK(world.boss.height() == leap_height);
+    run(world, leap_fall - 1);
+    CHECK(world.boss.height() > 0 && world.boss.height() < leap_height && ! alive(world.enemy_shots));
+    run(world, 1);
+    CHECK(! world.boss.height() && alive(world.enemy_shots) == 16);
+    CHECK(world.boss.position.x == shadow.x && world.boss.position.y == shadow.y);
+    run(world, leap_land);
+    CHECK(! world.boss.attacking);
+}
+
+static void test_the_spider_neither_hurts_nor_is_hurt_in_the_air()
+{
+    World world = leaping();
+    run(world, 20);
+    for(bool air : { true, false })
+    {
+        if(! air) run_until(world, leap_frames, "", [&]{ return ! world.boss.height(); });
+        for(EnemyShot& shot : world.enemy_shots) shot.alive = false;
+        world.player.invulnerable = 0;
+        world.player.position = world.boss.position;
+        const int hearts = world.player.half_hearts;
+        const int hit_points = world.boss.hit_points;
+        put_deadly_shot(world, world.boss.position);
+        world.step(Input());
+        CHECK((world.player.half_hearts == hearts) == air);
+        CHECK((world.boss.hit_points == hit_points) == air);
+    }
 }
 
 static void test_ratlings_go_with_the_rat()
@@ -262,7 +343,10 @@ int main()
     test_crystals_are_rarer_on_the_later_floors();
     test_the_rat_runs_and_stands_to_attack();
     test_the_rat_is_no_faster_than_fast_enemies();
-    test_every_attack_of_the_rat_has_its_size();
+    test_every_attack_has_its_size();
+    test_the_spider_attacks_at_a_fixed_interval();
+    test_the_spider_lands_where_its_shadow_held_still();
+    test_the_spider_neither_hurts_nor_is_hurt_in_the_air();
     test_ratlings_go_with_the_rat();
     return report();
 }

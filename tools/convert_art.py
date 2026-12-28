@@ -598,6 +598,14 @@ def main():
     write_sprite("ratling", ratling, (32, 32), palette)
     write_sprite("bag", bag, (32, 32), palette)
 
+    spider = cells(half("bosses/spider_boss.png"), 64, 64)
+    spiderling = [place(c, 32, 32) for c in cells(half("enemies/spiderling.png"), 16, 16)]
+    web = [place(half("enemies/projectiles/web_ball.png"), 32, 32, bottom=False)]
+    palette = shared_palette([spider, spiderling, web])
+    write_sprite("spider", spider, (64, 64), palette)
+    write_sprite("spiderling", spiderling, (32, 32), palette)
+    write_sprite("web", web, (32, 32), palette)
+
     hearts = [place(half(f"ui/heart_{state}.png"), 16, 16, bottom=False) for state in ("empty", "half", "full")]
     drops = [place(half(f"pickups/{name}.png"), 16, 16, bottom=False) for name in ("heart_half", "heart", "key", "crystal")]
     key = [place(half("ui/key.png"), 16, 16, bottom=False)]
@@ -700,8 +708,13 @@ def main():
     def solid(picture):
         return [[p or (0, 0, 0) for p in row] for row in picture]
 
-    for theme in ("depths", "cistern"):
-        write_background(f"room_{theme}", solid(halve(read_png(assets / f"rooms/{theme}/background.png"))), 512)
+    for theme in ("depths", "cistern", "crypt"):
+        picture = solid(halve(read_png(assets / f"rooms/{theme}/background.png")))
+        if theme == "crypt":
+            # Two cages hang on short chains from the upper wall, beside its banners
+            for cage, x in (("cage_01", 44), ("cage_02", 256)):
+                paste(picture, half(f"rooms/crypt/{cage}.png")[12:], x, 9)
+        write_background(f"room_{theme}", picture, 512)
     title = solid(resize(read_png(assets / "ui/title_background.png"), 284, 160))
     title = [row[22:262] for row in title]
     paste(title, resize(read_png(assets / "ui/title.png"), 216, 72), 12, 2)
