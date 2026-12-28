@@ -398,8 +398,7 @@ private:
     void _step_pickups();
     void _step_chest();
     void _use();
-    [[nodiscard]] bool _reroll();
-    [[nodiscard]] bool _read();
+    void _reroll();
     void _step_doors();
     [[nodiscard]] Item _draw_item();
     [[nodiscard]] PickupKind _draw_use();
