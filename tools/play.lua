@@ -437,7 +437,7 @@ local function on_frame()
             emu:write8(game + at.colour, 3)
             emu:write32(game + at.carriers, 7)
         end
-        if fights_boss and int(at.boss_hit_points) < 800 then shot("boss") end
+        if fights_boss and int(at.boss_hit_points) < 600 then shot("boss") end
         local waiting = int(at.wave_left) > 0 and emu:read8(game + at.waiting) == 1
         if int(at.wave_left) > 0 and not waiting and not ex and count == 0 and not fights_boss then
             if delay == 0 and boxed and layout_of(room) == 6 and prepared == room then
@@ -463,7 +463,7 @@ local function on_frame()
         elseif ex or int(at.wave_left) > 0 then
             if fights_boss and level > 0 and not seen_thrown[level] then
                 -- Summon until four helpers live, then bags or web balls among them
-                emu:write32(game + at.boss_hit_points, 1400)
+                emu:write32(game + at.boss_hit_points, 750)
                 -- A leap that has begun goes on, as it lasts longer
                 if int(at.boss_attacking) > 17 and int(at.boss_attacking) <= 32 then emu:write8(game + at.boss_attack, count >= 4 and 2 or 3) end
                 if int(at.boss_attacking) == 18 then
@@ -481,7 +481,7 @@ local function on_frame()
                 emu:write32(game + at.boss_attacking, 164)
             elseif fights_boss and level == 0 and not seen_ring then
                 -- Summon until four slimelets live, then a ring among them
-                emu:write32(game + at.boss_hit_points, 1000)
+                emu:write32(game + at.boss_hit_points, 750)
                 if int(at.boss_attacking) > 17 then emu:write8(game + at.boss_attack, count >= 4 and 1 or 3) end
                 if int(at.boss_attacking) == 10 and emu:read8(game + at.boss_attack) == 1 and count >= 4 then
                     seen_ring = true

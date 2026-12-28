@@ -206,7 +206,7 @@ Lengths and speeds are GBA pixels. "New" has no counterpart in the original.
 | Take-back time, distance | 2 s, 10 px | original |
 | Staff hit points | 3 half hearts | original |
 | Staff recharge after breaking | 10 s | original |
-| Boss hit points, walking speed | 250, 15 px per s | original |
+| Boss hit points, walking speed | 187.5, 15 px per s | three quarters of the original's 250, which took too long; speed original |
 | Boss attack interval | 4 s, the first after a full interval | slower than the original's 3.2 s |
 | Boss burst | 6 to 8 shots in a 50° cone | original |
 | Boss ring | 16 shots | original |
@@ -686,7 +686,7 @@ of every enemy, the spider's white.
 
 | Value | Rat | Spider | Troll | Source |
 |---|---|---|---|---|
-| Hit points | 350 | 450 | 700 | original |
+| Hit points | 262.5 | 337.5 | 525 | three quarters of the original, as the slime |
 | Speed | 37.5 px per s | 90 px per s | 45 px per s | ENEMY-8; the original's rat has 55, its spider 120 |
 | Attack interval | one per stop | one per stop, then 1 s of rest | 2 s | the troll a quarter slower than the original, as the slime |
 | Thrown at once | 3 bags | 2 web balls | 2 bone balls or 3 piles | simplified |
