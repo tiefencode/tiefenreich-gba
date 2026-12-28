@@ -20,7 +20,7 @@ public:
     void update(const game::Game& game);
 
 private:
-    static constexpr int max_hearts = 8;           // with every item that adds one
+    static constexpr int max_hearts = 9;           // with every item that adds one
     static constexpr int health_cells = 8;
     static constexpr int max_bursts = 3;           // crates seen breaking at once
     static constexpr int burst_splinters = 5;

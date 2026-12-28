@@ -13,6 +13,7 @@ enum class Item : unsigned char
     bean,
     needle,
     box,
+    music_box,
     snake,
     ball,
     arrow,

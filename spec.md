@@ -431,6 +431,7 @@ comes filled.
 | Zauberbohne | damage +1, one more heart | original; the player grows within 0.7 s, wobbling, and looks 1.25 times as large, less than the original's 1.5, needs as much room between obstacles as an enemy (ROOM-6) and is hit as before; whoever grows in a narrower place can still walk out of it |
 | Blutnadel | damage x 1.5 | original, without Madness |
 | Zauberkasten | speed +10 %, damage +1, range +20 px, 0.5 shots per s more, one more heart | original, without Luck |
+| Musikschachtel | the same as the Zauberkasten | original, without Luck |
 | Dreizüngige Schlange | a fan of three shots 45° apart, half the fire rate | original |
 | Hüpfball | shots bounce off walls and high obstacles at an angle up to 45° off by chance until their range ends; the orb is pressed flat for a moment at each bounce | original, without its limit of 80°; the flattening is new |
 | Geisterpfeil | shots pass through enemies and hit each once | original |
