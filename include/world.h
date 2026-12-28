@@ -87,11 +87,15 @@ constexpr int well_radius = 62;
 constexpr int well_door = 36;
 constexpr Rect well_blocks[] = { { 143, 28, 5, 25 }, { 172, 28, 6, 25 } };   // beside its stairs
 constexpr int story_fade_frames = 30;
-constexpr int story_fall_fade_frames = 3 * 60;     // out of the fall
+constexpr int story_dusk_frames = 5 * 60;       // of the fall, at its end
+constexpr int story_break = 2;                     // the picture in which the ground breaks
+constexpr int story_shake_start = story_fade_frames + 60;  // time to look at the picture first
+constexpr int story_shake_frames = 48;
 constexpr int found_frames = 180;
 
 constexpr int max_enemies = 8;
 constexpr int max_shots = 12;
+constexpr int pressed_frames = 8;
 constexpr int max_enemy_shots = 48;
 
 struct Input
@@ -179,6 +183,8 @@ struct Shot
     int damage;
     unsigned hit;                                  // whom it went through: a bit per enemy
     bool hit_boss;
+    int pressed;                                   // frames it stays flat after a bounce
+    bool pressed_upright;                          // by a wall beside it, not above or below
 };
 
 struct EnemyShot
@@ -372,7 +378,8 @@ private:
     void _set_staff();
     void _step_shots();
     void _step_enemy_shots();
-    [[nodiscard]] bool _push(int x, int y);
+    [[nodiscard]] Vec _player_size() const;
+    [[nodiscard]] bool _push(int x, int y, const Vec& size);
     [[nodiscard]] bool _calm() const;
     void _step_waiting();
     void _count_down();
@@ -437,6 +444,7 @@ public:
     [[nodiscard]] int story_picture() const;
     [[nodiscard]] int story_shown() const;         // frames since the picture came
     [[nodiscard]] int story_fade() const;          // 0 clear to story_fade_frames black
+    [[nodiscard]] int story_shake() const;         // frames left of it, 0 when the picture is still
 
     Screen screen = Screen::title;
     int choice = 0;                                // in the pause, a PauseChoice
@@ -470,5 +478,7 @@ constexpr int boss_half_height = 6;
 constexpr int staff_half_width = 3;
 constexpr int staff_half_height = 2;
 constexpr int shot_height = 6;
+constexpr int orb_height = shot_height + 3;        // of the middle of its picture
+constexpr int orb_radius = 4;
 
 }

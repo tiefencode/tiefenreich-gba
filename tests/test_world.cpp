@@ -1303,19 +1303,47 @@ static void test_a_death_starts_in_the_first_room()
     CHECK(! world.in_well && world.room == start_room && world.armed());
 }
 
-static void test_the_fall_fades_out_slowly_into_the_well()
+static void test_the_fall_darkens_after_two_seconds()
 {
+    CHECK(story_fall_frames - story_dusk_frames == 2 * 60);
     static Game game;
-    run(game, title_idle_frames + story_fall * story_picture_frames + story_fall_frames - story_fall_fade_frames - 1);
-    CHECK(game.story_picture() == story_fall && ! game.story_fade());
-    run(game, story_fall_fade_frames / 2);
-    CHECK(game.story_fade() == story_fade_frames / 2);
-    run(game, story_fall_fade_frames / 2);
+    run(game, title_idle_frames + story_fall * story_picture_frames + story_fade_frames);
+
+    for(int i = story_fade_frames; i < story_fall_frames - story_dusk_frames; ++i)
+    {
+        CHECK(game.story_picture() == story_fall && ! game.story_fade());
+        run(game, 1);
+    }
+
+    int before = 0;
+
+    for(int i = 0; i < story_dusk_frames - 1; ++i)
+    {
+        CHECK(game.story_fade() - before == 0 || game.story_fade() - before == 1);
+        before = game.story_fade();
+        run(game, 1);
+    }
+
     CHECK(game.screen == Screen::story && game.story_fade() == story_fade_frames);
     run(game, 1);
     CHECK(game.world.in_well && game.world.fade() == fade_frames);
     run(game, fade_frames);
     CHECK(game.world.in_well && ! game.world.fade());
+}
+
+static void test_the_breaking_ground_shakes_once()
+{
+    CHECK(story_shake_start - story_fade_frames == 60);
+    static Game game;
+    run(game, title_idle_frames);
+
+    for(int i = 0; i < story_fall * story_picture_frames + story_fall_frames; ++i)
+    {
+        const int since = i - story_break * story_picture_frames - story_shake_start;
+        const bool shakes = since >= 0 && since < story_shake_frames;
+        CHECK(game.story_shake() == (shakes ? story_shake_frames - since : 0));
+        run(game, 1);
+    }
 }
 
 static void test_start_skips_the_story()
@@ -1483,7 +1511,8 @@ int main()
     test_the_boss_takes_its_slimelets_and_shots_along();
     test_death_starts_a_new_run();
     test_a_title_left_alone_tells_the_story();
-    test_the_fall_fades_out_slowly_into_the_well();
+    test_the_fall_darkens_after_two_seconds();
+    test_the_breaking_ground_shakes_once();
     test_start_skips_the_story();
     test_the_well_holds_the_player_until_the_door();
     test_the_time_in_the_well_draws_the_floor();

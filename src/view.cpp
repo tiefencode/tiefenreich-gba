@@ -5,6 +5,7 @@
 #include "bn_blending.h"
 #include "bn_color.h"
 #include "bn_core.h"
+#include "bn_math.h"
 #include "bn_display.h"
 #include "bn_music.h"
 #include "bn_music_items.h"
@@ -117,6 +118,9 @@ namespace
     constexpr bn::fixed music_volume = 0.5;
     constexpr int music_pieces = 4;
     constexpr int music_parts = 20;                // of one piece in the module
+    constexpr int still_frames = 12;
+    constexpr bn::fixed pause_fade = 0.4;
+    constexpr int growing_frames = 42;                 // three wobbles
     constexpr int text_order = -100;               // the text generator keeps only 8 bits
     constexpr int menu_top = -10;
     constexpr int menu_step = 18;
@@ -323,6 +327,25 @@ namespace
         return view * 4 + (clock / 30) % 2;
     }
 
+    // The bean lets the player grow, wobbling at first. What can be hit stays as it is
+    [[nodiscard]] bn::fixed player_size(const game::World& world)
+    {
+        if(! (world.items & game::bit(game::Item::bean)))
+        {
+            return 1;
+        }
+
+        constexpr bn::fixed grown = 0.25;
+        const int age = game::found_frames - world.found_left;
+
+        if(! world.found_left || world.found != game::Item::bean || age >= growing_frames)
+        {
+            return 1 + grown;
+        }
+
+        return 1 + grown * age / growing_frames + bn::degrees_lut_sin(bn::fixed(age % 14 * 360 / 14)) / 8;
+    }
+
     [[nodiscard]] int enemy_frame(const game::Enemy& enemy, int clock)
     {
         constexpr int cycle[] = { 0, 1, 2, 1 };
@@ -367,8 +390,13 @@ View::Stage::Stage(const bn::camera_ptr& camera) :
     boss_shadow(shadow(bn::sprite_items::boss_shadow, camera)),
     key(fixed_icon(bn::sprite_items::key, -68, -71)),
     carried(fixed_icon(bn::sprite_items::item_herbs, 0, -71)),
-    number(fixed_icon(bn::sprite_items::countdown, 0, 0))
+    number(fixed_icon(bn::sprite_items::countdown, 0, 0)),
+    pressed_beside(bn::sprite_affine_mat_ptr::create()),
+    pressed_above(bn::sprite_affine_mat_ptr::create())
 {
+    pressed_beside.set_scale(0.6, 1.4);
+    pressed_above.set_scale(1.4, 0.6);
+
     for(int i = 0; i < max_hearts; ++i)
     {
         hearts.push_back(fixed_icon(bn::sprite_items::heart, -110 + i * 13, -71));
@@ -424,12 +452,13 @@ View::Stage::Stage(const bn::camera_ptr& camera) :
 }
 
 // One palette after the other, as fading all sprites at once would take the text along
-void View::Stage::fade(bn::fixed intensity)
+void View::Stage::dim(bn::fixed fade, bn::fixed grey)
 {
     const auto fade_one = [&](const bn::sprite_ptr& sprite)
     {
         bn::sprite_palette_ptr palette = sprite.palette();
-        palette.set_fade(bn::color(0, 0, 0), intensity);
+        palette.set_fade(bn::color(0, 0, 0), fade);
+        palette.set_grayscale_intensity(grey);
     };
 
     for(const bn::sprite_ptr* sprite : { &player, &player_shadow, &slash, &take_bar, &boss, &boss_shadow, &key, &carried })
@@ -501,6 +530,13 @@ void View::update(const game::Game& game)
     {
         _draw_world(game.world);
     }
+    else if(game.screen == game::Screen::paused && _stillness < still_frames)
+    {
+        ++_stillness;
+        const bn::fixed share = bn::fixed(_stillness) / still_frames;
+        // Paused while the room fades in or out, it stays that dark
+        _dim(bn::max(share * pause_fade, bn::fixed(game.world.fade()) / game::fade_frames), share);
+    }
 
     _play(game.events);
 }
@@ -567,19 +603,35 @@ void View::_change_screen(const game::Game& game)
     }
 
     bn::sprite_palettes::set_fade_intensity(0);
-    constexpr bn::fixed clear = 0;
-    constexpr bn::fixed dimmed = 0.6;
-    const bool dim = game.screen == game::Screen::paused || game.screen == game::Screen::ending;
-    bn::bg_palettes::set_fade(bn::color(0, 0, 0), dim ? dimmed : clear);
+    bn::blending::set_fade_alpha(0);
+    bn::blending::set_transparency_alpha(0.5);
+    const bool paused = game.screen == game::Screen::paused;
+
+    // Time stops: the room loses its colours, at once when the map leads back to the pause
+    if(! paused || ! was_in_game)
+    {
+        _stillness = paused ? still_frames : 0;
+        _dim(paused ? pause_fade : game.screen == game::Screen::ending ? bn::fixed(0.6) : bn::fixed(0), paused ? 1 : 0);
+    }
 
     if(_stage)
     {
         // It has the text's colours, so it hides behind the menu instead of being dimmed
-        _stage->number.set_visible(_stage->number.visible() && ! dim);
-        _stage->fade(dim ? dimmed : clear);
+        _stage->number.set_visible(_stage->number.visible() && ! paused);
     }
 
     _write(game);
+}
+
+void View::_dim(bn::fixed fade, bn::fixed grey)
+{
+    bn::bg_palettes::set_fade(bn::color(0, 0, 0), fade);
+    bn::bg_palettes::set_grayscale_intensity(grey);
+
+    if(_stage)
+    {
+        _stage->dim(fade, grey);
+    }
 }
 
 void View::_make_background(const game::World& world)
@@ -616,37 +668,35 @@ void View::_draw_story(const game::Game& game)
         {
             bn::sound_items::story_fall.play();
             _falling = bn::sprite_items::falling_figure.create_sprite(0, 0);
+            // The brightness of the hardware, which allows no half transparency meanwhile
+            bn::blending::set_transparency_alpha(1);
+            _background->set_blending_enabled(true);
         }
     }
 
     const bn::fixed black = bn::fixed(game.story_fade()) / game::story_fade_frames;
 
+    bn::bg_palettes::set_fade_intensity(_falling ? bn::fixed(0) : black);
+
     if(_falling)
     {
-        // The shaft passes faster and faster and darkens, the figure sinks and turns slowly
+        // One whole pixel per frame: uneven steps made the shaft judder
         constexpr int unique_rows = 304;
         constexpr int repeated_rows = 96;
         const int shown = game.story_shown();
         const bn::fixed share = bn::fixed(shown) / game::story_fall_frames;
-        int row = shown / 4 + shown * shown / 360;
-
-        if(row >= unique_rows)
-        {
-            row = unique_rows - repeated_rows + (row - unique_rows) % repeated_rows;
-        }
+        const int row = shown < unique_rows ? shown : unique_rows - repeated_rows + (shown - unique_rows) % repeated_rows;
 
         _background->set_y(256 - bn::display::height() / 2 - row);
         _falling->set_y(-30 + share * share * 140);
-        _falling->set_rotation_angle(6 + share * 24);
-        // The figure is nearly black after three fifths of the fall, as in the original
-        const bn::fixed gloom = bn::min(share * bn::fixed(1.6), bn::fixed(0.95));
-        bn::bg_palettes::set_fade_intensity(black + (1 - black) * share * bn::fixed(0.6));
-        bn::sprite_palettes::set_fade(bn::color(0, 0, 0), black + (1 - black) * gloom);
+        bn::blending::set_fade_alpha(black);
+        bn::sprite_palettes::set_fade(bn::color(0, 0, 0), black);
     }
     else
     {
-        bn::bg_palettes::set_fade_intensity(black);
-        bn::sprite_palettes::set_fade_intensity(0);
+        const int shown = game.story_shown();
+        const int strength = game.story_shake() / 4;
+        _background->set_position((shown % 4 < 2 ? strength : -strength) / 3, (shown % 3 - 1) * strength / 5);
     }
 }
 
@@ -1068,7 +1118,10 @@ void View::_draw_player(const game::World& world)
     Stage& stage = *_stage;
     const game::Player& player = world.player;
     const bool armed = world.armed();
-    stage.player.set_position(screen(player.position, 12));
+    const bn::fixed size = player_size(world);
+    stage.player.set_scale(size);
+    stage.player.set_position(screen(player.position) - bn::fixed_point(0, 12 * size));
+    stage.player_shadow.set_scale(size);
     const bn::sprite_item& item = armed ? bn::sprite_items::player : bn::sprite_items::player_sword;
     show_frame(stage.player, item, player_frame(player, armed, _clock));
     stage.player.set_palette(item.palette_item());
@@ -1193,8 +1246,17 @@ void View::_draw_shots(const game::World& world)
 
         if(shot.alive)
         {
-            stage.shots[i].set_position(screen(shot.position, game::shot_height + 3 + shot.lift));
+            stage.shots[i].set_position(screen(shot.position, game::orb_height + shot.lift));
             stage.shots[i].set_z_order(depth_order(shot.position, 6));
+
+            if(shot.pressed)
+            {
+                stage.shots[i].set_affine_mat(shot.pressed_upright ? stage.pressed_beside : stage.pressed_above);
+            }
+            else if(stage.shots[i].affine_mat())
+            {
+                stage.shots[i].remove_affine_mat();
+            }
         }
     }
 

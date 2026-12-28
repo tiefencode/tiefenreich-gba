@@ -33,6 +33,7 @@ struct Stats
     bool bounces;
     bool pierces;
     bool hits_harder;
+    bool grown;                                    // needs as much room as an enemy
 };
 
 [[nodiscard]] constexpr unsigned bit(Item item)

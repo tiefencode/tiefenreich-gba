@@ -9,7 +9,10 @@ its boss, played in one go. Built in stages, each playable on its own.
 - **Stage 3** (approved 2026-12-26): the story, one-use items and English
   texts, built in three parts, below.
 - **Later, in no stage yet:** light and lantern, status effects, coins and
-  shop, hell and water temple.
+  shop, hell and water temple. The well gets the light of the original's
+  lantern, its cone of light without setting anything on fire.
+- **Dropped for now (2026-12-26):** items charged by staffs or crystals, as they
+  add too much complexity. The one-use items stay.
 - **Out for good:** further floors, saving, puddles, all other shot
   items, powder barrel, endless mode, madness, daily challenge, two players,
   3D view.
@@ -77,12 +80,14 @@ the floor is said in stage 2, Random floor.
   taken up shall stay where it lies.
 - **ROOM-6** Enemies shall walk only through gaps at least 14 px wide and 10 px
   high; the player, as in the original, fits through narrower ones, 12 px wide
-  or 6 px high. Enemies do not follow there, unless a moved crate or barrel
-  makes the gap (PUSH-5). Two barrels in room 02 stand 8 px nearer to the wall
-  than in the original, so no large part of the room is out of the enemies'
-  reach.
+  or 6 px high, until the Zauberbohne makes the player grow. Enemies do not
+  follow there, unless a moved crate or barrel makes the gap (PUSH-5). Two
+  barrels in room 02 stand 8 px nearer to the wall than in the original, so no
+  large part of the room is out of the enemies' reach.
 - **ROOM-7** WHILE a shot passes over a low obstacle, it shall be drawn in front
   of it. The original's rise over the obstacle is left out on purpose.
+- **ROOM-8** A shot shall fly down until its picture, which hovers above the
+  ground, meets the lower wall.
 
 ### Waves
 
@@ -139,8 +144,9 @@ the floor is said in stage 2, Random floor.
 
 - **SCREEN-1** The game shall start with the title picture. Start begins a run.
 - **SCREEN-2** Start shall pause and resume the game. The pause offers continue,
-  the map, resetting the room and back to the title, over the room, dimmed with
-  its figures and obstacles, so the menu stays readable.
+  the map, resetting the room and back to the title, over the room. As if
+  time stood still, the room loses its colours within 0.2 s, with its figures and
+  obstacles, and is dimmed, so the menu stays readable.
 - **SCREEN-3** WHEN the player dies, a new run shall start in room 01 after the
   death animation.
 - **SCREEN-4** WHEN the player leaves through the exit, one closing picture
@@ -218,7 +224,8 @@ effects; enemy sizes.
   rooms, as the original's first floor: the start room, eight regular rooms and
   the boss room.
 - **FLOOR-2** Every room shall be reachable from the start room, and
-  neighbouring rooms shall be connected.
+  neighbouring rooms shall be connected. No room lies below the start room, as
+  the well is there.
 - **FLOOR-3** The boss room shall have one neighbour and be the dead end
   farthest from the start. Its exit shall lie on a side without a neighbour.
 - **FLOOR-4** Rooms 05 and 06 are the item rooms. Each shall have one
@@ -398,11 +405,11 @@ comes filled.
 | Dörrfleisch | one more heart | original |
 | Eintopf mit Allem | damage +0.5, one more heart | original |
 | Power Brot | damage +0.5, one more heart | original |
-| Zauberbohne | damage +1, one more heart | original, without growing |
+| Zauberbohne | damage +1, one more heart | original; the player grows within 0.7 s, wobbling, and looks 1.25 times as large, less than the original's 1.5, needs as much room between obstacles as an enemy (ROOM-6) and is hit as before; whoever grows in a narrower place can still walk out of it |
 | Blutnadel | damage x 1.5 | original, without Madness |
 | Zauberkasten | speed +10 %, damage +1, range +20 px, 0.5 shots per s more, one more heart | original, without Luck |
 | Dreizüngige Schlange | a fan of three shots 45° apart, half the fire rate | original |
-| Hüpfball | shots bounce off walls and high obstacles until their range ends | original, without the random angle |
+| Hüpfball | shots bounce off walls and high obstacles at an angle up to 45° off by chance until their range ends; the orb is pressed flat for a moment at each bounce | original, without its limit of 80°; the flattening is new |
 | Geisterpfeil | shots pass through enemies and hit each once | original |
 | Kastanie | every sixth shot by chance does double damage | original, without Luck |
 
@@ -461,10 +468,13 @@ items charged by staffs.
   shall start.
 - **STORY-2** The story shall show three still pictures for 5 s each, the
   forest, the ruins and the breaking ground, then the fall. Between them the
-  screen fades through black.
-- **STORY-3** The fall shall last 7 s: the shaft passes faster and faster and
-  darkens, while the figure sinks, turns slowly and is nearly black after three
-  fifths of it, with the original's drone. Its last 3 s fade to black.
+  screen fades through black. The breaking ground stands still for 1 s to be
+  looked at, then shakes for 0.6 s, up to 4 px and dying away.
+- **STORY-3** The fall shall last 7 s: the shaft passes at one speed of whole
+  pixels while the figure sinks out of the view, with the original's drone.
+  After 2 s both slowly darken to black. The figure does not turn and
+  the shaft does not speed up, unlike in the original: on the small picture
+  that made the fall restless.
   The breaking ground makes no sound; the original's breaking wood was tried
   and dropped.
 - **STORY-4** WHEN the fall is over, a run shall start in the well.
