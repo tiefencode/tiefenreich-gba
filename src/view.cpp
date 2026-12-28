@@ -672,14 +672,12 @@ void View::_change_screen(const game::Game& game)
         bn::music::set_position(_clock % music_pieces * music_parts);
     }
 
-    // The old picture goes first, both together do not fit into video memory, which the update frees
     _text_sprites.clear();
     _menu_icons.clear();
     _stage.reset();
     _falling.reset();
     _wader.reset();
     _drop_background();
-    bn::core::update();
 
     bn::sprite_palettes::set_fade_intensity(0);
     bn::blending::set_fade_alpha(0);
@@ -718,12 +716,13 @@ void View::_change_screen(const game::Game& game)
     _write(game);
 }
 
-// All of it, as a picture needs half of the video memory in one piece
+// Before every change of the picture: all go at once, as the next one needs half of the video memory in one piece
 void View::_drop_background()
 {
     _water.reset();
     _light.reset();
     _background.reset();
+    bn::core::update();                            // only this frees the memory
 }
 
 void View::_make_background(const game::World& world)
@@ -762,9 +761,8 @@ void View::_draw_story(const game::Game& game)
     if(game.story_picture() != _picture)
     {
         _picture = game.story_picture();
-        _background.reset();
         _falling.reset();
-        bn::core::update();                        // two pictures do not fit into video memory
+        _drop_background();
 
         constexpr bn::regular_bg_item pictures[] = { bn::regular_bg_items::story_forest, bn::regular_bg_items::story_ruins,
                                                      bn::regular_bg_items::story_collapse, bn::regular_bg_items::story_shaft };
@@ -969,9 +967,8 @@ void View::_draw_world(const game::World& world)
     {
         // In and out of the well, in the dark: what showed goes before the new pictures come
         _wader.reset();
-        _drop_background();
         _stage.reset();
-        bn::core::update();
+        _drop_background();
         _make_background(world);
         _stage.emplace(_camera);
         _stage->slash.set_bg_priority(3);
@@ -1019,22 +1016,18 @@ void View::_draw_room(const game::World& world)
     {
         if(stage.room >= 0)
         {
-            const bool climbs = stage.level != world.level;
-
-            if(climbs)
-            {
-                _drop_background();
-            }
-
             stage.obstacles.clear();
             stage.dust.clear();
             stage.splinters.clear();
-            bn::core::update();
 
-            // Two pictures do not fit into video memory, so the old one went before
-            if(climbs)
+            if(stage.level != world.level)
             {
+                _drop_background();
                 _make_background(world);
+            }
+            else
+            {
+                bn::core::update();
             }
         }
 
