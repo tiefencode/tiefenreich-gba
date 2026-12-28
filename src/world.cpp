@@ -1027,7 +1027,9 @@ void World::go_to_boss()
         {
             if(place.layout == boss_layout && place.next[int(side)] >= 0)
             {
+                const Room left = _clear_out();
                 enter(i, side);
+                _lay_out_again(left);
                 _transition = fade_frames;
                 return;
             }
@@ -1079,12 +1081,14 @@ void World::go_to_floor(int next)
 
     in_well = false;
     _laid_out = true;
+    const Room left = _clear_out();
     _enter_floor(next);
+    _lay_out_again(left);
     _transition = fade_frames;
 }
 
-// Right on the player, who takes it at once
-void World::give(const Find& find)
+// In the middle of the room or near it
+void World::lay_down(const Find& find)
 {
     events = 0;
 
@@ -1093,10 +1097,45 @@ void World::give(const Find& find)
         return;
     }
 
-    carried = is_use(find.kind) ? PickupKind::none : carried;
+    // One item at a time, as each needs a palette of its own
+    for(Pickup& pickup : floor.rooms[room].loot)
+    {
+        pickup.kind = pickup.kind == PickupKind::item && find.kind == PickupKind::item ? PickupKind::none : pickup.kind;
+    }
+
+    _lay(find);
+}
+
+void World::_lay(const Find& find)
+{
     // Not dropped as an item, which would be a random one
     Pickup& pickup = _drop(PickupKind::key, door_x, door_y);
-    pickup = { find.kind, find.item, player.position };
+    pickup.kind = find.kind;
+    pickup.item = find.item;
+}
+
+// What lies in the room comes along on a jump of the debug menu
+Room World::_clear_out()
+{
+    const Room left = floor.rooms[room];
+
+    for(Pickup& pickup : floor.rooms[room].loot)
+    {
+        pickup.kind = PickupKind::none;
+    }
+
+    return left;
+}
+
+void World::_lay_out_again(const Room& left)
+{
+    for(const Pickup& pickup : left.loot)
+    {
+        if(pickup.kind != PickupKind::none)
+        {
+            _lay({ pickup.kind, pickup.item });
+        }
+    }
 }
 
 void World::_track_direction(Side direction, bool held)
@@ -3053,7 +3092,7 @@ void Game::step(const Input& input)
             }
             else
             {
-                world.give(finds_by_name[chosen_item]);
+                world.lay_down(finds_by_name[chosen_item]);
             }
 
             events |= world.events;

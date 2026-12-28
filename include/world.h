@@ -349,7 +349,7 @@ public:
     void go_to_boss();
     void kill_all();
     void go_to_floor(int next);
-    void give(const Find& find);
+    void lay_down(const Find& find);
 
     // The staff button and the one for the one-use item count again only after they were let go
     void release_buttons();
@@ -443,6 +443,9 @@ private:
     bool _field_updated = false;
 
     [[nodiscard]] int _pause(EnemyKind kind);
+    void _lay(const Find& find);
+    [[nodiscard]] Room _clear_out();
+    void _lay_out_again(const Room& left);
     [[nodiscard]] int _boss_pause();
     void _track_direction(Side direction, bool held);
     void _step_transition();
