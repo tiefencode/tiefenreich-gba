@@ -143,9 +143,8 @@ the floor is said in stage 2, Random floor.
 ### Screens
 
 - **SCREEN-1** The game shall start with the title picture. Start begins a run.
-- **SCREEN-2** Start shall pause and resume the game. As if time stood still,
-  the room loses its colours within 0.2 s, with its figures and obstacles, and
-  is dimmed; then the pause screen covers it (Pause screen).
+- **SCREEN-2** Start shall pause and resume the game. The pause screen shows
+  at once in place of the room (Pause screen).
 - **SCREEN-3** WHEN the player dies, a new run shall start in room 01 after the
   death animation.
 - **SCREEN-4** WHEN the player leaves through the exit, one closing picture
@@ -157,8 +156,8 @@ the floor is said in stage 2, Random floor.
 Map, items and menu at once, laid out as in The Minish Cap, whose graphics are
 not used.
 
-- **MENU-1** The pause screen shall show three rounded panels, dark with a light
-  rim: the map at the upper left, the menu at the upper right, the items across
+- **MENU-1** The pause screen shall show three rounded panels on black, dark with
+  a light rim: the map at the upper left, the menu at the upper right, the items across
   the lower part. The upper right corner stays free for the frame of the
   one-use item (USE-1).
 - **MENU-2** The menu shall offer "Weiter", "Raum neu", which resets the room

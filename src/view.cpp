@@ -123,8 +123,6 @@ namespace
     constexpr bn::fixed music_volume = 0.5;
     constexpr int music_pieces = 4;
     constexpr int music_parts = 20;                // of one piece in the module
-    constexpr int still_frames = 12;
-    constexpr bn::fixed pause_fade = 0.4;
     constexpr int growing_frames = 42;                 // three wobbles
     constexpr int text_order = -100;               // the text generator keeps only 8 bits
     constexpr int menu_step = 18;
@@ -468,33 +466,6 @@ View::Stage::Stage(const bn::camera_ptr& camera) :
     }
 }
 
-// One palette after the other, as fading all sprites at once would take the text along
-void View::Stage::dim(bn::fixed fade, bn::fixed grey)
-{
-    const auto fade_one = [&](const bn::sprite_ptr& sprite)
-    {
-        bn::sprite_palette_ptr palette = sprite.palette();
-        palette.set_fade(bn::color(0, 0, 0), fade);
-        palette.set_grayscale_intensity(grey);
-    };
-
-    for(const bn::sprite_ptr* sprite : { &player, &player_shadow, &slash, &take_bar, &boss, &boss_shadow, &key, &slot, &slot_back, &carried })
-    {
-        fade_one(*sprite);
-    }
-
-    const bn::ivector<bn::sprite_ptr>* groups[] = { &hearts, &staffs, &crystals, &loot, &health, &doors, &enemies,
-                                                    &enemy_shadows, &shots, &enemy_shots, &obstacles, &dust, &splinters };
-
-    for(const bn::ivector<bn::sprite_ptr>* group : groups)
-    {
-        for(const bn::sprite_ptr& sprite : *group)
-        {
-            fade_one(sprite);
-        }
-    }
-}
-
 View::View() :
     _camera(bn::camera_ptr::create(0, 0)),
     _text(font)
@@ -534,26 +505,12 @@ void View::update(const game::Game& game)
     {
         _draw_world(game.world);
     }
-    else if(game.screen == game::Screen::paused && _stillness < still_frames)
-    {
-        ++_stillness;
-        const bn::fixed share = bn::fixed(_stillness) / still_frames;
-        // Paused while the room fades in or out, it stays that dark
-        _dim(bn::max(share * pause_fade, bn::fixed(game.world.fade()) / game::fade_frames), share);
-
-        if(_stillness == still_frames)
-        {
-            _open_menu(game);
-        }
-    }
 
     _play(game.events);
 }
 
 void View::_change_screen(const game::Game& game)
 {
-    const bool in_game = game.screen == game::Screen::playing || game.screen == game::Screen::paused;
-    const bool was_in_game = _stage.has_value();
     const bool starts = _screen == game::Screen::title || _screen == game::Screen::story;
     _screen = game.screen;
     bn::sound::stop_all();
@@ -577,33 +534,43 @@ void View::_change_screen(const game::Game& game)
         bn::music::set_position(_clock % music_pieces * music_parts);
     }
 
-    if(in_game != was_in_game || ! in_game)
-    {
-        // The old picture goes first, both together do not fit into video memory, which the update frees
-        _text_sprites.clear();
-        _menu_icons.clear();
-        _stage.reset();
-        _falling.reset();
-        _water.reset();
-        _wader.reset();
-        _background.reset();
-        bn::core::update();
+    // The old picture goes first, both together do not fit into video memory, which the update frees
+    _text_sprites.clear();
+    _menu_icons.clear();
+    _stage.reset();
+    _falling.reset();
+    _water.reset();
+    _wader.reset();
+    _background.reset();
+    bn::core::update();
 
-        if(in_game)
-        {
-            _make_background(game.world);
-            _stage.emplace(_camera);
-            _draw_world(game.world);
-        }
-        else if(game.screen == game::Screen::story)
-        {
-            _picture = -1;
-        }
-        else
-        {
-            const bool title = game.screen == game::Screen::title;
-            _background = (title ? bn::regular_bg_items::title : bn::regular_bg_items::ending).create_bg(0, 0);
-        }
+    bn::sprite_palettes::set_fade_intensity(0);
+    bn::blending::set_fade_alpha(0);
+    bn::blending::set_transparency_alpha(0.5);
+    bn::bg_palettes::set_fade(bn::color(0, 0, 0), game.screen == game::Screen::ending ? bn::fixed(0.6) : bn::fixed(0));
+
+    switch(game.screen)
+    {
+    case game::Screen::playing:
+        _make_background(game.world);
+        _stage.emplace(_camera);
+        _draw_world(game.world);
+        break;
+
+    case game::Screen::story:
+        _picture = -1;
+        break;
+
+    case game::Screen::title:
+        _background = bn::regular_bg_items::title.create_bg(0, 0);
+        break;
+
+    case game::Screen::ending:
+        _background = bn::regular_bg_items::ending.create_bg(0, 0);
+        break;
+
+    default:
+        break;
     }
 
     if(starts && game.screen == game::Screen::playing)
@@ -611,23 +578,7 @@ void View::_change_screen(const game::Game& game)
         bn::sound_items::story_splash.play();
     }
 
-    bn::sprite_palettes::set_fade_intensity(0);
-    bn::blending::set_fade_alpha(0);
-    bn::blending::set_transparency_alpha(0.5);
-    _stillness = 0;
-    _dim(game.screen == game::Screen::ending ? bn::fixed(0.6) : bn::fixed(0), 0);
     _write(game);
-}
-
-void View::_dim(bn::fixed fade, bn::fixed grey)
-{
-    bn::bg_palettes::set_fade(bn::color(0, 0, 0), fade);
-    bn::bg_palettes::set_grayscale_intensity(grey);
-
-    if(_stage)
-    {
-        _stage->dim(fade, grey);
-    }
 }
 
 void View::_make_background(const game::World& world)
@@ -694,18 +645,6 @@ void View::_draw_story(const game::Game& game)
         const int strength = game.story_shake() / 4;
         _background->set_position((shown % 4 < 2 ? strength : -strength) / 3, (shown % 3 - 1) * strength / 5);
     }
-}
-
-// Takes the place of the room: its figures leave no palettes for the items' icons
-void View::_open_menu(const game::Game& game)
-{
-    _stage.reset();
-    _water.reset();
-    _wader.reset();
-    _background.reset();
-    bn::core::update();
-    _dim(0, 0);
-    _write(game);
 }
 
 void View::_draw_items(unsigned items)
@@ -812,10 +751,7 @@ void View::_write(const game::Game& game)
         break;
 
     case game::Screen::paused:
-        if(! _stage)
-        {
-            _write_menu(game);
-        }
+        _write_menu(game);
         break;
 
     case game::Screen::ending:

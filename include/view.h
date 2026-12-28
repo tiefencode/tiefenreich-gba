@@ -29,7 +29,6 @@ private:
     struct Stage
     {
         explicit Stage(const bn::camera_ptr& camera);
-        void dim(bn::fixed fade, bn::fixed grey);
 
         bn::sprite_ptr player;
         bn::sprite_ptr player_shadow;
@@ -85,16 +84,13 @@ private:
     int _chosen_item = 0;
     int _picture = 0;                              // of the story
     int _clock = 0;
-    int _stillness = 0;                            // frames the pause has drained the room's colours
     bn::random _random;
 
     void _change_screen(const game::Game& game);
-    void _dim(bn::fixed fade, bn::fixed grey);
     void _make_background(const game::World& world);
     void _draw_story(const game::Game& game);
     void _write(const game::Game& game);
     void _write_menu(const game::Game& game);
-    void _open_menu(const game::Game& game);
     void _draw_items(unsigned items);
     void _draw_slot(const game::World& world);
     void _draw_map(const game::World& world);

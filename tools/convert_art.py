@@ -462,7 +462,7 @@ def drawn(rows, colours):
 
 
 def panel(picture, boxes, radius=11):
-    """A rounded panel of the pause screen, dark with a light rim and a shadow below: one box or several grown together."""
+    """A rounded panel of the pause screen, dark with a light rim: one box or several grown together."""
     def within(box, x, y, edge):
         left, top, width, height = box
         dx = max(left + radius - x, x - (left + width - 1 - radius), 0)
@@ -474,11 +474,9 @@ def panel(picture, boxes, radius=11):
     def inside(x, y, edge):
         return any(within(box, x, y, edge) for box in boxes)
 
-    colours = ((12, 11, 18), (206, 206, 214), (110, 110, 124), (44, 41, 58))
+    colours = ((0, 0, 0), (206, 206, 214), (110, 110, 124), (44, 41, 58))
     for y in range(160):
         for x in range(240):
-            if inside(x, y - 2, 0):
-                picture[y][x] = (8, 7, 12)
             for edge, colour in enumerate(colours):
                 if inside(x, y, edge):
                     picture[y][x] = colour
@@ -486,7 +484,7 @@ def panel(picture, boxes, radius=11):
 
 def menu(panels, places):
     """The pause screen behind its texts and icons."""
-    picture = [[(26, 24, 36) if (x + y) % 8 == 0 or (x - y) % 8 == 0 else (20, 18, 28) for x in range(240)] for y in range(160)]
+    picture = [[(0, 0, 0)] * 240 for _ in range(160)]
     for boxes in panels:
         panel(picture, boxes)
     for left, top in places:
