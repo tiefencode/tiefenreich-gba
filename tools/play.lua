@@ -482,7 +482,7 @@ local function on_frame()
         elseif ex or int(at.wave_left) > 0 then
             if fights_boss and level > 0 and not seen_thrown[level] then
                 -- Summon until all helpers live, then bags, web balls or the troll's piles among them
-                local all, thrown = level == 3 and 2 or 4, level == 3 and 5 or 2
+                local all, thrown = level == 3 and 2 or 4, level == 2 and 2 or 5
                 emu:write32(game + at.boss_hit_points, 750)
                 -- A leap that has begun goes on, as it lasts longer
                 if int(at.boss_attacking) > 17 and int(at.boss_attacking) <= 32 then emu:write8(game + at.boss_attack, count >= all and thrown or 3) end

@@ -670,7 +670,8 @@ of every enemy, the spider's white, the troll's like fire.
 
 - **RAT-1** The rat shall run at its target for 2 to 3 s, then stand and attack
   once, choosing at random among burst, bags and ratlings.
-- **RAT-2** Bags shall fly and burst as the slime's globs do.
+- **RAT-2** Bags shall fall from above at a distance from the player, one after
+  another, and burst where they land as globs do.
 - **RAT-3** The rat, the spider and the troll shall appear without a sound, as in
   the original.
 - **SPIDER-1** The spider shall dash at its target for 0.8 to 1.2 s, faster than

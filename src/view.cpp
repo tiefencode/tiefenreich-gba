@@ -1506,14 +1506,15 @@ void View::_draw_shots(const game::World& world)
             continue;
         }
 
-        const int thrown = shot.pile ? 2 : shot.glob;
+        const int thrown = shot.falls ? 2 : shot.glob;
 
         if(thrown != stage.thrown[i])
         {
             stage.thrown[i] = thrown;
             if(thrown)
             {
-                sprite.set_item(level_looks[world.level].thrown, thrown - 1);
+                const bn::sprite_item& item = level_looks[world.level].thrown;
+                sprite.set_item(item, bn::min(thrown, item.tiles_item().graphics_count()) - 1);
             }
             else
             {
@@ -1529,7 +1530,7 @@ void View::_draw_shots(const game::World& world)
             height = 24 * shot.left / shot.duration + 112 * flown * shot.left / (shot.duration * shot.duration);
         }
 
-        if(shot.pile)
+        if(shot.falls)
         {
             height = 5 + bn::max(shot.left, 0) * 20 / 9;
         }
@@ -1591,7 +1592,12 @@ void View::_draw_status(const game::World& world)
 
     const int named = world.found_left ? look_of(world.found_kind, world.found) : world.level_left ? game::find_count + world.level : -1;
 
-    // One text per frame, as it is costly in a fight
+    // One text per frame and none right after a costly one: a line takes a fifth of a frame
+    if(bn::core::last_cpu_usage() > bn::fixed(0.6))
+    {
+        return;
+    }
+
     if(counts != stage.counts)
     {
         const int key_x = -108 + hearts * 13;

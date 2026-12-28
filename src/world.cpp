@@ -2556,8 +2556,8 @@ void World::_boss_attack()
         }
         break;
 
-    case BossAttack::piles:
-        for(int i = 0; i < troll_pile_count; ++i)
+    case BossAttack::falls:
+        for(int i = 0; i < fall_count; ++i)
         {
             Vec spot;
 
@@ -2567,7 +2567,7 @@ void World::_boss_attack()
             }
             while(distance_squared(spot, player.position) < 2 * pile_reach * pile_reach);
 
-            _add({ true, false, spot, {}, pile_fall_frames + i * pile_interval, 0, 0, true });
+            _add({ true, false, spot, {}, fall_frames + i * fall_interval, 0, 0, true });
         }
         break;
 
@@ -2617,7 +2617,7 @@ void World::_add(const EnemyShot& added)
 bool World::_sets_off(const EnemyShot& pile) const
 {
     const Rect bones = body_at(pile.position, 9, 8);
-    bool hit = pile.left < -pile_stay_frames || distance_squared(pile.position, player.position) < pile_reach * pile_reach;
+    bool hit = boss.kind == BossKind::rat || pile.left < -pile_stay_frames || distance_squared(pile.position, player.position) < pile_reach * pile_reach;
 
     for(const Shot& shot : shots)
     {
@@ -2642,7 +2642,7 @@ void World::_step_enemy_shots()
         shot.position.y += shot.velocity.y;
         --shot.left;
 
-        if(shot.glob || shot.pile)
+        if(shot.glob || shot.falls)
         {
             if(shot.left <= 0 && (shot.glob || _sets_off(shot)))
             {
