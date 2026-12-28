@@ -1625,27 +1625,13 @@ PickupKind World::_draw_use()
     return PickupKind(int(PickupKind::item) + 1 + _random.draw(use_count));
 }
 
-// Evenly from the items not drawn yet, and once all were, from all again
+// Once all items were drawn, from all again
 Item World::_draw_item()
 {
     _drawn = _drawn == (1u << item_count) - 1 ? 0 : _drawn;
-    int left = item_count;
-
-    for(int i = 0; i < item_count; ++i)
-    {
-        left -= (_drawn & bit(Item(i))) != 0;
-    }
-
-    int skip = _random.draw(left);
-    int item = 0;
-
-    while((_drawn & bit(Item(item))) || skip--)
-    {
-        ++item;
-    }
-
-    _drawn |= bit(Item(item));
-    return Item(item);
+    const Item item = draw_item(_drawn, _random);
+    _drawn |= bit(item);
+    return item;
 }
 
 // Lays something on the free place nearest to a point, where the player can walk to but does not stand. In a room full

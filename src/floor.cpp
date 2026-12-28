@@ -1,5 +1,7 @@
 #include "floor.h"
 
+#include <bit>
+
 namespace game
 {
 
@@ -236,6 +238,44 @@ Vec outwards(Side side)
 {
     constexpr Vec directions[] = { { 0, -1 }, { 1, 0 }, { 0, 1 }, { -1, 0 } };
     return directions[int(side)];
+}
+
+Item draw_item(unsigned drawn, Random& random)
+{
+    unsigned open[tier_count] = {};
+
+    for(int i = 0; i < item_count; ++i)
+    {
+        open[tier_of[i]] |= bit(Item(i)) & ~drawn;
+    }
+
+    int drawn_tier = 0;
+
+    for(int roll = random.draw(all_tier_weights); roll >= tier_weights[drawn_tier]; ++drawn_tier)
+    {
+        roll -= tier_weights[drawn_tier];
+    }
+
+    // An empty tier gives way to the next lower one, the lowest to a higher one
+    int tier = drawn_tier;
+
+    while(tier >= 0 && ! open[tier])
+    {
+        --tier;
+    }
+
+    for(tier = tier < 0 ? drawn_tier : tier; ! open[tier]; ++tier)
+    {
+    }
+
+    unsigned left = open[tier];
+
+    for(int skip = random.draw(std::popcount(left)); skip; --skip)
+    {
+        left &= left - 1;
+    }
+
+    return Item(std::countr_zero(left));
 }
 
 void lay_out(Floor& floor, int level, Random& random)
