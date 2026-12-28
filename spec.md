@@ -159,15 +159,15 @@ not used.
 
 - **MENU-1** The pause screen shall show three rounded panels, dark with a light
   rim: the map at the upper left, the menu at the upper right, the items across
-  the lower part.
+  the lower part. The upper right corner stays free for the frame of the
+  one-use item (USE-1).
 - **MENU-2** The menu shall offer "Weiter", "Raum neu", which resets the room
   (PUSH-12), "Zum Titel", and "Debug" in every build but the cartridge's. Up and
   down choose, A confirms. It does not scroll: six entries fit.
 - **MENU-3** The map shall have room for a floor of 6 x 4 rooms.
 - **MENU-4** The items shall show as icons in the order of the item list, in a
-  grid of 20 places, then the spell books read, each with its number from two
-  on. The carried one-use item takes the last place. All are only looked at: no
-  cursor, no descriptions.
+  grid of 20 places. One-use items and spell books read are no part of them.
+  They are only looked at: no cursor, no descriptions.
 - **MENU-5** The debug menu shall show in one large panel of the same style.
 - **MENU-6** The room's figures leave the video memory while the pause screen
   shows, as there is no palette left for the icons beside them. The room comes
@@ -537,7 +537,9 @@ Madness, which the port does not have.
 
 - **USE-1** The player shall carry at most one one-use item. It shows
   in the upper right corner in a rounded frame, as the active item in Whining
-  of Meli-Sack; the frame stays when it is empty. WHILE one is carried, another
+  of Meli-Sack, over a back that darkens the room by a quarter. The frame
+  shows all the time, also when it is empty, in the well and on the pause
+  screen. WHILE one is carried, another
   stays where it lies; the original swaps them.
 - **USE-2** WHEN the player presses R, the carried item shall take effect once
   and be gone. One that would do nothing is kept.

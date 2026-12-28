@@ -95,7 +95,8 @@ private:
     void _write(const game::Game& game);
     void _write_menu(const game::Game& game);
     void _open_menu(const game::Game& game);
-    void _draw_items(const game::World& world);
+    void _draw_items(unsigned items);
+    void _draw_slot(const game::World& world);
     void _draw_map(const game::World& world);
     void _draw_world(const game::World& world);
     void _draw_room(const game::World& world);

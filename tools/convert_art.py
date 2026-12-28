@@ -435,8 +435,11 @@ def slot(size, radius):
                 edge = min(x, y, size - 1 - x, size - 1 - y) < 1 or not all(inside(x + i, y + j, 0) for i, j in ((1, 0), (-1, 0), (0, 1), (0, -1)))
                 if edge:
                     rim[left + y][left + x] = (grey, grey, grey)
-                back[left + y][left + x] = (0, 0, 0)
-                back[left + y + 1][left + x] = (0, 0, 0)
+                # The hardware blends all by half, so every other pixel makes it a quarter
+                if (x + y) % 2:
+                    back[left + y][left + x] = (0, 0, 0)
+                if not inside(x, y + 1, 0):
+                    back[left + y + 1][left + x] = (0, 0, 0)
     return rim, back
 
 
@@ -458,18 +461,22 @@ def drawn(rows, colours):
     return result
 
 
-def panel(picture, left, top, width, height, radius=11):
-    """A rounded panel of the pause screen, dark with a light rim and a shadow below."""
-    def inside(x, y, edge):
+def panel(picture, boxes, radius=11):
+    """A rounded panel of the pause screen, dark with a light rim and a shadow below: one box or several grown together."""
+    def within(box, x, y, edge):
+        left, top, width, height = box
         dx = max(left + radius - x, x - (left + width - 1 - radius), 0)
         dy = max(top + radius - y, y - (top + height - 1 - radius), 0)
         if not (left + edge <= x < left + width - edge and top + edge <= y < top + height - edge):
             return False
         return not (dx and dy) or dx * dx + dy * dy <= (radius - edge + 0.3) ** 2
 
+    def inside(x, y, edge):
+        return any(within(box, x, y, edge) for box in boxes)
+
     colours = ((12, 11, 18), (206, 206, 214), (110, 110, 124), (44, 41, 58))
-    for y in range(top, top + height + 2):
-        for x in range(left, left + width):
+    for y in range(160):
+        for x in range(240):
             if inside(x, y - 2, 0):
                 picture[y][x] = (8, 7, 12)
             for edge, colour in enumerate(colours):
@@ -480,8 +487,8 @@ def panel(picture, left, top, width, height, radius=11):
 def menu(panels, places):
     """The pause screen behind its texts and icons."""
     picture = [[(26, 24, 36) if (x + y) % 8 == 0 or (x - y) % 8 == 0 else (20, 18, 28) for x in range(240)] for y in range(160)]
-    for box in panels:
-        panel(picture, *box)
+    for boxes in panels:
+        panel(picture, boxes)
     for left, top in places:
         for y in range(20):
             for x in range(20):
@@ -627,9 +634,10 @@ def main():
                       {"k": (16, 12, 20), "r": (208, 56, 48), "w": (255, 255, 255)})
     write_sprite("map", [map_cell((56, 52, 70), (92, 88, 108)), map_cell((96, 104, 84), (150, 160, 130)),
                          map_cell((214, 214, 190), (255, 255, 255)), mark, boss_mark], (32, 16))
-    write_background("menu", menu(((4, 4, 136, 88), (144, 4, 92, 88), (4, 96, 232, 58)),
+    # The upper right corner stays free for the frame of the one-use item
+    write_background("menu", menu((((4, 4, 136, 88),), ((144, 4, 66, 88), (144, 30, 92, 62)), ((4, 96, 232, 58),)),
                                   [(11 + 22 * x, 102 + 24 * y) for y in range(2) for x in range(10)]), 256)
-    write_background("menu_debug", menu(((4, 4, 232, 150),), ()), 256)
+    write_background("menu_debug", menu((((4, 4, 206, 150), (4, 30, 232, 124)),), ()), 256)
     font(OUT.parent / "third_party/butano/common/graphics/common_variable_8x16_font.bmp")
 
     def solid(picture):

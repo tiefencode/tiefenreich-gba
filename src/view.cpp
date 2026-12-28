@@ -708,47 +708,35 @@ void View::_open_menu(const game::Game& game)
     _write(game);
 }
 
-void View::_draw_items(const game::World& world)
+void View::_draw_items(unsigned items)
 {
     constexpr int columns = 10;
-    constexpr int places = 2 * columns;
-    const int books[] = { world.books.speed, world.books.range, world.books.damage, world.books.rate };
-    constexpr int book_count = sizeof(books) / sizeof(books[0]);
-    static_assert(game::item_count + book_count < places);
+    constexpr int rows = 2;
+    static_assert(game::item_count <= columns * rows);
     int place = 0;
-
-    const auto show = [&](int look, int at, int count)
-    {
-        const int x = -99 + at % columns * 22;
-        const int y = 32 + at / columns * 24;
-        _menu_icons.push_back(item_looks[look].picture.create_sprite(x, y));
-
-        if(count > 1)
-        {
-            _text.generate(x + 6, y + 4, bn::to_string<4>(count), _menu_icons);
-        }
-    };
 
     for(int i = 0; i < game::item_count; ++i)
     {
-        if(world.items & game::bit(game::Item(i)))
+        if(items & game::bit(game::Item(i)))
         {
-            show(i, place++, 1);
+            _menu_icons.push_back(item_looks[i].picture.create_sprite(-99 + place % columns * 22, 32 + place / columns * 24));
+            ++place;
         }
     }
+}
 
-    for(int i = 0; i < book_count; ++i)
+// Where it shows in the room, too
+void View::_draw_slot(const game::World& world)
+{
+    const int carried = look_of(world.carried, game::Item());
+
+    if(carried >= 0)
     {
-        if(books[i])
-        {
-            show(game::item_count + i, place++, books[i]);
-        }
+        _menu_icons.push_back(fixed_icon(item_looks[carried].picture, slot_x, slot_y));
     }
 
-    if(world.carried != game::PickupKind::none)
-    {
-        show(look_of(world.carried, game::Item()), places - 1, 1);
-    }
+    _menu_icons.push_back(fixed_icon(bn::sprite_items::slot, slot_x, slot_y));
+    _menu_icons.back().set_z_order(status_order + 1);
 }
 
 void View::_write_menu(const game::Game& game)
@@ -756,15 +744,17 @@ void View::_write_menu(const game::Game& game)
     const bool debug = game::debug_menu && game.choice >= game::choice_boss;
     _background = (debug ? bn::regular_bg_items::menu_debug : bn::regular_bg_items::menu).create_bg(0, 0);
 
+    _menu_icons.clear();
+    _draw_slot(game.world);
+
     if(debug)
     {
-        _menu_icons.clear();
         _text.generate(0, -56, "DEBUG", _text_sprites);
     }
-    else if(_menu_icons.empty())
+    else
     {
         _draw_map(game.world);
-        _draw_items(game.world);
+        _draw_items(game.world.items);
     }
 
     bn::string<16> floor("Etage ");
