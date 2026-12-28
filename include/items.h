@@ -23,9 +23,10 @@ enum class Item : unsigned char
     goblin_juice,
     ferry_coin,
     key_ring,
+    evil_spell,
 };
 
-constexpr int item_count = int(Item::key_ring) + 1;
+constexpr int item_count = int(Item::evil_spell) + 1;
 
 // What the items found in a run make of the player and the staffs
 struct Stats

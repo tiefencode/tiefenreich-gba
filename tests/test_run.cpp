@@ -521,8 +521,8 @@ static void test_items_are_drawn_evenly()
         const int apart = std::abs(found[0] - found[1]);
         neighbours += apart == 1 || apart == item_count - 1;
     }
-    // Of the 17 items left, two are neighbours of the first
-    CHECK(std::abs(neighbours - floors * 2 / 17) < floors / 50);
+    // Of the 18 items left, two are neighbours of the first
+    CHECK(std::abs(neighbours - floors * 2 / 18) < floors / 50);
 }
 
 static void test_half_of_the_chests_are_locked()
@@ -571,6 +571,8 @@ static void test_values_of_several_items_add_up()
     CHECK(all.range == base.range + 20 * unit);
     CHECK(all.fire_interval == 24);
     CHECK(stats_of(bit(Item::snake)).fire_interval == 2 * base.fire_interval);
+    CHECK(stats_of(bit(Item::evil_spell)).speed == base.speed * 90 / 100);
+    CHECK(stats_of(bit(Item::evil_spell) | bit(Item::feather)).speed == base.speed);
     const Stats music_box = stats_of(bit(Item::music_box));
     CHECK(music_box.damage == box.damage && music_box.speed == box.speed && music_box.range == box.range);
     CHECK(music_box.fire_interval == box.fire_interval && music_box.half_hearts == box.half_hearts);

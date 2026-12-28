@@ -253,6 +253,7 @@ local over, over_once, last_keys, story, well = false, false, 0, 0, 0
 local places, at_room, burst, resumed = {}, -1, -100, -100
 local helped = 0
 local stood, last_x, last_y = 0, 0, 0
+local lingered, near_x, near_y = 0, 0, 0           -- on a few pixels, also when it trembles between two crates
 local last_missed, last_events = 0, 0
 -- The worst cases of the acceptance, forced or waited for: a blue wave of three with a mage, four slimelets with a ring, four
 -- ratlings with bags, the fullest pause
@@ -528,7 +529,11 @@ local function on_frame()
     stood = now_x == last_x and now_y == last_y and mask & 0xf0 ~= 0 and stood + 1 or 0
     last_x, last_y = now_x, now_y
     if stood > 20 then mask = mask & (stood % 80 < 40 and 0xcf or 0x3f) end
-    if stood == 200 and int(at.wave_left) == 0 then
+    if math.abs(now_x - near_x) > 6 * 256 or math.abs(now_y - near_y) > 6 * 256 or mask & 0xf0 == 0 then
+        lingered, near_x, near_y = 0, now_x, now_y
+    end
+    lingered = lingered + 1
+    if (stood == 200 or lingered == 600) and int(at.wave_left) == 0 then
         -- The wave is won, and the script finds no way around what was moved
         helped = helped + 1
         for i = 0, at.max_obstacles - 1 do

@@ -447,6 +447,7 @@ comes filled.
 | Koboldsaft (Mate) | speed +100 %, the most there is, until ten rooms not seen before are entered | original |
 | Münze für den Fährmann | WHEN the player dies, the coin is spent and the player wakes with full hearts in the floor's first room, with all else kept | original |
 | Schlüsselbund | ten more keys | original, without Luck |
+| Böser Spruch | speed -10 % | original, without its relief from Madness, so it does nothing but harm on purpose |
 
 | Value | Stage 2 | Source |
 |---|---|---|
