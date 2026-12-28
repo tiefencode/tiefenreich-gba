@@ -13,8 +13,6 @@ enum class Item : unsigned char
     bean,
     needle,
     box,
-    rate_book,
-    range_book,
     snake,
     ball,
     arrow,
@@ -22,13 +20,6 @@ enum class Item : unsigned char
 };
 
 constexpr int item_count = int(Item::chestnut) + 1;
-
-// In the order of their German names, for the debug menu
-constexpr Item items_by_name[] = {
-    Item::needle, Item::dried_meat, Item::snake, Item::stew, Item::feather, Item::arrow, Item::ball, Item::chestnut,
-    Item::bread, Item::sneakers, Item::bean, Item::range_book, Item::rate_book, Item::box,
-};
-static_assert(sizeof(items_by_name) / sizeof(items_by_name[0]) == item_count);
 
 // What the items found in a run make of the player and the staffs
 struct Stats
@@ -50,7 +41,16 @@ struct Stats
     return 1u << int(item);
 }
 
+// How often the player read each spell book in a run
+struct Books
+{
+    int speed = 0;
+    int range = 0;
+    int damage = 0;
+    int rate = 0;
+};
+
 // Takes the found items as bits
-[[nodiscard]] Stats stats_of(unsigned items);
+[[nodiscard]] Stats stats_of(unsigned items, const Books& books = {});
 
 }

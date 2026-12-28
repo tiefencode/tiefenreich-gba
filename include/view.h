@@ -38,6 +38,9 @@ private:
         bn::sprite_ptr boss;
         bn::sprite_ptr boss_shadow;
         bn::sprite_ptr key;
+        bn::sprite_ptr slot;                       // the frame around the one-use item
+        bn::sprite_ptr slot_back;
+        bn::sprite_ptr carried;                    // the one-use item
         bn::sprite_ptr number;                     // of the countdown before a wave
         bn::sprite_ptr drop;                       // of water, falling now and then
         bn::vector<bn::sprite_ptr, max_hearts> hearts;
@@ -56,14 +59,16 @@ private:
         bn::sprite_affine_mat_ptr pressed_beside;  // shared by all shots that have just bounced
         bn::sprite_affine_mat_ptr pressed_above;
         bool globs[game::max_enemy_shots] = {};
+        int lying[game::max_loot] = { -1, -1, -1 }; // what each sprite of loot shows
         int room = -1;
         int level = -1;
         game::Vec drop_spot;
         int drop_age = 0;                          // frames since it began to fall, below 0 until the next one
         int named = -1;                            // the item or floor whose text shows
+        bool effect_due = false;                   // the item's second line, a frame later
         int icons = -1;                            // the hearts and crystals that show
         int bursts = 0;
-        int counts = -1;                           // the keys and hearts that show
+        int counts = -1;                           // the keys, hearts and one-use item that show
         bn::vector<bn::sprite_ptr, 24> name;
         bn::vector<bn::sprite_ptr, 2> keys;
     };

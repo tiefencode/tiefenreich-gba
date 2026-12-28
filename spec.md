@@ -6,12 +6,15 @@ their bosses, played in one go. Built in stages, each playable on its own.
 - **Stage 1** (approved 2026-12-25): the floor from title to ending, below.
 - **Stage 2** (approved 2026-12-26): a new run every time and more variety in
   the rooms, built in three parts, below.
-- **Stage 3** (approved 2026-12-26): the story, three one-use items and English
+- **Stage 3** (approved 2026-12-26): the story, one-use items and English
   texts, built in three parts, below.
 - **Stage 4** (approved 2026-12-26): the other three floors, each with its mood
   and boss, built in four steps, below.
 - **Later, in no stage yet:** light and lantern, status effects, coins and
-  shop, hell and water temple.
+  shop, hell and water temple. The well gets the light of the original's
+  lantern, its cone of light without setting anything on fire.
+- **Dropped for now (2026-12-26):** items charged by staffs or crystals, as they
+  add too much complexity. The one-use items stay.
 - **Out for good:** saving, puddles, all other shot
   items, powder barrel, endless mode, madness, daily challenge, two players,
   3D view.
@@ -52,10 +55,10 @@ A native GBA demake for a physical small run of 10 to 25 cartridges.
   still to come, the boss, and no other after a blue one.
 - **DEBUG-4** Each floor of the game shall be offered by its number, chosen with left
   and right, and laid out anew. The player keeps hearts, items, keys and staffs.
-- **DEBUG-5** Every item shall be offered by its name in alphabetical order,
+- **DEBUG-5** Every item and one-use item shall be offered by its name in alphabetical order,
   chosen with left and right, and laid down in the middle of the room or on the
-  free place nearest to it, not in the well. It replaces an
-  item that lies in the room.
+  free place nearest to it, not in the well. An item replaces one
+  that lies in the room.
 - **DEBUG-6** `make cartridge` shall build `tiefenreich-gba-cartridge.gba`
   without the debug menu.
 
@@ -224,7 +227,8 @@ effects; enemy sizes.
   rooms, as the original's first floor: the start room, eight regular rooms and
   the boss room.
 - **FLOOR-2** Every room shall be reachable from the start room, and
-  neighbouring rooms shall be connected.
+  neighbouring rooms shall be connected. No room lies below the start room, as
+  the well is there (WELL-7).
 - **FLOOR-3** The boss room shall have one neighbour and be the dead end
   farthest from the start. Its exit shall lie on a side without a neighbour.
 - **FLOOR-4** Rooms 05 and 06 are the item rooms of the Depths. Each shall have one
@@ -406,8 +410,6 @@ comes filled.
 | Zauberbohne | damage +1, one more heart | original; the player grows within 0.7 s, wobbling, and looks 1.25 times as large, less than the original's 1.5, needs as much room between obstacles as an enemy (ROOM-6) and is hit as before; whoever grows in a narrower place can still walk out of it |
 | Blutnadel | damage x 1.5 | original, without Madness |
 | Zauberkasten | speed +10 %, damage +1, range +20 px, 0.5 shots per s more, one more heart | original, without Luck |
-| Zauberbuch: Schneller Zaubern | 0.5 shots per s more | original, there a consumable |
-| Zauberbuch: Auf Distanz schießen | range +20 px | original, there a consumable |
 | Dreizüngige Schlange | a fan of three shots 45° apart, half the fire rate | original |
 | Hüpfball | shots bounce off walls and high obstacles at an angle up to 45° off by chance until their range ends; the orb is pressed flat for a moment at each bounce | original, without its limit of 80°; the flattening is new |
 | Geisterpfeil | shots pass through enemies and hit each once | original |
@@ -415,10 +417,11 @@ comes filled.
 
 | Value | Stage 2 | Source |
 |---|---|---|
-| Open chest | empty 20 %, otherwise one pickup | original, without consumables; items only in item rooms, LEVEL-9 |
-| Locked chest | one or two pickups | original, without consumables; items only in item rooms, LEVEL-9 |
+| Open chest | empty 20 %, else 60 % a one-use item, else one pickup | original; items only in item rooms, LEVEL-9 |
+| Locked chest | 60 % a one-use item, else one or two pickups | original; items only in item rooms, LEVEL-9 |
 | Pickup in a chest: key, half heart, heart | 46 %, 26 %, 28 % | original, without coins |
-| Room reward: nothing, key, half heart, heart, crystal | 25 %, 20 %, 20 %, 15 %, 20 % | new; about 1.8 crystals a run, about as many as in a run over the original's four floors |
+| Room reward: crystal | 20 % | new; about 1.8 crystals a run, about as many as in a run over the original's four floors. On the later floors stage 4 sets it |
+| Room reward: nothing, key, half heart, heart, one-use item | 18 %, 21 %, 21 %, 13 %, 7 % | the original's shares of what the crystals leave, without coins |
 | Zombie, skeleton warrior, skeleton mage: hit points, speed | 21, 30 px per s | the original's zombie |
 | Mage shot: pace, speed, range, damage | every 2 s give or take 0.3 s, 90 px per s, 120 px, half a heart | original |
 | Waves with a mage | 50 % | new |
@@ -449,17 +452,17 @@ comes filled.
 
 ## Stage 3
 
-The story, three one-use items and English texts. Stages 1 and 2 stay valid
+The story, one-use items and English texts. Stages 1 and 2 stay valid
 unless a line here changes them. Built in three parts, each playable and
 accepted on its own:
 
 - **3a, story:** three still pictures, the fall, and the well as the room a run
   starts in.
-- **3b, one-use items:** three items on R, after the changes to the waves.
+- **3b, one-use items:** six items on R, after the changes to the waves.
 - **3c, English texts:** last, so the texts of 3b are included.
 
 Left out on purpose: the camera moves over the original's pictures, crystal
-items charged by staffs, the stat books as one-use items.
+items charged by staffs.
 
 ### 3a: Story
 
@@ -467,10 +470,13 @@ items charged by staffs, the stat books as one-use items.
   shall start.
 - **STORY-2** The story shall show three still pictures for 5 s each, the
   forest, the ruins and the breaking ground, then the fall. Between them the
-  screen fades through black.
-- **STORY-3** The fall shall last 7 s: the shaft passes faster and faster and
-  darkens, while the figure sinks, turns slowly and is nearly black after three
-  fifths of it, with the original's drone. Its last 3 s fade to black.
+  screen fades through black. The breaking ground stands still for 1 s to be
+  looked at, then shakes for 0.6 s, up to 4 px and dying away.
+- **STORY-3** The fall shall last 7 s: the shaft passes at one speed of whole
+  pixels while the figure sinks out of the view, with the original's drone.
+  After 2 s both slowly darken to black. The figure does not turn and
+  the shaft does not speed up, unlike in the original: on the small picture
+  that made the fall restless.
   The breaking ground makes no sound; the original's breaking wood was tried
   and dropped.
 - **STORY-4** WHEN the fall is over, a run shall start in the well.
@@ -489,7 +495,12 @@ items charged by staffs, the stat books as one-use items.
   stairs.
 - **WELL-3** WHEN the player goes up the stairs through the door, room 01 shall
   follow with the player at its lower edge and the staff standing in its
-  middle. There is no way back.
+  middle.
+- **WELL-7** The door at the lower edge of room 01 shall lead back into the
+  well, shut only during the countdown and the wave. The floor, hearts, keys and
+  items stay as they are; standing staffs come along, but in the well the player
+  has only the sword and uses no one-use item. The water is loaded again behind
+  the fade.
 - **WELL-4** The floor shall be laid out as the player leaves the well, drawn
   from the time spent there too, so a run after an untouched title differs. The
   map shows no room before that.
@@ -503,21 +514,26 @@ items charged by staffs, the stat books as one-use items.
 
 ### 3b: One-use items
 
-- **USE-1** The player shall carry at most one one-use item. It shows next to
-  the keys. WHILE one is carried, another stays where it lies; the original
-  swaps them.
+The original's consumables. Its items charged by staffs (Räucherwerk,
+Schädelglocke) are no consumables and stay out, as do the books for Luck and
+Madness, which the port does not have.
+
+- **USE-1** The player shall carry at most one one-use item. It shows
+  in the upper right corner in a rounded frame, as the active item in Whining
+  of Meli-Sack; the frame stays when it is empty. WHILE one is carried, another
+  stays where it lies; the original swaps them.
 - **USE-2** WHEN the player presses R, the carried item shall take effect once
-  and be gone.
-- **USE-3** Chests and room rewards can hold one, each of the three with equal
+  and be gone. One that would do nothing is kept.
+- **USE-3** Chests and room rewards can hold one, each of the six with equal
   chance. They do not count as items found (ITEM-2) and can come again.
 - **USE-4** Heilkräuter shall fill all hearts. At full health R does nothing.
-- **USE-5** Räucherwerk shall stop all enemies in the room and the boss for
-  4 s: they neither move, attack nor hurt.
-- **USE-6** Schädelglocke shall throw all enemies near the player away, the
-  boss without the throw, and make enemy shots near the player vanish. The
-  original reflects the shots.
+- **USE-5** Each of the four spell books shall raise its value for the rest of
+  the run, every time one is read, up to the limits below. The two books
+  that stage 2 had among the items are one-use items now, as in the original.
+- **USE-6** Glaskugel shall turn everything lying in the room into another of
+  its kind: items, one-use items, and pickups. Chests stay.
 - **USE-7** WHEN the player picks one up, its name and effect shall show as in
-  ITEM-3. A death shall take it.
+  ITEM-3. A death shall take it and what the books gave.
 
 ### 3c: English texts
 
@@ -531,12 +547,11 @@ items charged by staffs, the stat books as one-use items.
 | Value | Stage 3 | Source |
 |---|---|---|
 | Title before the story, one picture, the fall | 8 s, 5 s, 7 s | original |
-| Room reward: nothing, one-use item | 15 %, 10 %; all others unchanged | new; nothing was 25 % |
-| Open and locked chest: one-use item | 25 %, taken from the pickups | new; the original has 60 % |
 | Well: middle and radius of its floor | (160, 90), 62 px | original |
 | Well: height of its water on the walls, on the player | 9 px, 6 px | original, about |
-| Räucherwerk | 4 s | original |
-| Schädelglocke: reach, throw | 48 px, 32 px | original |
+| Spell books: speed, range, damage, fire rate | 10 %, 20 px, 0.75, half a shot per s | original |
+| Limits for speed, fire rate | twice, 6 shots per s | original |
+| Limit for range | 240 px, the width of the screen | new; nothing beyond it shows |
 
 ### Stage 3 acceptance
 
@@ -584,7 +599,7 @@ troll's cauldron, coloured bosses, the blocked door on arrival.
 - **LEVEL-8** WHEN the player dies, a new run shall start in the Depths without
   items, as SCREEN-3 and ITEM-7 say.
 - **LEVEL-9** Lasting items shall lie only in item rooms, so a run has eight of
-  the 14.
+  the 12.
 - **LEVEL-10** The exit of the last floor built shall lead to the ending.
 
 ### Mood
@@ -642,7 +657,7 @@ its own pictures and sounds.
 | Spider's shadow: follows, holds still | 1.2 s at 50 px per s, 0.6 s | original |
 | Distance that sets off a bone pile | 28 px | original |
 | Enemies in a wave for the original's 2 to 4, 5 and 6 | 2, 3, 3 | as in the Depths |
-| Crystal as a room reward on the new floors | 10 %, the rest nothing | new; about 4 a run |
+| Crystal as a room reward on the new floors | 10 %, the other 10 % nothing | new; about 4 a run |
 | Damage of every boss, helper and shot | half a heart | as the slime |
 
 ### Stage 4 acceptance

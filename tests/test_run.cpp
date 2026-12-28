@@ -25,6 +25,9 @@ static Pickup& lay(World& world, PickupKind kind, Item item = Item())
     return pickup;
 }
 
+static constexpr PickupKind one_use[] = { PickupKind::speed_book, PickupKind::range_book, PickupKind::damage_book,
+                                          PickupKind::rate_book, PickupKind::herbs, PickupKind::glass_ball };
+
 static int count_loot(const World& world, PickupKind kind)
 {
     int count = 0;
@@ -114,6 +117,8 @@ static void test_every_floor_hangs_together()
                 }
             }
         }
+        // The well the player came from lies there
+        CHECK(floor.rooms[start_room].next[int(Side::down)] < 0);
         int left = 0, right = 0, top = 0, bottom = 0;
         for(int i = 0; i < room_count; ++i)
         {
@@ -233,7 +238,7 @@ static void test_the_map_shows_visited_rooms_and_those_beside_them()
 
 static void test_the_map_marks_what_was_left_in_a_visited_room()
 {
-    for(PickupKind kind : { PickupKind::half_heart, PickupKind::heart, PickupKind::key, PickupKind::crystal, PickupKind::item })
+    for(PickupKind kind : { PickupKind::half_heart, PickupKind::heart, PickupKind::key, PickupKind::crystal, PickupKind::item, PickupKind::glass_ball })
     {
         World world = arena();
         CHECK(! world.has_loot(0));
@@ -269,7 +274,7 @@ static void test_a_run_starts_with_one_key_and_rooms_leave_some_by_chance()
 
 static void test_rewards_vary_and_stay_where_they_lie()
 {
-    int seen[int(PickupKind::item) + 1] = {};
+    int seen[int(PickupKind::glass_ball) + 1] = {};
     for(unsigned seed = 1; seed <= 100; ++seed)
     {
         World world = around(3, seed);
@@ -288,6 +293,9 @@ static void test_rewards_vary_and_stay_where_they_lie()
     }
     for(int kind = 0; kind < int(PickupKind::item); ++kind) CHECK(seen[kind]);
     CHECK(! seen[int(PickupKind::item)]);
+    int uses = 0;
+    for(PickupKind kind : one_use) uses += seen[int(kind)];
+    CHECK(uses && uses < 18);
 }
 
 static void test_a_key_opens_one_item_room_for_good()
@@ -365,15 +373,15 @@ static void test_a_locked_chest_costs_a_key()
 
 static void test_chests_and_locked_doors_open_at_any_speed()
 {
-    for(unsigned items : { 0u, bit(Item::feather), bit(Item::sneakers), bit(Item::feather) | bit(Item::sneakers) | bit(Item::box),
-                          bit(Item::bean), bit(Item::bean) | bit(Item::feather) | bit(Item::sneakers) | bit(Item::box) })
+    const unsigned fast = bit(Item::feather) | bit(Item::sneakers) | bit(Item::box);
+    for(const Stats& stats : { base, stats_of(bit(Item::feather)), stats_of(bit(Item::sneakers)), stats_of(fast), stats_of(bit(Item::bean)),
+                               stats_of(bit(Item::bean) | fast), stats_of(0, { 30 }), stats_of(bit(Item::bean), { 30 }) })
     {
         // Every distance to start from, as the last step is the one that does not fit
         for(int away = 0; away < 4 * unit; away += 32)
         {
             World world = at_chest(chest_layout, Chest::closed);
-            world.items = items;
-            world.stats = stats_of(items);
+            world.stats = stats;
             world.player.position.y += 6 * unit + away;
             CHECK(run_until(world, 60, "u", [&]{ return world.floor.rooms[0].chest == Chest::open; }));
 
@@ -382,7 +390,7 @@ static void test_chests_and_locked_doors_open_at_any_speed()
             door.floor.rooms[behind(door, 0, Side::up)].locked = true;
             door.keys = 1;
             door.enter(0, Side::up);
-            door.stats = stats_of(items);
+            door.stats = stats;
             door.player.position.y += 6 * unit + away;
             CHECK(run_until(door, 60, "u", [&]{ return ! door.keys; }));
         }
@@ -391,7 +399,7 @@ static void test_chests_and_locked_doors_open_at_any_speed()
 
 static void test_chests_hold_what_their_kind_promises()
 {
-    int empty = 0, pairs = 0;
+    int empty = 0, pairs = 0, uses[2] = {}, each[use_count] = {};
     for(unsigned seed = 1; seed <= 300; ++seed)
     {
         for(Chest chest : { Chest::closed, Chest::locked })
@@ -401,6 +409,15 @@ static void test_chests_hold_what_their_kind_promises()
             world.keys = 1;
             run(world, 1);
             const int found = 3 - count_loot(world, PickupKind::none);
+            int use = 0;
+            for(int i = 0; i < use_count; ++i)
+            {
+                const int count = count_loot(world, one_use[i]);
+                use += count;
+                each[i] += count;
+            }
+            uses[locked] += use;
+            CHECK(use <= 1 && (! use || found == 1));
             CHECK(! locked || found);
             CHECK(! count_loot(world, PickupKind::item));
             CHECK(found <= (locked ? 2 : 1));
@@ -409,7 +426,10 @@ static void test_chests_hold_what_their_kind_promises()
         }
     }
     CHECK(empty > 30 && empty < 100);
-    CHECK(pairs > 30);
+    // A one-use item comes first, and what it leaves is a pair half the time
+    CHECK(pairs > 40 && pairs < 80);
+    CHECK(uses[0] > 118 && uses[0] < 170 && uses[1] > 154 && uses[1] < 206);
+    for(int count : each) CHECK(count > 30 && count < 82);
 }
 
 static void test_chests_and_their_contents_can_be_reached(unsigned items, int half_width, int half_height)
@@ -501,8 +521,8 @@ static void test_items_are_drawn_evenly()
         const int apart = std::abs(found[0] - found[1]);
         neighbours += apart == 1 || apart == item_count - 1;
     }
-    // Of the 13 items left, two are neighbours of the first
-    CHECK(std::abs(neighbours - floors * 2 / 13) < floors / 50);
+    // Of the 11 items left, two are neighbours of the first
+    CHECK(std::abs(neighbours - floors * 2 / 11) < floors / 50);
 }
 
 static void test_half_of_the_chests_are_locked()
@@ -544,12 +564,12 @@ static void test_a_found_item_takes_effect_and_is_named_for_a_while()
 
 static void test_values_of_several_items_add_up()
 {
-    const Stats all = stats_of(bit(Item::box) | bit(Item::needle) | bit(Item::rate_book) | bit(Item::range_book));
+    const Stats all = stats_of(bit(Item::box) | bit(Item::needle));
     const Stats box = stats_of(bit(Item::box));
     CHECK(box.damage == base.damage + 4 && box.speed == base.speed * 110 / 100);
     CHECK(all.damage == box.damage * 3 / 2);
-    CHECK(all.range == base.range + 40 * unit);
-    CHECK(all.fire_interval == 20);
+    CHECK(all.range == base.range + 20 * unit);
+    CHECK(all.fire_interval == 24);
     CHECK(stats_of(bit(Item::snake)).fire_interval == 2 * base.fire_interval);
 }
 
@@ -578,7 +598,7 @@ static void test_the_snake_splits_a_shot_into_a_fan()
 
 static void test_shots_keep_their_speed_whatever_the_fire_rate()
 {
-    for(unsigned items : { 0u, bit(Item::rate_book), bit(Item::box) })
+    for(unsigned items : { 0u, bit(Item::box) })
     {
         World world = with(items);
         run(world, 1, "r");
@@ -606,9 +626,11 @@ static void test_shots_bounce_off_high_obstacles()
             world.shots[0].alive = true;
             world.shots[0].position = from;
             world.shots[0].velocity = { shot_speed, 0 };
-            run(world, 12);
+            // At its random angle it may soon meet the next obstacle
+            bool back = false;
+            for(int j = 0; j < 12; ++j) { run(world, 1); back |= world.shots[0].alive && world.shots[0].velocity.x < 0; }
             ++tried;
-            CHECK(world.shots[0].alive && world.shots[0].velocity.x < 0);
+            CHECK(back);
         }
     }
     CHECK(tried > 5);
@@ -781,7 +803,7 @@ static void test_bouncing_shots_stay_out_of_walls_and_high_obstacles()
         World world = around(layout);
         world.floor.rooms[0].cleared = true;
         world.enter(0, Side::down);
-        world.items = bit(Item::ball) | bit(Item::snake) | bit(Item::range_book);
+        world.items = bit(Item::ball) | bit(Item::snake) | bit(Item::box);
         world.stats = stats_of(world.items);
         for(int i = 0; i < 1200; ++i)
         {
@@ -992,6 +1014,173 @@ static void test_all_staffs_come_along_to_the_next_room()
     CHECK(world.staffs_held() == 3);
 }
 
+// --- one-use items
+
+static World carrying(PickupKind kind)
+{
+    World world = arena();
+    world.carried = kind;
+    return world;
+}
+
+static void test_the_player_carries_one_one_use_item()
+{
+    World world = arena();
+    lay(world, PickupKind::glass_ball);
+    run(world, 1);
+    CHECK(world.carried == PickupKind::glass_ball && ! count_loot(world, PickupKind::glass_ball) && ! world.items);
+    CHECK(world.found_kind == PickupKind::glass_ball && world.found_left > 0 && (world.events & event_pickup));
+    lay(world, PickupKind::herbs);
+    run(world, 5);
+    CHECK(world.carried == PickupKind::glass_ball && count_loot(world, PickupKind::herbs) == 1);
+    world.enter(1, Side::down);
+    CHECK(world.carried == PickupKind::glass_ball);
+    lay(world, PickupKind::item, Item::feather);
+    run(world, 1);
+    CHECK(world.found_kind == PickupKind::item);
+    world.player.half_hearts = 1;
+    world.player.invulnerable = 0;
+    world.player.dead = 1;
+    run(world, death_frames);
+    CHECK(! world.player.dead && world.carried == PickupKind::none);
+}
+
+static void test_herbs_fill_all_hearts_but_not_full_ones()
+{
+    World world = carrying(PickupKind::herbs);
+    run(world, 1, "x");
+    CHECK(world.carried == PickupKind::herbs);
+    world.player.half_hearts = 1;
+    run(world, 5, "x");
+    CHECK(world.player.half_hearts == 1);
+    run(world, 1);
+    run(world, 1, "x");
+    CHECK(world.player.half_hearts == world.stats.half_hearts && world.carried == PickupKind::none);
+    CHECK(world.events & event_heal);
+}
+
+static void test_a_held_button_does_not_use_an_item_after_a_pause()
+{
+    World world = carrying(PickupKind::speed_book);
+    world.release_buttons();
+    run(world, 5, "x");
+    CHECK(world.carried == PickupKind::speed_book);
+    run(world, 1);
+    run(world, 1, "x");
+    CHECK(world.carried == PickupKind::none);
+}
+
+static void test_a_book_raises_its_value_for_the_run_each_time()
+{
+    World world = arena();
+    const Stats before = world.stats;
+    for(int times = 1; times <= 2; ++times)
+    {
+        for(PickupKind kind : { PickupKind::speed_book, PickupKind::range_book, PickupKind::damage_book, PickupKind::rate_book })
+        {
+            world.carried = kind;
+            run(world, 1);
+            run(world, 1, "x");
+            CHECK(world.carried == PickupKind::none && (world.events & event_pickup));
+        }
+        CHECK(world.stats.speed == before.speed * (100 + 10 * times) / 100);
+        CHECK(world.stats.range == before.range + 20 * times * unit);
+        CHECK(world.stats.damage == before.damage + 3 * times);
+        CHECK(world.stats.fire_interval == 120 / (4 + times));
+    }
+    const Stats read = world.stats;
+    lay(world, PickupKind::item, Item::feather);
+    run(world, 1);
+    CHECK(world.stats.damage == read.damage && world.stats.speed > read.speed);
+    world.player.dead = 1;
+    run(world, death_frames);
+    CHECK(world.stats.damage == before.damage && world.stats.speed == before.speed);
+}
+
+static void test_books_end_at_the_originals_limits()
+{
+    const Stats most = stats_of(0, { 30, 30, 30, 30 });
+    CHECK(most.speed == 2 * base.speed && most.range == 240 * unit && most.fire_interval == 10);
+    CHECK(most.damage == base.damage + 90);
+}
+
+static void test_the_glass_ball_changes_what_lies_in_the_room()
+{
+    int others = 0;
+    for(unsigned seed = 1; seed <= 100; ++seed)
+    {
+        World world = around(boss_layout, seed);
+        world.enter(0, Side::left);
+        world.boss = Boss();
+        world.floor.rooms[0].cleared = true;
+        world.player.position = at(100, 90);
+        world.carried = PickupKind::glass_ball;
+        run(world, 1, "x");
+        CHECK(world.carried == PickupKind::glass_ball);
+        Pickup (&loot)[max_loot] = world.floor.rooms[0].loot;
+        loot[0] = { PickupKind::item, Item::feather, at(200, 60) };
+        loot[1] = { PickupKind::key, Item(), at(200, 90) };
+        loot[2] = { PickupKind::herbs, Item(), at(200, 120) };
+        run(world, 1);
+        run(world, 1, "x");
+        CHECK(world.carried == PickupKind::none);
+        CHECK(loot[0].kind == PickupKind::item && loot[0].item != Item::feather && loot[0].position.y == 60 * unit);
+        CHECK(loot[1].kind != PickupKind::none && loot[1].kind < PickupKind::item && loot[1].kind != PickupKind::key);
+        CHECK(is_use(loot[2].kind) && loot[2].kind != PickupKind::herbs);
+        others += loot[1].kind == PickupKind::crystal;
+    }
+    CHECK(others > 10 && others < 60);
+}
+
+static void test_the_glass_ball_never_runs_out_of_items()
+{
+    World world = carrying(PickupKind::glass_ball);
+    world.items = bit(Item::snake);
+    Pickup& lying = world.floor.rooms[0].loot[0];
+    lying = { PickupKind::item, Item::feather, at(200, 60) };
+    for(int i = 0; i < 5 * item_count; ++i)
+    {
+        const Item before = lying.item;
+        world.carried = PickupKind::glass_ball;
+        run(world, 1);
+        run(world, 1, "x");
+        CHECK(world.carried == PickupKind::none && lying.kind == PickupKind::item);
+        CHECK(lying.item != before && lying.item != Item::snake && int(lying.item) < item_count);
+    }
+
+    // All others are found: nothing to change it into
+    world.items = ((1u << item_count) - 1) & ~bit(lying.item);
+    const Item last = lying.item;
+    for(int i = 0; i < item_count; ++i)
+    {
+        world.carried = PickupKind::glass_ball;
+        run(world, 1);
+        run(world, 1, "x");
+    }
+    CHECK(world.carried == PickupKind::glass_ball && lying.item == last);
+}
+
+static void test_a_book_at_its_limit_is_kept()
+{
+    for(PickupKind kind : { PickupKind::speed_book, PickupKind::range_book, PickupKind::rate_book, PickupKind::damage_book })
+    {
+        World world = arena();
+        int read = 0;
+        for(int i = 0; i < 30; ++i)
+        {
+            const Stats before = world.stats;
+            world.carried = kind;
+            run(world, 1);
+            run(world, 1, "x");
+            const bool changed = before.speed != world.stats.speed || before.range != world.stats.range ||
+                                 before.damage != world.stats.damage || before.fire_interval != world.stats.fire_interval;
+            CHECK(changed == (world.carried == PickupKind::none));
+            read += changed;
+        }
+        CHECK(read == (kind == PickupKind::speed_book ? 10 : kind == PickupKind::range_book || kind == PickupKind::rate_book ? 7 : 30));
+    }
+}
+
 int main()
 {
     test_the_depths_hold_the_originals_rooms();
@@ -1041,5 +1230,13 @@ int main()
     test_more_staffs_shoot_more_often_but_not_as_often_as_that();
     test_enemies_chase_the_nearest_of_several_staffs();
     test_all_staffs_come_along_to_the_next_room();
+    test_the_player_carries_one_one_use_item();
+    test_herbs_fill_all_hearts_but_not_full_ones();
+    test_a_held_button_does_not_use_an_item_after_a_pause();
+    test_a_book_raises_its_value_for_the_run_each_time();
+    test_books_end_at_the_originals_limits();
+    test_the_glass_ball_changes_what_lies_in_the_room();
+    test_the_glass_ball_never_runs_out_of_items();
+    test_a_book_at_its_limit_is_kept();
     return report();
 }

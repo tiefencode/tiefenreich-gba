@@ -21,6 +21,8 @@ int main()
     FIELD("items", world.items);
     FIELD("keys", world.keys);
     FIELD("found_left", world.found_left);
+    FIELD("carried", world.carried);
+    FIELD("found_kind", world.found_kind);
     FIELD("events", events);
     FIELD("level", world.level);
     FIELD("climbs", world._climbs);

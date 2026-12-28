@@ -232,8 +232,21 @@ static void test_no_name_shows_in_the_well()
     CHECK(! world.level_left);
 }
 
+static void test_only_the_first_floor_leads_to_the_well()
+{
+    for(unsigned seed = 1; seed <= 50; ++seed)
+    {
+        World world;
+        world.start(seed);
+        CHECK(world.door(Side::down) != DoorState::none);
+        world.go_to_floor(1);
+        CHECK((world.door(Side::down) == DoorState::none) == (world.floor.rooms[start_room].next[int(Side::down)] < 0));
+    }
+}
+
 int main()
 {
+    test_only_the_first_floor_leads_to_the_well();
     test_no_name_shows_in_the_well();
     test_the_exit_leads_to_the_middle_of_the_next_floor();
     test_the_player_keeps_everything_on_the_way_up();

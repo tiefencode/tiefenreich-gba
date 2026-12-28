@@ -68,7 +68,9 @@ namespace
         {
             for(int x = right - floor_width + 1; x < left + floor_width; ++x)
             {
-                if(room_at(floor, count, x, y) >= 0)
+                const bool well = ! x && y == 1;        // below the start room, where the player comes from
+
+                if(well || room_at(floor, count, x, y) >= 0)
                 {
                     continue;
                 }

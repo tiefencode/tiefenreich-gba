@@ -1305,19 +1305,47 @@ static void test_a_death_starts_in_the_first_room()
     CHECK(! world.in_well && world.room == start_room && world.armed());
 }
 
-static void test_the_fall_fades_out_slowly_into_the_well()
+static void test_the_fall_darkens_after_two_seconds()
 {
+    CHECK(story_fall_frames - story_dusk_frames == 2 * 60);
     static Game game;
-    run(game, title_idle_frames + story_fall * story_picture_frames + story_fall_frames - story_fall_fade_frames - 1);
-    CHECK(game.story_picture() == story_fall && ! game.story_fade());
-    run(game, story_fall_fade_frames / 2);
-    CHECK(game.story_fade() == story_fade_frames / 2);
-    run(game, story_fall_fade_frames / 2);
+    run(game, title_idle_frames + story_fall * story_picture_frames + story_fade_frames);
+
+    for(int i = story_fade_frames; i < story_fall_frames - story_dusk_frames; ++i)
+    {
+        CHECK(game.story_picture() == story_fall && ! game.story_fade());
+        run(game, 1);
+    }
+
+    int before = 0;
+
+    for(int i = 0; i < story_dusk_frames - 1; ++i)
+    {
+        CHECK(game.story_fade() - before == 0 || game.story_fade() - before == 1);
+        before = game.story_fade();
+        run(game, 1);
+    }
+
     CHECK(game.screen == Screen::story && game.story_fade() == story_fade_frames);
     run(game, 1);
     CHECK(game.world.in_well && game.world.fade() == fade_frames);
     run(game, fade_frames);
     CHECK(game.world.in_well && ! game.world.fade());
+}
+
+static void test_the_breaking_ground_shakes_once()
+{
+    CHECK(story_shake_start - story_fade_frames == 60);
+    static Game game;
+    run(game, title_idle_frames);
+
+    for(int i = 0; i < story_fall * story_picture_frames + story_fall_frames; ++i)
+    {
+        const int since = i - story_break * story_picture_frames - story_shake_start;
+        const bool shakes = since >= 0 && since < story_shake_frames;
+        CHECK(game.story_shake() == (shakes ? story_shake_frames - since : 0));
+        run(game, 1);
+    }
 }
 
 static void test_start_skips_the_story()
@@ -1428,6 +1456,97 @@ static void test_the_boss_and_the_returning_staff_are_heard_on_the_way_in()
     CHECK(world.events & event_pickup);
 }
 
+// Down through the door at the lower edge of the first room
+static void go_down(World& world)
+{
+    world.player.position = at(160, 150);
+    for(int i = 0; i < 200 && (! world.in_well || world.fade()); ++i)
+    {
+        run(world, 1, "d");
+        CHECK(! (world.events & event_door_closes));
+    }
+}
+
+static void go_up(World& world)
+{
+    for(int i = 0; i < 300 && (world.in_well || world.fade()); ++i) run(world, 1, "u");
+}
+
+static void test_the_first_room_leads_back_into_the_well()
+{
+    World world(1);
+    world.start_in_well(3);
+    go_up(world);
+    CHECK(world.door(Side::down) == DoorState::open);
+    const Floor laid = world.floor;
+    world.keys = 5;
+    world.items = bit(Item::bean);
+    world.stats = stats_of(world.items);
+    world.carried = PickupKind::herbs;
+    world.player.half_hearts = 1;
+
+    // Before the wave of the first room and once it is won
+    for(int times = 0; times < 2; ++times)
+    {
+        go_down(world);
+        CHECK(world.in_well && ! world.fade() && ! world.armed() && ! world.combat());
+        const int y = world.player.position.y / unit;
+        CHECK(world.player.position.x == well_x * unit && y > well_door && y < 60);
+        run(world, 1, "x");
+        CHECK(world.carried == PickupKind::herbs);
+        run(world, 200, "d");
+        CHECK(world.in_well);
+        go_up(world);
+        CHECK(! world.in_well && world.room == start_room && world.player.position.y > 145 * unit);
+        CHECK(world.staffs_held() == 1 && world.armed() && world.keys == 5 && world.items == bit(Item::bean));
+        CHECK(world.player.half_hearts == 1 && world.carried == PickupKind::herbs);
+        for(int i = 0; i < room_count; ++i) CHECK(world.floor.rooms[i].layout == laid.rooms[i].layout && world.floor.rooms[i].x == laid.rooms[i].x);
+        CHECK(world.waiting == ! times);
+        world.kill_all();
+        run(world, 1);
+    }
+
+    CHECK(world.floor.rooms[start_room].cleared);
+}
+
+static void test_the_way_into_the_well_is_shut_in_a_fight_and_only_in_the_first_room()
+{
+    World world(1);
+    world.countdown = 60;
+    CHECK(world.waiting && world.door(Side::down) == DoorState::closed);
+    world.player.position = at(160, 150);
+    run(world, 50, "d");
+    CHECK(! world.in_well && ! world.fade());
+
+    World elsewhere(1);
+    for(int i = 1; i < room_count; ++i)
+    {
+        elsewhere.enter(i, Side::up);
+        CHECK((elsewhere.door(Side::down) != DoorState::none) ==
+              (elsewhere.floor.rooms[i].next[int(Side::down)] >= 0 || (i == elsewhere.floor.boss && elsewhere.floor.exit == Side::down)));
+    }
+}
+
+static void test_the_well_keeps_the_run_after_a_jump_of_the_debug_menu()
+{
+    for(bool boss : { false, true })
+    {
+        World world(1);
+        world.start_in_well(3);
+        run(world, fade_frames + 1);
+        if(boss) world.go_to_boss();
+        else world.go_to_floor(0);
+        run(world, 2 * fade_frames);
+        if(boss) world.enter(start_room, Side::up);
+        world.keys = 7;
+        world.items = bit(Item::feather);
+        go_down(world);
+        CHECK(world.in_well);
+        go_up(world);
+        CHECK(! world.in_well && world.keys == 7 && world.items == bit(Item::feather));
+    }
+}
+
 int main()
 {
     test_player_walks_and_faces_the_last_pressed_direction();
@@ -1485,7 +1604,8 @@ int main()
     test_the_boss_takes_its_slimelets_and_shots_along();
     test_death_starts_a_new_run();
     test_a_title_left_alone_tells_the_story();
-    test_the_fall_fades_out_slowly_into_the_well();
+    test_the_fall_darkens_after_two_seconds();
+    test_the_breaking_ground_shakes_once();
     test_start_skips_the_story();
     test_the_well_holds_the_player_until_the_door();
     test_the_time_in_the_well_draws_the_floor();
@@ -1496,5 +1616,8 @@ int main()
     test_every_hit_on_the_player_is_heard();
     test_a_drop_the_exit_and_the_charged_staff_are_heard();
     test_the_boss_and_the_returning_staff_are_heard_on_the_way_in();
+    test_the_first_room_leads_back_into_the_well();
+    test_the_way_into_the_well_is_shut_in_a_fight_and_only_in_the_first_room();
+    test_the_well_keeps_the_run_after_a_jump_of_the_debug_menu();
     return report();
 }
