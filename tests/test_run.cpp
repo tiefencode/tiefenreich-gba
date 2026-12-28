@@ -1077,7 +1077,7 @@ static void test_books_end_at_the_originals_limits()
 
 static void test_the_glass_ball_changes_what_lies_in_the_room()
 {
-    int others = 0;
+    int others = 0, changed = 0;
     for(unsigned seed = 1; seed <= 100; ++seed)
     {
         World world = around(boss_layout, seed);
@@ -1093,40 +1093,31 @@ static void test_the_glass_ball_changes_what_lies_in_the_room()
         run(world, 1);
         run(world, 1, "x");
         CHECK(world.carried == PickupKind::none);
-        CHECK(loot[0].kind == PickupKind::item && loot[0].item != Item::feather && loot[0].position.y == 60 * unit);
+        CHECK(loot[0].kind == PickupKind::item && loot[0].position.y == 60 * unit);
         CHECK(loot[1].kind != PickupKind::none && loot[1].kind < PickupKind::item && loot[1].kind != PickupKind::key);
         CHECK(is_use(loot[2].kind) && loot[2].kind != PickupKind::herbs);
         others += loot[1].kind == PickupKind::crystal;
+        changed += loot[0].item != Item::feather;
     }
     CHECK(others > 10 && others < 60);
+    CHECK(changed > 80);
 }
 
 static void test_the_glass_ball_and_chests_never_run_out_of_items()
 {
     World world = carrying(PickupKind::glass_ball);
-    world.items = bit(Item::snake);
     Pickup& lying = world.floor.rooms[0].loot[0];
     lying = { PickupKind::item, Item::feather, at(200, 60) };
+    unsigned seen = 0;
     for(int i = 0; i < 5 * item_count; ++i)
     {
-        const Item before = lying.item;
         world.carried = PickupKind::glass_ball;
         run(world, 1);
         run(world, 1, "x");
-        CHECK(world.carried == PickupKind::none && lying.kind == PickupKind::item);
-        CHECK(lying.item != before && lying.item != Item::snake && int(lying.item) < item_count);
+        CHECK(world.carried == PickupKind::none && lying.kind == PickupKind::item && int(lying.item) < item_count);
+        seen |= bit(lying.item);
     }
-
-    // All others are found: nothing to change it into
-    world.items = ((1u << item_count) - 1) & ~bit(lying.item);
-    const Item last = lying.item;
-    for(int i = 0; i < item_count; ++i)
-    {
-        world.carried = PickupKind::glass_ball;
-        run(world, 1);
-        run(world, 1, "x");
-    }
-    CHECK(world.carried == PickupKind::none && lying.item == last);
+    CHECK(seen == (1u << item_count) - 1);
 
     int items = 0;
     for(unsigned seed = 1; seed <= 60; ++seed)

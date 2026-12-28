@@ -895,6 +895,28 @@ static void test_the_sword_hurts_the_boss_and_can_beat_it()
     CHECK(world.door(Side::up) == DoorState::exit);
 }
 
+static void test_a_shot_starts_in_the_figure()
+{
+    World world = around(1);
+    run(world, 1, "b");
+    CHECK(world.shots[0].alive);
+    CHECK(world.shots[0].position.x - world.player.position.x == world.shots[0].velocity.x);
+    CHECK(world.shots[0].position.y - world.player.position.y == world.shots[0].velocity.y);
+}
+
+static void test_the_sword_hits_an_enemy_in_the_door()
+{
+    World world = around(1);
+    world.staffs_owned = 0;
+    world.recharge = 100000;
+    world.player.position = at(28, 90);
+    run(world, 1);
+    world.player.facing = Side::left;
+    put_zombie(world, at(12, 90)).state = EnemyState::entering;
+    run(world, 1, "b");
+    CHECK(world.enemies[0].hit_points < zombie_hit_points);
+}
+
 static void test_an_obstacle_stops_the_sword()
 {
     int tried = 0;
@@ -1590,6 +1612,8 @@ int main()
     test_the_sword_keeps_its_pace();
     test_the_sword_hits_everyone_and_throws_them_back();
     test_the_sword_hurts_the_boss_and_can_beat_it();
+    test_a_shot_starts_in_the_figure();
+    test_the_sword_hits_an_enemy_in_the_door();
     test_an_obstacle_stops_the_sword();
     test_hearts_heal_only_the_wounded();
     test_the_boss_closes_the_door_and_fights();

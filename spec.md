@@ -8,8 +8,8 @@ its boss, played in one go. Built in stages, each playable on its own.
   the rooms, built in three parts, below.
 - **Stage 3** (approved 2026-12-26): the story, one-use items and English
   texts, built in three parts, below.
-- **Later, in no stage yet:** light and lantern, status effects, coins and
-  shop, hell and water temple. The well gets the light of the original's
+- **Later, in no stage yet:** light and lantern, Belladonna, status effects, coins
+  and shop, hell and water temple. The well gets the light of the original's
   lantern, its cone of light without setting anything on fire.
 - **Dropped for now (2026-12-26):** items charged by staffs or crystals, as they
   add too much complexity. The one-use items stay.
@@ -35,6 +35,8 @@ A native GBA demake for a physical small run of 10 to 25 cartridges.
   camera follows the player and stops at the room's edge.
 - The player walks in eight directions and faces four. B shoots; holding it
   fixes facing and shot direction.
+- A shot starts in the player's figure and its range counts from there. The
+  original's starts 28 px ahead.
 - Three hearts, counted in halves. A hit costs half a heart and makes the
   player invulnerable for one second.
 - A zombie finds its way around obstacles and hurts by touch. Close behind
@@ -120,7 +122,8 @@ the floor is said in stage 2, Random floor.
 - **SWORD-2** A strike shall hurt every enemy in a quarter circle in front of
   the player and throw it away from the player, the boss without the throw. The
   arc is seen for 6 frames, 4 in the original.
-- **SWORD-3** Obstacles that stop shots shall also stop a strike.
+- **SWORD-3** Obstacles that stop shots shall also stop a strike, looked at only
+  on the way to the enemy's middle, as in the original.
 
 ### Hearts
 
@@ -250,8 +253,8 @@ effects; enemy sizes.
 
 - **ITEM-1** Each item room shall hold one item. Chests can hold one,
   too.
-- **ITEM-2** An item shall be drawn evenly from the items not yet found in this
-  run.
+- **ITEM-2** An item shall be drawn evenly from the items not yet drawn in this
+  run, and once all were, from all again.
 - **ITEM-3** WHEN the player touches an item, it shall take effect until the
   end of the run, and its name and effect shall show at the lower edge for 3 s.
 - **ITEM-4** Damage, fire rate, range and shot items shall also apply to the
@@ -524,14 +527,15 @@ Madness, which the port does not have.
   and be gone, also when it changes nothing, so it never keeps the player from
   taking another. The original keeps herbs at full health.
 - **USE-3** Chests and room rewards can hold one, each of the six with equal
-  chance. They do not count as items found (ITEM-2) and can come again.
+  chance. They are not among the items drawn (ITEM-2) and can come again.
 - **USE-4** Heilkräuter shall fill all hearts, and a green pillar of light shall
   stand on the player for 1 s.
 - **USE-5** Each of the four spell books shall raise its value for the rest of
   the run, every time one is read, up to the limits below. The two books
   that stage 2 had among the items are one-use items now, as in the original.
 - **USE-6** Glaskugel shall turn everything lying in the room into another of
-  its kind: items, one-use items, and pickups. Chests stay.
+  its kind: items, one-use items, and pickups. Chests stay. Only when all items
+  were drawn (ITEM-2) can one turn into itself.
 - **USE-7** WHEN the player picks one up, its name and effect shall show as in
   ITEM-3. A death shall take it and what the books gave.
 
