@@ -503,46 +503,18 @@ static void test_each_item_room_holds_another_item()
     CHECK(seen == (1u << item_count) - 1);
 }
 
-static unsigned items_of(int tier)
-{
-    unsigned items = 0;
-    for(int i = 0; i < item_count; ++i) items |= tier_of[i] == tier ? bit(Item(i)) : 0;
-    return items;
-}
-
-static void test_the_tier_is_drawn_first_and_its_items_evenly()
+static void test_items_are_drawn_evenly_from_those_left()
 {
     Random random(1);
     int each[item_count] = {};
-    constexpr int draws = 96000;
-    for(int i = 0; i < draws; ++i) ++each[int(draw_item(0, random))];
-    int sum = 0;
-    for(int weight : tier_weights) sum += weight;
-    CHECK(sum == all_tier_weights);
+    const unsigned drawn = bit(Item::feather) | bit(Item::sneakers) | bit(Item::box);
+    constexpr int expected = 1000;
+    for(int i = 0; i < expected * (item_count - 3); ++i) ++each[int(draw_item(drawn, random))];
     for(int i = 0; i < item_count; ++i)
     {
-        const int expected = draws / all_tier_weights * tier_weights[tier_of[i]] / std::popcount(items_of(tier_of[i]));
-        CHECK(std::abs(each[i] - expected) < expected / 10);
+        CHECK(drawn & bit(Item(i)) ? ! each[i] : std::abs(each[i] - expected) < expected / 5);
     }
-}
-
-static void test_an_empty_tier_gives_way_to_the_next_lower_one_and_the_lowest_to_a_higher_one()
-{
-    Random random(1);
-    int tiers[tier_count] = {};
-    constexpr int draws = 9600;
-    for(int i = 0; i < draws; ++i)
-    {
-        const Item item = draw_item(items_of(0) | items_of(3) | bit(Item::feather), random);
-        CHECK(item != Item::feather);
-        ++tiers[tier_of[int(item)]];
-    }
-    CHECK(! tiers[0] && ! tiers[3]);
-    CHECK(std::abs(tiers[1] - 4600) < 230);
-    CHECK(std::abs(tiers[2] - 4200) < 210);
-    CHECK(std::abs(tiers[4] - 800) < 120);
-    for(int i = 0; i < 100; ++i) CHECK(draw_item(~bit(Item::box), random) == Item::box);
-    for(int i = 0; i < 100; ++i) CHECK(draw_item(~bit(Item::package), random) == Item::package);
+    for(int i = 0; i < item_count; ++i) CHECK(draw_item(~bit(Item(i)), random) == Item(i));
 }
 
 static void test_half_of_the_chests_are_locked()
@@ -1369,8 +1341,7 @@ int main()
     test_the_snake_splits_a_shot_into_a_fan();
     test_shots_keep_their_speed_whatever_the_fire_rate();
     test_shots_bounce_off_high_obstacles();
-    test_the_tier_is_drawn_first_and_its_items_evenly();
-    test_an_empty_tier_gives_way_to_the_next_lower_one_and_the_lowest_to_a_higher_one();
+    test_items_are_drawn_evenly_from_those_left();
     test_half_of_the_chests_are_locked();
     test_shots_bounce_off_walls_until_their_range_ends();
     test_shots_bounce_off_at_a_random_angle();
