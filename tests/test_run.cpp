@@ -1,5 +1,7 @@
 #include "support.h"
 
+#include <bit>
+
 // What makes every run different: the floor, keys, chests, items and further staffs
 
 static constexpr int seeds = 1000;
@@ -501,28 +503,46 @@ static void test_each_item_room_holds_another_item()
     CHECK(seen == (1u << item_count) - 1);
 }
 
-static void test_items_are_drawn_evenly()
+static unsigned items_of(int tier)
 {
-    // How often each pair lies on a floor: neighbours no more often than others
-    int neighbours = 0;
-    constexpr int floors = 6000;
-    for(unsigned seed = 1; seed <= floors; ++seed)
+    unsigned items = 0;
+    for(int i = 0; i < item_count; ++i) items |= tier_of[i] == tier ? bit(Item(i)) : 0;
+    return items;
+}
+
+static void test_the_tier_is_drawn_first_and_its_items_evenly()
+{
+    Random random(1);
+    int each[item_count] = {};
+    constexpr int draws = 96000;
+    for(int i = 0; i < draws; ++i) ++each[int(draw_item(0, random))];
+    int sum = 0;
+    for(int weight : tier_weights) sum += weight;
+    CHECK(sum == all_tier_weights);
+    for(int i = 0; i < item_count; ++i)
     {
-        const World world(seed);
-        int found[2] = {};
-        int count = 0;
-        for(const Room& room : world.floor.rooms)
-        {
-            for(const Pickup& pickup : room.loot)
-            {
-                if(pickup.kind == PickupKind::item) found[count++] = int(pickup.item);
-            }
-        }
-        const int apart = std::abs(found[0] - found[1]);
-        neighbours += apart == 1 || apart == item_count - 1;
+        const int expected = draws / all_tier_weights * tier_weights[tier_of[i]] / std::popcount(items_of(tier_of[i]));
+        CHECK(std::abs(each[i] - expected) < expected / 10);
     }
-    // Of the 18 items left, two are neighbours of the first
-    CHECK(std::abs(neighbours - floors * 2 / 18) < floors / 50);
+}
+
+static void test_an_empty_tier_gives_way_to_the_next_lower_one_and_the_lowest_to_a_higher_one()
+{
+    Random random(1);
+    int tiers[tier_count] = {};
+    constexpr int draws = 9600;
+    for(int i = 0; i < draws; ++i)
+    {
+        const Item item = draw_item(items_of(0) | items_of(3) | bit(Item::feather), random);
+        CHECK(item != Item::feather);
+        ++tiers[tier_of[int(item)]];
+    }
+    CHECK(! tiers[0] && ! tiers[3]);
+    CHECK(std::abs(tiers[1] - 4600) < 230);
+    CHECK(std::abs(tiers[2] - 4200) < 210);
+    CHECK(std::abs(tiers[4] - 800) < 120);
+    for(int i = 0; i < 100; ++i) CHECK(draw_item(~bit(Item::box), random) == Item::box);
+    for(int i = 0; i < 100; ++i) CHECK(draw_item(~bit(Item::package), random) == Item::package);
 }
 
 static void test_half_of_the_chests_are_locked()
@@ -1323,7 +1343,8 @@ int main()
     test_the_snake_splits_a_shot_into_a_fan();
     test_shots_keep_their_speed_whatever_the_fire_rate();
     test_shots_bounce_off_high_obstacles();
-    test_items_are_drawn_evenly();
+    test_the_tier_is_drawn_first_and_its_items_evenly();
+    test_an_empty_tier_gives_way_to_the_next_lower_one_and_the_lowest_to_a_higher_one();
     test_half_of_the_chests_are_locked();
     test_shots_bounce_off_walls_until_their_range_ends();
     test_shots_bounce_off_at_a_random_angle();
