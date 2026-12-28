@@ -308,8 +308,9 @@ local function on_frame()
     elseif (screen == 1 and pause_frame < 5 and rooms_cleared() >= 4) or screen == 2 then
         -- Pause in the middle of the run, look at the fullest map with every item and book, then reset the room
         pause_frame = pause_frame + 1
-        if pause_frame < 5 then mask = 1 << START
-        elseif pause_frame == 5 then
+        if pause_frame < 5 then mask = 1 << START end
+        -- Before the pause screen is drawn
+        if pause_frame == 1 then
             real_items = emu:read32(game + at.items)
             emu:write32(game + at.items, (1 << at.item_count) - 1)
             for i = 0, 3 do
