@@ -3,6 +3,8 @@
 #include "bn_bg_palette_ptr.h"
 #include "bn_bg_palettes.h"
 #include "bn_blending.h"
+#include "bn_rect_window.h"
+#include "bn_window.h"
 #include "bn_color.h"
 #include "bn_core.h"
 #include "bn_math.h"
@@ -20,6 +22,7 @@
 #include "common_variable_8x16_sprite_font.h"
 
 #include "bn_regular_bg_items_ending.h"
+#include "bn_regular_bg_items_light.h"
 #include "bn_regular_bg_items_room.h"
 #include "bn_regular_bg_items_title.h"
 #include "bn_regular_bg_items_story_collapse.h"
@@ -116,6 +119,7 @@ namespace
     constexpr int slot_y = -64;
     constexpr int status_priority = 0;             // of the hardware's layers, 3 for the room and its figures
     constexpr int wading_priority = 1;
+    constexpr int light_priority = 1;
     constexpr int water_priority = 2;
     constexpr int water_edge = 47;                 // the row of the well's stairs above which they are dry
     constexpr bn::fixed music_volume = 0.5;
@@ -586,6 +590,7 @@ void View::_change_screen(const game::Game& game)
         _falling.reset();
         _water.reset();
         _wader.reset();
+        _light.reset();
         _background.reset();
         bn::core::update();
 
@@ -593,6 +598,12 @@ void View::_change_screen(const game::Game& game)
         {
             _make_background(game.world);
             _stage.emplace(_camera);
+            _light = bn::regular_bg_items::light.create_bg(0, 0);
+            _light->set_priority(light_priority);
+            _light->set_blending_enabled(true);
+            _light->set_visible(false);
+            bn::window::outside().set_show_bg(*_light, false);
+            bn::rect_window::internal().set_camera(_camera);
             _draw_world(game.world);
         }
         else if(game.screen == game::Screen::story)
@@ -869,6 +880,7 @@ void View::_draw_world(const game::World& world)
     _draw_enemies(world);
     _draw_boss(world);
     _draw_shots(world);
+    _draw_light(world);
     _draw_status(world);
 
     const bn::fixed_point focus = screen(world.player.position, 8);
@@ -1299,6 +1311,21 @@ void View::_draw_shots(const game::World& world)
 
         sprite.set_position(screen(shot.position, height));
         sprite.set_z_order(depth_order(shot.position, 0));
+    }
+}
+
+// A pillar of light on the player: it opens, stands and closes
+void View::_draw_light(const game::World& world)
+{
+    _light->set_visible(world.light);
+
+    if(world.light)
+    {
+        constexpr int widest = 18;
+        const int age = game::light_frames - world.light;
+        const int half = bn::min(bn::min(2 + age * 2, world.light), widest);
+        const bn::fixed_point feet = screen(world.player.position);
+        bn::rect_window::internal().set_boundaries(-room_centre_y, feet.x() - half, feet.y() + 3, feet.x() + half);
     }
 }
 

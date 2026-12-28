@@ -525,6 +525,7 @@ Madness, which the port does not have.
 - **USE-3** Chests and room rewards can hold one, each of the six with equal
   chance. They do not count as items found (ITEM-2) and can come again.
 - **USE-4** Heilkräuter shall fill all hearts. At full health R does nothing.
+  WHEN they work, a green pillar of light shall stand on the player for 1 s.
 - **USE-5** Each of the four spell books shall raise its value for the rest of
   the run, every time one is read, up to the limits below. The two books
   that stage 2 had among the items are one-use items now, as in the original.

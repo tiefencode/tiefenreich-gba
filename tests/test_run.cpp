@@ -1020,6 +1020,21 @@ static void test_herbs_fill_all_hearts_but_not_full_ones()
     CHECK(world.events & event_heal);
 }
 
+static void test_only_the_herbs_shine_and_only_for_a_moment()
+{
+    World world = carrying(PickupKind::herbs);
+    world.player.half_hearts = 1;
+    lay(world, PickupKind::heart);
+    run(world, 1);
+    CHECK(world.player.half_hearts > 1 && ! world.light);
+    run(world, 1, "x");
+    CHECK(world.light == light_frames);
+    run(world, light_frames - 1);
+    CHECK(world.light == 1);
+    run(world, 1);
+    CHECK(! world.light);
+}
+
 static void test_a_held_button_does_not_use_an_item_after_a_pause()
 {
     World world = carrying(PickupKind::speed_book);
@@ -1215,6 +1230,7 @@ int main()
     test_all_staffs_come_along_to_the_next_room();
     test_the_player_carries_one_one_use_item();
     test_herbs_fill_all_hearts_but_not_full_ones();
+    test_only_the_herbs_shine_and_only_for_a_moment();
     test_a_held_button_does_not_use_an_item_after_a_pause();
     test_a_book_raises_its_value_for_the_run_each_time();
     test_books_end_at_the_originals_limits();
