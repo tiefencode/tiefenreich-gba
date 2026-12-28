@@ -158,8 +158,7 @@ not used.
 
 - **MENU-1** The pause screen shall show three rounded panels on black, dark with
   a light rim: the map at the upper left, the menu at the upper right, the items across
-  the lower part. The upper right corner stays free for the frame of the
-  one-use item (USE-1).
+  the lower part.
 - **MENU-2** The menu shall offer "Weiter", "Raum neu", which resets the room
   (PUSH-12), "Zum Titel", and "Debug" in every build but the cartridge's. Up and
   down choose, A confirms.
@@ -535,8 +534,7 @@ Madness, which the port does not have.
 - **USE-1** The player shall carry at most one one-use item. It shows
   in the upper right corner in a rounded frame, as the active item in Whining
   of Meli-Sack, over a back that darkens the room by a quarter. The frame
-  shows all the time, also when it is empty, in the well and on the pause
-  screen. WHILE one is carried, another
+  shows all the time in the game, also when it is empty and in the well. WHILE one is carried, another
   stays where it lies; the original swaps them.
 - **USE-2** WHEN the player presses R, the carried item shall take effect once
   and be gone, also when it changes nothing, so it never keeps the player from

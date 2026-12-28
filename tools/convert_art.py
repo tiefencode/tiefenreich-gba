@@ -467,23 +467,18 @@ def drawn(rows, colours):
     return result
 
 
-def panel(picture, boxes, radius=11):
-    """A rounded panel of the pause screen, dark with a light rim: one box or several grown together."""
-    def within(box, x, y, edge):
-        left, top, width, height = box
+def panel(picture, left, top, width, height, radius=11):
+    """A rounded panel of the pause screen, dark with a light rim."""
+    def inside(x, y, edge):
         dx = max(left + radius - x, x - (left + width - 1 - radius), 0)
         dy = max(top + radius - y, y - (top + height - 1 - radius), 0)
         if not (left + edge <= x < left + width - edge and top + edge <= y < top + height - edge):
             return False
         return not (dx and dy) or dx * dx + dy * dy <= (radius - edge + 0.3) ** 2
 
-    def inside(x, y, edge):
-        return any(within(box, x, y, edge) for box in boxes)
-
-    colours = ((0, 0, 0), (206, 206, 214), (110, 110, 124), (44, 41, 58))
-    for y in range(160):
-        for x in range(240):
-            for edge, colour in enumerate(colours):
+    for y in range(top, top + height):
+        for x in range(left, left + width):
+            for edge, colour in ((1, (206, 206, 214)), (2, (110, 110, 124)), (3, (44, 41, 58))):
                 if inside(x, y, edge):
                     picture[y][x] = colour
 
@@ -491,8 +486,8 @@ def panel(picture, boxes, radius=11):
 def menu(panels, places):
     """The pause screen behind its texts and icons."""
     picture = [[(0, 0, 0)] * 240 for _ in range(160)]
-    for boxes in panels:
-        panel(picture, boxes)
+    for box in panels:
+        panel(picture, *box)
     for left, top in places:
         for y in range(20):
             for x in range(20):
@@ -622,10 +617,9 @@ def main():
                       {"k": (16, 12, 20), "r": (208, 56, 48), "w": (255, 255, 255)})
     write_sprite("map", [map_cell((56, 52, 70), (92, 88, 108)), map_cell((96, 104, 84), (150, 160, 130)),
                          map_cell((214, 214, 190), (255, 255, 255)), mark, boss_mark], (32, 16))
-    # The upper right corner stays free for the frame of the one-use item
-    write_background("menu", menu((((4, 4, 136, 88),), ((144, 4, 66, 88), (144, 30, 92, 62)), ((4, 96, 232, 58),)),
+    write_background("menu", menu(((4, 4, 136, 88), (144, 4, 92, 88), (4, 96, 232, 58)),
                                   [(11 + 22 * x, 102 + 24 * y) for y in range(2) for x in range(10)]), 256)
-    write_background("menu_debug", menu((((4, 4, 206, 150), (4, 30, 232, 124)),), ()), 256)
+    write_background("menu_debug", menu(((4, 4, 232, 150),), ()), 256)
     font(OUT.parent / "third_party/butano/common/graphics/common_variable_8x16_font.bmp")
 
     def solid(picture):

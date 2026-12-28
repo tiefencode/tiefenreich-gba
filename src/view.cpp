@@ -674,27 +674,12 @@ void View::_draw_items(unsigned items)
     }
 }
 
-// Where it shows in the room, too
-void View::_draw_slot(const game::World& world)
-{
-    const int carried = look_of(world.carried, game::Item());
-
-    if(carried >= 0)
-    {
-        _menu_icons.push_back(fixed_icon(item_looks[carried].picture, slot_x, slot_y));
-    }
-
-    _menu_icons.push_back(fixed_icon(bn::sprite_items::slot, slot_x, slot_y));
-    _menu_icons.back().set_z_order(status_order + 1);
-}
-
 void View::_write_menu(const game::Game& game)
 {
     const bool debug = game::debug_menu && game.choice >= game::choice_boss;
     _background = (debug ? bn::regular_bg_items::menu_debug : bn::regular_bg_items::menu).create_bg(0, 0);
 
     _menu_icons.clear();
-    _draw_slot(game.world);
 
     if(debug)
     {
