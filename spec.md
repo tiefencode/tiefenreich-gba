@@ -274,12 +274,12 @@ effects; enemy sizes.
 
 ### 2a: Items
 
-- **ITEM-1** Each item room shall hold one item.
+- **ITEM-1** Each item room shall hold one item, or none once ITEM-2 has none left.
 - **ITEM-2** For an item its tier shall be drawn first, then evenly one of the
   tier's items not yet drawn in this run. A tier used up gives way to the next
-  lower one that is not, and if there is none, to the next higher one. Once all
-  items were drawn, all count again. Tiers and weights are the original's,
-  without Luck:
+  lower one that is not, and if there is none, to the next higher one. No item
+  comes twice in a run: once all were drawn, there is none. Tiers and weights
+  are the original's, without Luck:
 
   | Tier | Chance | Items |
   |---|---|---|
@@ -581,8 +581,8 @@ Madness, which the port does not have.
   the run, every time one is read, up to the limits below. The two books
   that stage 2 had among the items are one-use items now, as in the original.
 - **USE-6** Glaskugel shall turn everything lying in the room into another of
-  its kind: items, one-use items, and pickups. Chests stay. Only when all items
-  were drawn (ITEM-2) can one turn into itself.
+  its kind: items, one-use items, and pickups. Chests stay. An item vanishes
+  when all were drawn (ITEM-2).
 - **USE-7** WHEN the player picks one up, its name and effect shall show as in
   ITEM-3. A death shall take it and what the books gave.
 

@@ -412,7 +412,7 @@ private:
     };
 
     Random _random;
-    unsigned _drawn;                               // items drawn since all were last used up
+    unsigned _drawn;                               // items already drawn in this run
     bool _held[4] = {};
     unsigned char _order[4];
     int _order_size = 0;
@@ -476,7 +476,7 @@ private:
     void _use();
     void _reroll();
     void _step_doors();
-    [[nodiscard]] Item _draw_item();
+    void _put_item(Pickup& pickup);
     [[nodiscard]] PickupKind _draw_use();
     Pickup& _drop(PickupKind kind, int x, int y);
     void _shoot(const Vec& from, const Vec& velocity, int lift);
