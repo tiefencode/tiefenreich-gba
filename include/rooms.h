@@ -340,6 +340,185 @@ constexpr Obstacle cistern_room_09_obstacles[] = {
     { Look::barrel, { 120, 118, 16, 12 }, false },
 };
 
+constexpr Obstacle crypt_room_01_obstacles[] = {
+    { Look::pillar_cross, { 68, 50, 24, 12 }, false },
+    { Look::pillar_cross, { 228, 118, 24, 12 }, false },
+    { Look::pots, { 228, 50, 24, 12 }, true },
+    { Look::pots, { 68, 118, 24, 12 }, true },
+    { Look::crate, { 108, 46, 18, 12 }, true },
+    { Look::crate, { 196, 46, 18, 12 }, true },
+    { Look::crate, { 108, 126, 18, 12 }, true },
+    { Look::crate, { 196, 126, 18, 12 }, true },
+    { Look::crate, { 52, 86, 18, 12 }, true },
+    { Look::crate, { 252, 86, 18, 12 }, true },
+    { Look::crate, { 128, 66, 18, 12 }, true },
+    { Look::crate, { 172, 102, 18, 12 }, true },
+    { Look::barrel, { 88, 86, 16, 12 }, false },
+    { Look::barrel, { 212, 86, 16, 12 }, false },
+};
+
+constexpr Obstacle crypt_room_02_obstacles[] = {
+    { Look::pillar_cross, { 84, 46, 24, 12 }, false },
+    { Look::column_stump, { 84, 66, 24, 12 }, false },
+    { Look::pillar_vine, { 84, 86, 24, 12 }, false },
+    { Look::block_overgrown, { 84, 106, 24, 12 }, false },
+    { Look::pillar_cross, { 84, 126, 24, 12 }, false },
+    { Look::pillar_vine, { 212, 46, 24, 12 }, false },
+    { Look::block_overgrown, { 212, 66, 24, 12 }, false },
+    { Look::pillar_cross, { 212, 86, 24, 12 }, false },
+    { Look::column_stump, { 212, 106, 24, 12 }, false },
+    { Look::pillar_vine, { 212, 126, 24, 12 }, false },
+    { Look::crate, { 48, 50, 18, 12 }, true },
+    { Look::crate, { 120, 50, 18, 12 }, true },
+    { Look::crate, { 180, 118, 18, 12 }, true },
+    { Look::crate, { 252, 118, 18, 12 }, true },
+    { Look::barrel, { 124, 118, 16, 12 }, false },
+    { Look::column_base, { 176, 50, 20, 12 }, true },
+};
+
+constexpr Obstacle crypt_room_03_obstacles[] = {
+    { Look::pillar_cross, { 88, 22, 24, 12 }, false },
+    { Look::block_overgrown, { 88, 38, 24, 12 }, false },
+    { Look::pillar_vine, { 88, 54, 24, 12 }, false },
+    { Look::column_stump, { 88, 70, 24, 12 }, false },
+    { Look::pillar_cross, { 88, 86, 24, 12 }, false },
+    { Look::pillar_vine, { 88, 102, 24, 12 }, false },
+    { Look::block_overgrown, { 88, 118, 24, 12 }, false },
+    { Look::column_stump, { 208, 146, 24, 12 }, false },
+    { Look::pillar_vine, { 208, 130, 24, 12 }, false },
+    { Look::pillar_cross, { 208, 114, 24, 12 }, false },
+    { Look::block_overgrown, { 208, 98, 24, 12 }, false },
+    { Look::column_stump, { 208, 82, 24, 12 }, false },
+    { Look::pillar_cross, { 208, 66, 24, 12 }, false },
+    { Look::pillar_vine, { 208, 50, 24, 12 }, false },
+    { Look::pots, { 120, 50, 24, 12 }, true },
+    { Look::pots, { 176, 118, 24, 12 }, true },
+    { Look::crate, { 48, 50, 18, 12 }, true },
+    { Look::crate, { 252, 114, 18, 12 }, true },
+    { Look::crate, { 120, 118, 18, 12 }, true },
+    { Look::crate, { 180, 50, 18, 12 }, true },
+    { Look::barrel, { 132, 94, 16, 12 }, false },
+    { Look::barrel, { 260, 42, 16, 12 }, false },
+};
+
+constexpr Obstacle crypt_room_04_obstacles[] = {
+    { Look::arch, { 60, 62, 32, 12 }, false },
+    { Look::arch, { 228, 110, 32, 12 }, false },
+    { Look::rocks_small, { 236, 58, 16, 8 }, true },
+    { Look::rocks_small, { 68, 118, 16, 8 }, true },
+    { Look::crate, { 112, 58, 18, 12 }, true },
+    { Look::crate, { 136, 58, 18, 12 }, true },
+    { Look::crate, { 168, 122, 18, 12 }, true },
+    { Look::crate, { 192, 122, 18, 12 }, true },
+    { Look::crate, { 100, 90, 18, 12 }, true },
+    { Look::crate, { 204, 90, 18, 12 }, true },
+    { Look::barrel, { 80, 34, 16, 12 }, false },
+    { Look::barrel, { 220, 138, 16, 12 }, false },
+};
+
+constexpr Obstacle crypt_room_05_obstacles[] = {
+    { Look::pillar_vine, { 72, 46, 24, 12 }, false },
+    { Look::pillar_cross, { 72, 66, 24, 12 }, false },
+    { Look::column_stump, { 72, 86, 24, 12 }, false },
+    { Look::pillar_vine, { 72, 106, 24, 12 }, false },
+    { Look::block_overgrown, { 72, 126, 24, 12 }, false },
+    { Look::pillar_cross, { 148, 50, 24, 12 }, false },
+    { Look::block_overgrown, { 148, 70, 24, 12 }, false },
+    { Look::pillar_vine, { 148, 90, 24, 12 }, false },
+    { Look::column_stump, { 148, 110, 24, 12 }, false },
+    { Look::column_stump, { 224, 46, 24, 12 }, false },
+    { Look::pillar_vine, { 224, 66, 24, 12 }, false },
+    { Look::pillar_cross, { 224, 86, 24, 12 }, false },
+    { Look::block_overgrown, { 224, 106, 24, 12 }, false },
+    { Look::crate, { 108, 50, 18, 12 }, true },
+    { Look::crate, { 188, 110, 18, 12 }, true },
+    { Look::crate, { 36, 118, 18, 12 }, true },
+    { Look::barrel, { 108, 118, 16, 12 }, false },
+    { Look::pots, { 188, 50, 24, 12 }, true },
+    { Look::chest, { 246, 123, 20, 14 }, true },
+};
+
+constexpr Obstacle crypt_room_06_obstacles[] = {
+    { Look::sarcophagus, { 20, 54, 48, 16 }, false },
+    { Look::wall_broken, { 72, 54, 44, 16 }, false },
+    { Look::sarcophagus, { 120, 54, 48, 16 }, false },
+    { Look::arch, { 172, 54, 32, 12 }, false },
+    { Look::statue_niche, { 208, 54, 32, 12 }, false },
+    { Look::tablet, { 244, 54, 32, 12 }, false },
+    { Look::tablet, { 44, 114, 32, 12 }, false },
+    { Look::arch, { 80, 114, 32, 12 }, false },
+    { Look::statue_niche, { 116, 114, 32, 12 }, false },
+    { Look::wall_broken, { 152, 110, 44, 16 }, false },
+    { Look::sarcophagus, { 200, 110, 48, 16 }, false },
+    { Look::sarcophagus, { 252, 110, 48, 16 }, false },
+    { Look::crate, { 56, 74, 18, 12 }, true },
+    { Look::crate, { 244, 94, 18, 12 }, true },
+    { Look::barrel, { 116, 74, 16, 12 }, false },
+    { Look::barrel, { 192, 94, 16, 12 }, false },
+};
+
+constexpr Obstacle crypt_room_07_obstacles[] = {
+    { Look::banner, { 76, 50, 16, 8 }, false },
+    { Look::banner, { 228, 50, 16, 8 }, false },
+    { Look::banner, { 76, 126, 16, 8 }, false },
+    { Look::banner, { 228, 126, 16, 8 }, false },
+    { Look::crate, { 116, 50, 18, 12 }, true },
+    { Look::crate, { 188, 50, 18, 12 }, true },
+    { Look::crate, { 60, 86, 18, 12 }, true },
+    { Look::crate, { 244, 86, 18, 12 }, true },
+    { Look::crate, { 116, 126, 18, 12 }, true },
+    { Look::crate, { 188, 126, 18, 12 }, true },
+    { Look::crate, { 140, 86, 18, 12 }, true },
+    { Look::crate, { 164, 86, 18, 12 }, true },
+    { Look::barrel, { 96, 86, 16, 12 }, false },
+    { Look::barrel, { 204, 86, 16, 12 }, false },
+};
+
+constexpr Obstacle crypt_room_08_obstacles[] = {
+    { Look::pillar_vine, { 100, 46, 24, 12 }, false },
+    { Look::pillar_cross, { 100, 66, 24, 12 }, false },
+    { Look::column_stump, { 100, 86, 24, 12 }, false },
+    { Look::block_overgrown, { 100, 106, 24, 12 }, false },
+    { Look::pillar_vine, { 100, 126, 24, 12 }, false },
+    { Look::pillar_cross, { 196, 46, 24, 12 }, false },
+    { Look::block_overgrown, { 196, 66, 24, 12 }, false },
+    { Look::pillar_vine, { 196, 86, 24, 12 }, false },
+    { Look::column_stump, { 196, 106, 24, 12 }, false },
+    { Look::pillar_cross, { 196, 126, 24, 12 }, false },
+    { Look::pots, { 52, 62, 24, 12 }, true },
+    { Look::pots, { 244, 106, 24, 12 }, true },
+    { Look::crate, { 60, 98, 18, 12 }, true },
+    { Look::crate, { 232, 50, 18, 12 }, true },
+    { Look::crate, { 128, 50, 18, 12 }, true },
+    { Look::crate, { 148, 114, 18, 12 }, true },
+    { Look::barrel, { 56, 34, 16, 12 }, false },
+    { Look::barrel, { 244, 134, 16, 12 }, false },
+    { Look::chest, { 150, 85, 20, 14 }, true },
+};
+
+constexpr Obstacle crypt_room_09_obstacles[] = {
+    { Look::pillar_vine, { 108, 66, 24, 12 }, false },
+    { Look::column_stump, { 108, 82, 24, 12 }, false },
+    { Look::pillar_cross, { 108, 98, 24, 12 }, false },
+    { Look::block_overgrown, { 108, 114, 24, 12 }, false },
+    { Look::pillar_vine, { 108, 130, 24, 12 }, false },
+    { Look::column_stump, { 108, 146, 24, 12 }, false },
+    { Look::pillar_cross, { 188, 22, 24, 12 }, false },
+    { Look::pillar_vine, { 188, 38, 24, 12 }, false },
+    { Look::block_overgrown, { 188, 54, 24, 12 }, false },
+    { Look::column_stump, { 188, 70, 24, 12 }, false },
+    { Look::pillar_cross, { 188, 86, 24, 12 }, false },
+    { Look::pillar_vine, { 188, 102, 24, 12 }, false },
+    { Look::pots, { 48, 50, 24, 12 }, true },
+    { Look::pots, { 224, 70, 24, 12 }, true },
+    { Look::crate, { 52, 122, 18, 12 }, true },
+    { Look::crate, { 144, 54, 18, 12 }, true },
+    { Look::crate, { 228, 134, 18, 12 }, true },
+    { Look::barrel, { 60, 90, 16, 12 }, false },
+    { Look::barrel, { 240, 50, 16, 12 }, false },
+    { Look::chest, { 258, 127, 20, 14 }, true },
+};
+
 struct RoomLayout
 {
     const Obstacle* obstacles;
@@ -350,7 +529,7 @@ struct RoomLayout
     int level;                                     // the floor it belongs to
 };
 
-constexpr int level_count = 2;
+constexpr int level_count = 3;
 
 constexpr RoomLayout room_layouts[] = {
     { depths_room_01_obstacles, 20, 2, -1, false, 0 },
@@ -369,9 +548,18 @@ constexpr RoomLayout room_layouts[] = {
     { cistern_room_07_obstacles, 12, 3, -1, false, 1 },
     { cistern_room_08_obstacles, 15, 2, 14, false, 1 },
     { cistern_room_09_obstacles, 18, 2, -1, false, 1 },
-    { nullptr, 0, 0, -1, false, 2 },
+    { crypt_room_01_obstacles, 14, 2, -1, false, 2 },
+    { crypt_room_02_obstacles, 16, 2, -1, true, 2 },
+    { crypt_room_03_obstacles, 22, 2, -1, false, 2 },
+    { crypt_room_04_obstacles, 12, 2, -1, true, 2 },
+    { crypt_room_05_obstacles, 19, 2, 18, false, 2 },
+    { crypt_room_06_obstacles, 16, 3, -1, false, 2 },
+    { crypt_room_07_obstacles, 14, 2, -1, false, 2 },
+    { crypt_room_08_obstacles, 19, 3, 18, false, 2 },
+    { crypt_room_09_obstacles, 20, 3, 19, false, 2 },
+    { nullptr, 0, 0, -1, false, 3 },
 };
 
-constexpr int max_obstacles = 20;
+constexpr int max_obstacles = 22;
 
 }

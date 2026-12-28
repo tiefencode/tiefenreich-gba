@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 # The floors in the order of a run with the number of their rooms; the empty boss room is the same on all of them
-LEVELS = (("depths", 7), ("cistern", 9))
+LEVELS = (("depths", 7), ("cistern", 9), ("crypt", 9))
 ROOMS = [(level, theme, f"room_{i:02}") for level, (theme, count) in enumerate(LEVELS) for i in range(1, count + 1)]
 
 # Moved against the original, where only 8 px were left beside them: enemies need more, and a part of the room

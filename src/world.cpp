@@ -449,7 +449,7 @@ namespace
 
     [[nodiscard]] int speed_of(const Enemy& enemy)
     {
-        return enemy.kind == EnemyKind::ratling || enemy.colour == EnemyColour::yellow ? fast_speed : enemy_speed;
+        return enemy.kind >= EnemyKind::ratling || enemy.colour == EnemyColour::yellow ? fast_speed : enemy_speed;
     }
 
     // In half hearts
@@ -867,7 +867,8 @@ int World::fade() const
 // From one attack of the boss to the next
 int World::_boss_pause()
 {
-    return boss.kind == BossKind::rat ? rat_run_min + _random.draw(rat_run_max - rat_run_min + 1) : boss_attack_interval;
+    return boss.kind == BossKind::rat ? rat_run_min + _random.draw(rat_run_max - rat_run_min + 1) :
+           boss.kind == BossKind::spider ? spider_run_min + _random.draw(spider_run_max - spider_run_min + 1) : boss_attack_interval;
 }
 
 // Frames to an enemy's next sound
@@ -1362,7 +1363,7 @@ bool World::_nearest_enemy(const Vec& from, Vec& position) const
         }
     }
 
-    if(boss.state == BossState::fighting && distance_squared(from, boss.position) < nearest)
+    if(_boss_on_floor() && distance_squared(from, boss.position) < nearest)
     {
         nearest = 0;
         position = boss.position;
@@ -1468,7 +1469,7 @@ void World::_step_shots()
             }
         }
 
-        if(shot.alive && ! shot.hit_boss && boss.state == BossState::fighting && overlaps(orb, hurtbox_of(boss)))
+        if(shot.alive && ! shot.hit_boss && _boss_on_floor() && overlaps(orb, hurtbox_of(boss)))
         {
             shot.hit_boss = true;
             shot.alive = stats.pierces;
@@ -1510,6 +1511,7 @@ void World::_hurt_boss(int damage)
     }
 
     boss.state = BossState::dying;
+    boss.attacking = 0;
     boss.timer = boss_dying_frames;
     events |= event_boss_dies;
 
@@ -1539,7 +1541,7 @@ void World::_swing()
         }
     }
 
-    if(boss.state == BossState::fighting && _strikes(hurtbox_of(boss)))
+    if(_boss_on_floor() && _strikes(hurtbox_of(boss)))
     {
         _hurt_boss(stats.damage);
     }
@@ -1887,7 +1889,8 @@ void World::_spawn(EnemyKind kind, const Vec& position, EnemyColour colour)
             enemy.state = is_helper(kind) ? EnemyState::chasing : EnemyState::entering;
             enemy.position = position;
             enemy.hit_points = kind == EnemyKind::slimelet ? slimelet_hit_points :
-                               kind == EnemyKind::ratling ? ratling_hit_points : zombie_hit_points;
+                               kind == EnemyKind::ratling ? ratling_hit_points :
+                               kind == EnemyKind::spiderling ? spiderling_hit_points : zombie_hit_points;
             enemy.reload = mage_interval;
             enemy.voice = _pause(kind);
             return;
@@ -2423,6 +2426,7 @@ void World::_step_boss()
         return;
     }
 
+    const BossRules& rules = boss_rules[int(boss.kind)];
     const int staff = _target_of(boss.position);
     const Vec goal = staff >= 0 ? staffs[staff].position : player.position;
     boss.faces_left = goal.x < boss.position.x;
@@ -2437,41 +2441,68 @@ void World::_step_boss()
 
     if(boss.attacking)
     {
-        --boss.attacking;
+        const bool leaps = boss.attack == BossAttack::leap;
+        const int left = --boss.attacking;
 
-        if(boss.attacking == boss_attack_frames - boss_attack_hit)
+        if(leaps && left < leap_frames - leap_windup && left >= leap_land + leap_fall + leap_warn)
+        {
+            _slide(boss.position, towards(boss.position, goal, leap_speed), boss_half_width, boss_half_height);
+        }
+
+        if(left == (leaps ? leap_land : boss_attack_frames - boss_attack_hit))
         {
             _boss_attack();
         }
+    }
+    else if(boss.rest)
+    {
+        --boss.rest;
     }
     else
     {
         if(! overlaps(body_at(boss.position, boss_half_width, boss_half_height),
                       body_at(goal, staff_half_width, staff_half_height)))
         {
-            const int speed = boss.kind == BossKind::rat ? rat_speed : boss_speed;
-            _slide(boss.position, towards(boss.position, goal, speed), boss_half_width, boss_half_height);
+            _slide(boss.position, towards(boss.position, goal, rules.speed), boss_half_width, boss_half_height);
         }
 
         if(boss.clock <= 0)
         {
-            // Summoning comes last, so a full room leaves it out
-            constexpr BossAttack slime_attacks[] = { BossAttack::burst, BossAttack::ring, BossAttack::globs, BossAttack::summon };
-            constexpr BossAttack rat_attacks[] = { BossAttack::burst, BossAttack::globs, BossAttack::summon };
-            const bool rat = boss.kind == BossKind::rat;
-            const int drawn = _random.draw((rat ? 3 : 4) - (helpers() >= max_helpers));
-            boss.attack = rat ? rat_attacks[drawn] : slime_attacks[drawn];
-            boss.attacking = boss_attack_frames;
-            // The rat runs a whole way after it stood
-            boss.clock = _boss_pause() + (rat ? boss_attack_frames : 0);
+            boss.attack = rules.attacks[_random.draw(rules.attack_count - (helpers() >= max_helpers))];
+            const bool leaps = boss.attack == BossAttack::leap;
+            boss.attacking = leaps ? leap_frames : boss_attack_frames;
+            boss.rest = boss.kind == BossKind::spider ? spider_rest : 0;
+            // The rat and the spider run a whole way after they stood
+            boss.clock = _boss_pause() + (boss.kind == BossKind::slime ? 0 : boss.attacking + boss.rest);
         }
     }
 
-    _touch(body_at(boss.position, boss_half_width + 1, boss_half_height + 1), 1);
+    if(! boss.height())
+    {
+        _touch(body_at(boss.position, boss_half_width + 1, boss_half_height + 1), 1);
+    }
+}
+
+int Boss::height() const
+{
+    if(! attacking || attack != BossAttack::leap)
+    {
+        return 0;
+    }
+
+    const int rises = (leap_frames - leap_windup - attacking) * 12;
+    const int falls = (attacking - leap_land) * leap_height / leap_fall;
+    return limited(rises < falls ? rises : falls, 0, leap_height);
+}
+
+bool World::_boss_on_floor() const
+{
+    return boss.state == BossState::fighting && ! boss.height();
 }
 
 void World::_boss_attack()
 {
+    const BossRules& rules = boss_rules[int(boss.kind)];
     const int staff = _target_of(boss.position);
     const Vec goal = staff >= 0 ? staffs[staff].position : player.position;
     Vec aim = towards(boss.position, goal, boss_shot_speed);
@@ -2499,6 +2530,7 @@ void World::_boss_attack()
     }
 
     case BossAttack::ring:
+    case BossAttack::leap:
         for(int i = 0; i < 16; ++i)
         {
             const Vec velocity = turned(aim, i * full_turn / 16);
@@ -2507,7 +2539,7 @@ void World::_boss_attack()
         break;
 
     case BossAttack::globs:
-        for(int i = 0; i < (boss.kind == BossKind::rat ? rat_bag_count : boss_glob_count); ++i)
+        for(int i = 0; i < rules.thrown; ++i)
         {
             const Vec spread = { (_random.draw(2 * glob_spread + 1) - glob_spread) * unit,
                                  (_random.draw(2 * glob_spread + 1) - glob_spread) * unit };
@@ -2520,14 +2552,13 @@ void World::_boss_attack()
     default:
     {
         constexpr Vec spots[] = { { -28, 0 }, { 28, 0 }, { 0, 20 } };
-        const bool rat = boss.kind == BossKind::rat;
-        const int count = rat ? 2 + _random.draw(2) : 1 + _random.draw(3);
+        const int count = rules.fewest_helpers + _random.draw(4 - rules.fewest_helpers);
 
         for(int i = 0; i < count && helpers() < max_helpers; ++i)
         {
             const Vec spot = { limited(boss.position.x + spots[i].x * unit, near_x * unit, far_x * unit),
                                limited(boss.position.y + spots[i].y * unit, near_y * unit, far_y * unit) };
-            _spawn(rat ? EnemyKind::ratling : EnemyKind::slimelet, spot);
+            _spawn(rules.helper, spot);
         }
         return;
     }

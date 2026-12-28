@@ -206,7 +206,7 @@ Lengths and speeds are GBA pixels. "New" has no counterpart in the original.
 | Take-back time, distance | 2 s, 10 px | original |
 | Staff hit points | 3 half hearts | original |
 | Staff recharge after breaking | 10 s | original |
-| Boss hit points, walking speed | 250, 15 px per s | original |
+| Boss hit points, walking speed | 187.5, 15 px per s | three quarters of the original's 250, which took too long; speed original |
 | Boss attack interval | 4 s, the first after a full interval | slower than the original's 3.2 s |
 | Boss burst | 6 to 8 shots in a 50° cone | original |
 | Boss ring | 16 shots | original |
@@ -355,6 +355,7 @@ The rules are the original's. They extend the rules for the staff in stage 1.
 - **ENEMY-8** No enemy, helper or boss on any floor shall walk faster than one
   and a half times an ordinary enemy (45 px per s), so the player at 60 px per s
   gets away. Whatever is faster in the original walks at this pace or slower.
+  Only the spider dashes faster, as it rests long after it (SPIDER-1).
 
 ### 2b: Music
 
@@ -638,8 +639,7 @@ troll's cauldron, coloured bosses, the blocked door on arrival.
 - **LEVEL-7** The pause map shall show the current floor only.
 - **LEVEL-8** WHEN the player dies, a new run shall start in the Depths without
   items, as SCREEN-3 and ITEM-7 say.
-- **LEVEL-9** Lasting items shall lie only in item rooms, so a run has eight of
-  the 13.
+- **LEVEL-9** Lasting items shall lie only in item rooms, so a run has eight.
 - **LEVEL-10** The exit of the last floor built shall lead to the ending.
 
 ### Mood
@@ -647,15 +647,15 @@ troll's cauldron, coloured bosses, the blocked door on arrival.
 - **MOOD-1** In the Depths, a drop shall fall to a random spot of the floor
   1 to 3 s after the last one and end in a small splash, without a sound.
 - **MOOD-2** In the Zisterne, shallow water shall cover the floor, half
-  transparent, a little up the walls, still with a few wandering streaks of
-  light. It is clearly bluer than the stone, with a bright line along the walls,
-  and runs into the doorways. Figures and obstacles stand in it with their lowest
+  transparent, 6 px up the upper wall, still with a few wandering streaks of light. It
+  is clearly bluer than the stone, with a bright line along the walls, and runs
+  into the doorways. Figures and obstacles stand in it with their lowest
   8 px, a third of small ones, below a bright line, and cast no shadow; shots and
   pickups are dry. It moves as the well's (WELL-6).
   Sheets already mixed with its colour show them, so no figure takes a second
   sprite as in the well.
 - **MOOD-3** In the Krypta, two cages shall hang still on the upper wall, part
-  of the room picture.
+  of the room picture, so figures pass in front of them.
 - **MOOD-4** In the Schwelle, slanted strips of light shall lie in the room,
   part of the room picture.
 - **MOOD-5** No mood effect shall change a rule or hide an enemy or a shot.
@@ -664,18 +664,21 @@ troll's cauldron, coloured bosses, the blocked door on arrival.
 
 BOSS-1, 3, 4 and 5 hold for every boss; its helpers count as slimelets do. Each
 new boss has one trait of its own and otherwise uses the slime's attacks with
-its own pictures and sounds.
+its own pictures and sounds. The slime's shots are yellow, the rat's red as those
+of every enemy, the spider's white.
 
 - **RAT-1** The rat shall run at its target for 2 to 3 s, then stand and attack
   once, choosing at random among burst, bags and ratlings.
 - **RAT-2** Bags shall fly and burst as the slime's globs do.
-- **RAT-3** The rat shall appear without a sound, as in the original.
-- **SPIDER-1** The spider shall walk and attack at a fixed interval, choosing at
-  random among leap, web balls, spit and spiderlings.
+- **RAT-3** The rat and the spider shall appear without a sound, as in the original.
+- **SPIDER-1** The spider shall dash at its target for 0.8 to 1.2 s, faster than
+  the player, then attack once and rest, choosing at random among leap, web
+  balls, spit and spiderlings. Its rest is the time to hit it.
 - **SPIDER-2** WHEN it leaps, it shall leave the room upwards. Its shadow
   follows the target, holds still as a warning, and the spider lands there with
   a ring of shots. In the air it can neither hurt nor be hurt.
 - **SPIDER-3** Web balls shall burst as globs do, and spit is the slime's burst.
+  The spider dies with the voice of the original's small one, as it has none.
 - **TROLL-1** The troll shall walk and attack at a fixed interval, choosing at
   random among ring, burst, bone balls, bone piles and summoning a skeleton
   warrior.
@@ -687,9 +690,9 @@ its own pictures and sounds.
 
 | Value | Rat | Spider | Troll | Source |
 |---|---|---|---|---|
-| Hit points | 350 | 450 | 700 | original |
-| Speed | 37.5 px per s | 45 px per s | 45 px per s | ENEMY-8; the original's rat has 55 |
-| Attack interval | one per stop | 2.4 s | 2 s | a quarter slower than the original, as the slime |
+| Hit points | 262.5 | 337.5 | 525 | three quarters of the original, as the slime |
+| Speed | 37.5 px per s | 90 px per s | 45 px per s | ENEMY-8; the original's rat has 55, its spider 120 |
+| Attack interval | one per stop | one per stop, then 1 s of rest | 2 s | the troll a quarter slower than the original, as the slime |
 | Thrown at once | 3 bags | 2 web balls | 2 bone balls or 3 piles | simplified |
 | Shots of each burst object | 6 | 6 | 6 | as the slime's globs |
 | Helpers per summoning, most alive | 2 to 3, 4 | 2 to 3, 4 | 1, 2 | fewer than the original |

@@ -598,6 +598,14 @@ def main():
     write_sprite("ratling", ratling, (32, 32), palette)
     write_sprite("bag", bag, (32, 32), palette)
 
+    spider = cells(half("bosses/spider_boss.png"), 64, 64)
+    spiderling = [place(c, 32, 32) for c in cells(half("enemies/spiderling.png"), 16, 16)]
+    web = [place(half("enemies/projectiles/web_ball.png"), 32, 32, bottom=False)]
+    palette = shared_palette([spider, spiderling, web])
+    write_sprite("spider", spider, (64, 64), palette)
+    write_sprite("spiderling", spiderling, (32, 32), palette)
+    write_sprite("web", web, (32, 32), palette)
+
     hearts = [place(half(f"ui/heart_{state}.png"), 16, 16, bottom=False) for state in ("empty", "half", "full")]
     drops = [place(half(f"pickups/{name}.png"), 16, 16, bottom=False) for name in ("heart_half", "heart", "key", "crystal")]
     key = [place(half("ui/key.png"), 16, 16, bottom=False)]
@@ -617,6 +625,8 @@ def main():
     purple = [orb((255, 255, 255), (250, 200, 255), (222, 110, 255))]
     slime = [orb((255, 255, 255), (240, 240, 120), (200, 190, 40))]
     red = [orb((255, 255, 255), (255, 120, 100), (200, 20, 24))]
+    # In colours the others have, as the palette is full
+    white = [orb((255, 255, 255), (235, 235, 245), (150, 170, 180))]
     health = [bar(8, n, (190, 200, 50), 0, 0) for n in range(9)]
     palette = shared_palette([staff, wet(staff)])
     write_sprite("staff", staff, (16, 32), palette)
@@ -632,7 +642,7 @@ def main():
     write_sprite("drop", drops_of_water, (8, 8), palette)
     write_sprite("slash", slashes, (32, 32), palette)
     write_sprite("shot", purple, (8, 8), palette)
-    write_sprite("enemy_shot", slime + red, (8, 8), palette)
+    write_sprite("enemy_shot", slime + red + white, (8, 8), palette)
     write_sprite("health_bar", health, (8, 8), palette)
     write_sprite("shadow", [ellipse(17, 6, 32, 16), ellipse(23, 8, 32, 16)], (32, 16))
     write_sprite("boss_shadow", [ellipse(56, 14, 64, 32)], (64, 32))
@@ -662,7 +672,7 @@ def main():
 
     doors = [half(f"rooms/door_{state}.png") for state in ("closed", "locked", "open", "stairs")]
     # The water runs into the doorway from where it ends at the upper wall
-    wet_doors = [[[p and (p if y < 11 else WATER_LINE if y == 11 else under_water(p)) for p in row]
+    wet_doors = [[[p and (p if y < 14 else WATER_LINE if y == 14 else under_water(p)) for p in row]
                   for y, row in enumerate(d)] for d in doors]
     palette = shared_palette([doors, wet_doors])
     for name, pictures in (("", doors), ("_wet", wet_doors)):
@@ -708,8 +718,13 @@ def main():
     def solid(picture):
         return [[p or (0, 0, 0) for p in row] for row in picture]
 
-    for theme in ("depths", "cistern"):
-        write_background(f"room_{theme}", solid(halve(read_png(assets / f"rooms/{theme}/background.png"))), 512)
+    for theme in ("depths", "cistern", "crypt"):
+        picture = solid(halve(read_png(assets / f"rooms/{theme}/background.png")))
+        if theme == "crypt":
+            # Two cages hang on short chains from the upper wall, beside its banners
+            for cage, x in (("cage_01", 44), ("cage_02", 256)):
+                paste(picture, half(f"rooms/crypt/{cage}.png")[12:], x, 9)
+        write_background(f"room_{theme}", picture, 512)
     title = solid(resize(read_png(assets / "ui/title_background.png"), 284, 160))
     title = [row[22:262] for row in title]
     paste(title, resize(read_png(assets / "ui/title.png"), 216, 72), 12, 2)
@@ -721,7 +736,7 @@ def main():
     picture = solid(resize(read_png(assets / "ui/story/collapse.png"), 302, 170))
     write_background("story_collapse", [row[23:279] for row in picture], 256)
     write_background("well", solid(halve(read_png(assets / "rooms/well/background.png"))), 512)
-    write_water("cistern_water", lambda x, y: 17 <= x < 303 and 13 <= y < 160, CISTERN_WATER, (170, 200, 206))
+    write_water("cistern_water", lambda x, y: 18 <= x < 302 and 16 <= y < 159, CISTERN_WATER, (170, 200, 206))
     write_light("light", (160, 248, 112))
     write_water("well_water", lambda x, y: (x - 160) ** 2 + (y - 90) ** 2 < 71 ** 2 and not (143 <= x < 178 and y < 47), WELL_WATER)
     # The shaft falls on as long as wanted: below row 304 it repeats the 96 rows above, where its stones fit best

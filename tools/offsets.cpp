@@ -47,8 +47,8 @@ int main()
     FIELD("colour", world._colour);
     FIELD("carriers", world._carriers);
     std::printf("max_enemies = %d,\n", max_enemies);
-    std::printf("enemy_size = %zu, enemy_state = %zu, enemy_position = %zu,\n", sizeof(Enemy), offsetof(Enemy, state),
-                offsetof(Enemy, position));
+    std::printf("enemy_size = %zu, enemy_state = %zu, enemy_position = %zu, enemy_hit_points = %zu,\n", sizeof(Enemy), offsetof(Enemy, state),
+                offsetof(Enemy, position), offsetof(Enemy, hit_points));
     std::printf("max_obstacles = %d, obstacle_size = %zu, footprint = %zu, movable = %zu, broken = %zu,\n", max_obstacles,
                 sizeof(Standing), offsetof(Standing, footprint), offsetof(Standing, movable), offsetof(Standing, broken));
     std::printf("staff_size = %zu, staff_position = %zu,\n", sizeof(Staff), offsetof(Staff, position));

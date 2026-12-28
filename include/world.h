@@ -45,6 +45,7 @@ constexpr int fast_speed = enemy_speed * 3 / 2;    // of yellow ones and ratling
 constexpr int zombie_hit_points = 84;              // of skeletons, too
 constexpr int slimelet_hit_points = 28;
 constexpr int ratling_hit_points = 28;
+constexpr int spiderling_hit_points = 14;
 constexpr int mage_interval = 120;
 constexpr int mage_jitter = 18;
 constexpr int mage_shot_speed = 384;               // 180 px/s in the original
@@ -68,7 +69,7 @@ constexpr int take_frames = 120;
 constexpr int take_distance = 10;
 constexpr int recharge_frames = 600;
 
-constexpr int boss_hit_points = 1000;
+constexpr int boss_hit_points = 750;                // every boss has three quarters of the original's
 constexpr int boss_speed = 64;
 constexpr int boss_attack_interval = 240;
 constexpr int boss_attack_frames = 32;
@@ -77,12 +78,27 @@ constexpr int boss_dying_frames = 60;
 constexpr int boss_shot_speed = 341;
 constexpr int boss_shot_range = 160 * unit;
 constexpr int boss_glob_count = 5;
-constexpr int max_helpers = 4;                     // slimelets or ratlings alive
-constexpr int rat_hit_points = 1400;
+constexpr int max_helpers = 4;                     // slimelets, ratlings or spiderlings alive
+constexpr int rat_hit_points = 1050;
 constexpr int rat_speed = 160;                     // 235 would be the original's 110 px/s
 constexpr int rat_run_min = 120;                   // it runs so long before it stands and attacks
 constexpr int rat_run_max = 180;
 constexpr int rat_bag_count = 3;
+constexpr int spider_hit_points = 1350;
+constexpr int spider_speed = 384;                  // faster than the player, as it rests long after each dash
+constexpr int spider_run_min = 48;
+constexpr int spider_run_max = 72;
+constexpr int spider_rest = 60;                    // it still stands after an attack
+constexpr int spider_web_count = 2;
+// The parts of its leap: it crouches, its shadow follows, the shadow holds still, it falls and lands
+constexpr int leap_windup = 18;
+constexpr int leap_follow = 72;
+constexpr int leap_warn = 36;
+constexpr int leap_fall = 20;
+constexpr int leap_land = 18;
+constexpr int leap_frames = leap_windup + leap_follow + leap_warn + leap_fall + leap_land;
+constexpr int leap_height = 200;                   // out of sight
+constexpr int leap_speed = 213;                    // of the shadow
 
 constexpr int fade_frames = 10;
 constexpr int climb_slowness = 3;                  // the fade between floors, against that between rooms
@@ -211,13 +227,13 @@ struct EnemyShot
     int damage = 1;                                // in half hearts
 };
 
-enum class EnemyKind : unsigned char { zombie, warrior, mage, slimelet, ratling };
+enum class EnemyKind : unsigned char { zombie, warrior, mage, slimelet, ratling, spiderling };
 // Yellow is fast, red hits hard, another one stands up after blue
 enum class EnemyColour : unsigned char { none, yellow, red, blue };
 // Summoned by a boss
 [[nodiscard]] constexpr bool is_helper(EnemyKind kind)
 {
-    return kind == EnemyKind::slimelet || kind == EnemyKind::ratling;
+    return kind >= EnemyKind::slimelet;
 }
 
 enum class EnemyState : unsigned char { none, entering, chasing, dying };
@@ -264,13 +280,36 @@ struct Cell
 };
 
 // In the order of the floors
-enum class BossKind : unsigned char { slime, rat };
+enum class BossKind : unsigned char { slime, rat, spider };
 enum class BossState : unsigned char { none, fighting, dying };
-enum class BossAttack : unsigned char { burst, ring, globs, summon };
+enum class BossAttack : unsigned char { burst, ring, globs, summon, leap };
+
+struct BossRules
+{
+    int hit_points;
+    int speed;
+    int thrown;                                    // globs, bags or web balls at once
+    EnemyKind helper;
+    int fewest_helpers;                            // of a summoning, the most are 3
+    int attack_count;
+    BossAttack attacks[4];                         // summoning comes last, so a full room leaves it out
+};
+
+// In the order of BossKind
+constexpr BossRules boss_rules[] = {
+    { boss_hit_points, boss_speed, boss_glob_count, EnemyKind::slimelet, 1, 4,
+      { BossAttack::burst, BossAttack::ring, BossAttack::globs, BossAttack::summon } },
+    { rat_hit_points, rat_speed, rat_bag_count, EnemyKind::ratling, 2, 3,
+      { BossAttack::burst, BossAttack::globs, BossAttack::summon } },
+    { spider_hit_points, spider_speed, spider_web_count, EnemyKind::spiderling, 2, 4,
+      { BossAttack::burst, BossAttack::globs, BossAttack::leap, BossAttack::summon } },
+};
+
+static_assert(sizeof(boss_rules) / sizeof(boss_rules[0]) == level_count);
 
 [[nodiscard]] constexpr int hit_points_of(BossKind kind)
 {
-    return kind == BossKind::rat ? rat_hit_points : boss_hit_points;
+    return boss_rules[int(kind)].hit_points;
 }
 
 struct Boss
@@ -282,10 +321,13 @@ struct Boss
     int clock;
     int idle;                                      // frames to its next sound
     int attacking;                                 // frames left of the running attack
+    int rest;                                      // frames it still stands after that
     BossAttack attack;
     int timer;
     int flash;
     bool faces_left;
+
+    [[nodiscard]] int height() const;              // px above the floor, in a leap
 };
 
 class World
@@ -431,6 +473,7 @@ private:
     void _chase(int index);
     void _step_boss();
     void _boss_attack();
+    [[nodiscard]] bool _boss_on_floor() const;
     void _step_pickups();
     void _step_chest();
     void _use();

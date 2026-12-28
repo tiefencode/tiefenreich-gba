@@ -26,6 +26,7 @@
 #include "bn_regular_bg_items_ending.h"
 #include "bn_regular_bg_items_cistern_water.h"
 #include "bn_regular_bg_items_room_cistern.h"
+#include "bn_regular_bg_items_room_crypt.h"
 #include "bn_regular_bg_items_room_depths.h"
 #include "bn_regular_bg_items_light.h"
 #include "bn_regular_bg_items_menu.h"
@@ -140,6 +141,9 @@
 #include "bn_sprite_items_dust.h"
 #include "bn_sprite_items_rat.h"
 #include "bn_sprite_items_ratling.h"
+#include "bn_sprite_items_spider.h"
+#include "bn_sprite_items_spiderling.h"
+#include "bn_sprite_items_web.h"
 #include "bn_sprite_items_slimelet.h"
 #include "bn_sprite_items_staff.h"
 #include "bn_sprite_items_statue_niche.h"
@@ -309,6 +313,7 @@ namespace
           { "Die Tiefen", "The Depths" } },
         { bn::regular_bg_items::room_cistern, &bn::regular_bg_items::cistern_water, bn::sprite_items::rat,
           bn::sprite_items::bag, { "Zisterne", "Cistern" } },
+        { bn::regular_bg_items::room_crypt, nullptr, bn::sprite_items::spider, bn::sprite_items::web, { "Krypta", "Crypt" } },
     };
     static_assert(sizeof(level_looks) / sizeof(level_looks[0]) == game::level_count);
 
@@ -402,11 +407,11 @@ namespace
         // In the order of game::EnemyKind
         static constexpr const bn::sprite_item* items[] = { &bn::sprite_items::zombie, &bn::sprite_items::warrior,
                                                             &bn::sprite_items::mage, &bn::sprite_items::slimelet,
-                                                            &bn::sprite_items::ratling };
+                                                            &bn::sprite_items::ratling, &bn::sprite_items::spiderling };
         static constexpr const bn::sprite_item* wet_items[] = { &bn::sprite_items::zombie_wet, &bn::sprite_items::warrior_wet,
                                                                 &bn::sprite_items::mage_wet, &bn::sprite_items::slimelet,
-                                                                &bn::sprite_items::ratling };
-        static_assert(sizeof(items) / sizeof(items[0]) == int(game::EnemyKind::ratling) + 1);
+                                                                &bn::sprite_items::ratling, &bn::sprite_items::spiderling };
+        static_assert(sizeof(items) / sizeof(items[0]) == int(game::EnemyKind::spiderling) + 1);
         static_assert(sizeof(wet_items) == sizeof(items));
         return *(wet ? wet_items : items)[int(kind)];
     }
@@ -493,25 +498,36 @@ namespace
         return (enemy.facing == game::Side::down ? 0 : enemy.facing == game::Side::up ? 2 : 1) * 3 + step;
     }
 
+    // The slime's shots are yellow, the rat's red as every enemy's, the spider's white
+    [[nodiscard]] int shot_frame(const game::World& world)
+    {
+        return world.room == world.floor.boss ? world.level : 1;
+    }
+
     [[nodiscard]] int boss_frame(const game::Boss& boss, int clock)
     {
+        const bool spider = boss.kind == game::BossKind::spider;
+
         if(boss.state == game::BossState::dying)
         {
-            return 12 + bn::min((game::boss_dying_frames - boss.timer) / 15, 3);
+            return (spider ? 16 : 12) + bn::min((game::boss_dying_frames - boss.timer) / 15, 3);
+        }
+
+        if(boss.attacking && boss.attack == game::BossAttack::leap)
+        {
+            // Crouched before and after, its legs spread in the air
+            return boss.height() ? 7 : 5;
         }
 
         if(boss.attacking)
         {
-            if(boss.kind == game::BossKind::rat)
-            {
-                return 4 + bn::min((game::boss_attack_frames - boss.attacking) / 8, 3);
-            }
-
-            const bool spits = boss.attack == game::BossAttack::burst || boss.attack == game::BossAttack::globs;
-            return (spits ? 8 : 4) + bn::min((game::boss_attack_frames - boss.attacking) / 8, 3);
+            const bool spits = boss.attack == game::BossAttack::burst;
+            const bool throws = boss.attack == game::BossAttack::globs;
+            const int row = boss.kind == game::BossKind::rat ? 1 : spider ? (spits ? 3 : 2) : spits || throws ? 2 : 1;
+            return row * 4 + bn::min((game::boss_attack_frames - boss.attacking) / 8, 3);
         }
 
-        return (clock / 12) % 4;
+        return boss.rest ? 2 : (clock / 12) % 4;
     }
 }
 
@@ -659,16 +675,12 @@ void View::_change_screen(const game::Game& game)
         bn::music::set_position(_clock % music_pieces * music_parts);
     }
 
-    // The old picture goes first, both together do not fit into video memory, which the update frees
     _text_sprites.clear();
     _menu_icons.clear();
     _stage.reset();
     _falling.reset();
-    _water.reset();
     _wader.reset();
-    _light.reset();
-    _background.reset();
-    bn::core::update();
+    _drop_background();
 
     bn::sprite_palettes::set_fade_intensity(0);
     bn::blending::set_fade_alpha(0);
@@ -680,11 +692,6 @@ void View::_change_screen(const game::Game& game)
     case game::Screen::playing:
         _make_background(game.world);
         _stage.emplace(_camera);
-        _light = bn::regular_bg_items::light.create_bg(0, 0);
-        _light->set_priority(light_priority);
-        _light->set_blending_enabled(true);
-        _light->set_visible(false);
-        bn::window::outside().set_show_bg(*_light, false);
         bn::rect_window::internal().set_camera(_camera);
         break;
 
@@ -712,6 +719,15 @@ void View::_change_screen(const game::Game& game)
     _write(game);
 }
 
+// Before every change of the picture: all go at once, as the next one needs half of the video memory in one piece
+void View::_drop_background()
+{
+    _water.reset();
+    _light.reset();
+    _background.reset();
+    bn::core::update();                            // only this frees the memory
+}
+
 void View::_make_background(const game::World& world)
 {
     _in_well = world.in_well;
@@ -737,6 +753,12 @@ void View::_make_background(const game::World& world)
         _water->set_mosaic_enabled(true);
         _water->set_blending_enabled(true);
     }
+
+    _light = bn::regular_bg_items::light.create_bg(0, 0);
+    _light->set_priority(light_priority);
+    _light->set_blending_enabled(true);
+    _light->set_visible(false);
+    bn::window::outside().set_show_bg(*_light, false);
 }
 
 void View::_draw_story(const game::Game& game)
@@ -744,9 +766,8 @@ void View::_draw_story(const game::Game& game)
     if(game.story_picture() != _picture)
     {
         _picture = game.story_picture();
-        _background.reset();
         _falling.reset();
-        bn::core::update();                        // two pictures do not fit into video memory
+        _drop_background();
 
         constexpr bn::regular_bg_item pictures[] = { bn::regular_bg_items::story_forest, bn::regular_bg_items::story_ruins,
                                                      bn::regular_bg_items::story_collapse, bn::regular_bg_items::story_shaft };
@@ -884,7 +905,7 @@ void View::_write(const game::Game& game)
         break;
 
     case game::Screen::ending:
-        _text.generate(0, -20, _english ? "The rat is defeated." : "Die Ratte ist besiegt.", _text_sprites);
+        _text.generate(0, -20, _english ? "The spider is defeated." : "Die Spinne ist besiegt.", _text_sprites);
         _text.generate(0, 0, _english ? "You have escaped the depths." : "Du bist den Tiefen entkommen.", _text_sprites);
         _text.generate(0, 40, "START", _text_sprites);
         break;
@@ -950,11 +971,9 @@ void View::_draw_world(const game::World& world)
     if(_in_well != world.in_well)
     {
         // In and out of the well, in the dark: what showed goes before the new pictures come
-        _water.reset();
         _wader.reset();
-        _background.reset();
         _stage.reset();
-        bn::core::update();
+        _drop_background();
         _make_background(world);
         _stage.emplace(_camera);
         _stage->slash.set_bg_priority(3);
@@ -1004,23 +1023,18 @@ void View::_draw_room(const game::World& world)
     {
         if(stage.room >= 0)
         {
-            const bool climbs = stage.level != world.level;
-
-            if(climbs)
-            {
-                _water.reset();
-                _background.reset();
-            }
-
             stage.obstacles.clear();
             stage.dust.clear();
             stage.splinters.clear();
-            bn::core::update();
 
-            // Two pictures do not fit into video memory, so the old one went before
-            if(climbs)
+            if(stage.level != world.level)
             {
+                _drop_background();
                 _make_background(world);
+            }
+            else
+            {
+                bn::core::update();
             }
         }
 
@@ -1078,7 +1092,7 @@ void View::_draw_room(const game::World& world)
         for(int i = 0; i < game::max_enemy_shots; ++i)
         {
             stage.globs[i] = false;
-            stage.enemy_shots[i].set_item(bn::sprite_items::enemy_shot, world.room == world.floor.boss ? 0 : 1);
+            stage.enemy_shots[i].set_item(bn::sprite_items::enemy_shot, shot_frame(world));
         }
     }
 
@@ -1417,7 +1431,7 @@ void View::_draw_boss(const game::World& world)
 
     if(shown)
     {
-        stage.boss.set_position(screen(boss.position, 25));
+        stage.boss.set_position(screen(boss.position, 25 + boss.height()));
         const bn::sprite_item& look = level_looks[world.level].boss;
         show_frame(stage.boss, look, boss_frame(boss, _clock));
         stage.boss.set_palette(boss.flash ? white_palette : look.palette_item());
@@ -1490,7 +1504,14 @@ void View::_draw_shots(const game::World& world)
         if(shot.glob != stage.globs[i])
         {
             stage.globs[i] = shot.glob;
-            sprite.set_item(shot.glob ? level_looks[world.level].thrown : bn::sprite_items::enemy_shot);
+            if(shot.glob)
+            {
+                sprite.set_item(level_looks[world.level].thrown);
+            }
+            else
+            {
+                sprite.set_item(bn::sprite_items::enemy_shot, shot_frame(world));
+            }
         }
 
         int height = game::shot_height + 1;
@@ -1556,6 +1577,9 @@ void View::_draw_status(const game::World& world)
     const int carried = look_of(world.carried, game::Item());
     const int counts = (world.keys * 16 + hearts) * 32 + carried + 1;
 
+    const int named = world.found_left ? look_of(world.found_kind, world.found) : world.level_left ? game::find_count + world.level : -1;
+
+    // One text per frame, as it is costly in a fight
     if(counts != stage.counts)
     {
         const int key_x = -108 + hearts * 13;
@@ -1572,11 +1596,7 @@ void View::_draw_status(const game::World& world)
             stage.carried.set_palette(look.palette_item());
         }
     }
-
-    const int named = world.found_left ? look_of(world.found_kind, world.found) : world.level_left ? game::find_count + world.level : -1;
-
-    // One line per frame, as text is costly in a fight
-    if(named != stage.named)
+    else if(named != stage.named)
     {
         stage.named = named;
         stage.effect_due = named >= 0 && named < game::find_count;
@@ -1618,6 +1638,7 @@ void View::_play(unsigned events, int level)
         { game::event_player_hurt, 2, { player_hurt_1, player_hurt_2, player_hurt_1 }, 1, 1 },
         { game::event_boss_dies, 1, { boss_dies, boss_dies, boss_dies }, 1, 1, 0 },
         { game::event_boss_dies, 1, { rat_dies, rat_dies, rat_dies }, 1, 1, 1 },
+        { game::event_boss_dies, 1, { spider_dies, spider_dies, spider_dies }, 1, 1, 2 },
         { game::event_boss_appears, 1, { boss_appears, boss_appears, boss_appears }, 1, 1, 0 },
         { game::event_exit_appears, 1, { exit_appears, exit_appears, exit_appears }, 0.6, 1 },
         { game::event_staffs_gone, 1, { staff_gone, staff_gone, staff_gone }, 0.8, 1 },
@@ -1636,18 +1657,23 @@ void View::_play(unsigned events, int level)
         { game::event_swing, 1, { swing, swing, swing }, 0.7, 1 },
         { game::event_boss_shot, 1, { boss_shot, boss_shot, boss_shot }, 0.8, 1, 0 },
         { game::event_boss_shot, 1, { rat_shot, rat_shot, rat_shot }, 0.8, 1, 1 },
+        { game::event_boss_shot, 2, { spider_shot_1, spider_shot_2, spider_shot_1 }, 0.8, 1, 2 },
         { game::event_enemy_dies, 1, { enemy_dies, enemy_dies, enemy_dies }, 0.8, 1 },
         { game::event_skeleton_dies, 1, { skeleton_dies, skeleton_dies, skeleton_dies }, 0.8, 1 },
         { game::event_slimelet_dies, 1, { slimelet_dies, slimelet_dies, slimelet_dies }, 0.7, 1, 0 },
         { game::event_slimelet_dies, 1, { ratling_dies, ratling_dies, ratling_dies }, 0.7, 1, 1 },
+        { game::event_slimelet_dies, 1, { spiderling_dies, spiderling_dies, spiderling_dies }, 0.7, 1, 2 },
         { game::event_glob_lands, 1, { glob_splat, glob_splat, glob_splat }, 0.6, 1, 0 },
         { game::event_glob_lands, 1, { bag_split, bag_split, bag_split }, 0.6, 1, 1 },
+        { game::event_glob_lands, 1, { web_rip, web_rip, web_rip }, 0.6, 1, 2 },
         { game::event_boss_idle, 2, { boss_idle_1, boss_idle_2, boss_idle_1 }, 0.7, 1, 0 },
         { game::event_boss_idle, 2, { rat_idle_1, rat_idle_2, rat_idle_1 }, 0.7, 1, 1 },
+        { game::event_boss_idle, 2, { spider_idle_1, spider_idle_2, spider_idle_1 }, 0.7, 1, 2 },
         { game::event_enemy_idle, 2, { enemy_idle_1, enemy_idle_2, enemy_idle_1 }, 0.6, 1 },
         { game::event_skeleton_idle, 2, { skeleton_idle_1, skeleton_idle_2, skeleton_idle_1 }, 0.6, 1 },
         { game::event_slimelet_idle, 2, { boss_idle_1, boss_idle_2, boss_idle_1 }, 0.4, 2, 0 },
         { game::event_slimelet_idle, 2, { rat_idle_1, rat_idle_2, rat_idle_1 }, 0.4, 2, 1 },
+        { game::event_slimelet_idle, 2, { spider_idle_1, spider_idle_2, spider_idle_1 }, 0.4, 2, 2 },
         { game::event_enemy_hurt, 1, { enemy_hurt, enemy_hurt, enemy_hurt }, 0.6, 1 },
         { game::event_skeleton_hurt, 1, { skeleton_hurt, skeleton_hurt, skeleton_hurt }, 0.6, 1 },
         { game::event_impact, 3, { impact_1, impact_2, impact_3 }, 0.8, 1 },

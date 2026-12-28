@@ -57,6 +57,13 @@ rat_shot boss_rat_attack.ogg
 rat_dies boss_rat_die.ogg
 ratling_dies ratling_dies.ogg
 bag_split bag_split_1.ogg
+spider_idle_1 boss_spider_idle_1.ogg
+spider_idle_2 boss_spider_idle_2.ogg
+spider_shot_1 boss_spider_shoot_1.ogg
+spider_shot_2 boss_spider_shoot_2.ogg
+spider_dies spider_dies.ogg
+spiderling_dies spiderling_dies.ogg
+web_rip web_rip_1.ogg
 obstacle_break obstacle_break_1.ogg
 menu menu_bonk_1.ogg
 story_fall story_fall.ogg
