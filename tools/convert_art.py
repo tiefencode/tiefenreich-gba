@@ -306,6 +306,12 @@ def write_water(name, covers):
     (OUT / f"{name}.json").write_text(json.dumps({"type": "regular_bg", "bpp_mode": "bpp_4"}, indent=4) + "\n")
 
 
+def write_light(name, colour):
+    """A background of one colour. Laid half transparent over the room, it shines where the game cuts a window for it."""
+    write_bmp(OUT / f"{name}.bmp", [[1] * 256 for _ in range(256)], [(0, 0, 0), colour] + [(0, 0, 0)] * 14)
+    (OUT / f"{name}.json").write_text(json.dumps({"type": "regular_bg", "bpp_mode": "bpp_4"}, indent=4) + "\n")
+
+
 def ellipse(width, height, cell_width, cell_height):
     result = [[None] * cell_width for _ in range(cell_height)]
     for y in range(cell_height):
@@ -583,6 +589,7 @@ def main():
     picture = solid(resize(read_png(assets / "ui/story/collapse.png"), 302, 170))
     write_background("story_collapse", [row[23:279] for row in picture], 256)
     write_background("well", solid(halve(read_png(assets / "rooms/well/background.png"))), 512)
+    write_light("light", (160, 248, 112))
     write_water("well_water", lambda x, y: (x - 160) ** 2 + (y - 90) ** 2 < 71 ** 2 and not (143 <= x < 178 and y < 47))
     # The shaft falls on as long as wanted: below row 304 it repeats the 96 rows above, where its stones fit best
     shaft = solid(resize(read_png(assets / "ui/story/shaft.png"), 192, 576))[:304]
