@@ -496,6 +496,7 @@ void World::start(unsigned seed)
     items = 0;
     books = Books();
     found_left = 0;
+    light = 0;
     found_kind = PickupKind::item;
     carried = PickupKind::none;
     stats = stats_of(items);
@@ -845,6 +846,7 @@ void World::step(const Input& input)
     events = 0;
     _field_updated = false;
     found_left -= found_left > 0;
+    light -= light > 0;
 
     // Directions are tracked at all times, so a held key acts at once after a pause in control
     _track_direction(Side::left, input.left);
@@ -2754,6 +2756,7 @@ void World::_use()
     {
     case PickupKind::herbs:
         player.half_hearts = stats.half_hearts;
+        light = light_frames;
         events |= event_heal;
         break;
 

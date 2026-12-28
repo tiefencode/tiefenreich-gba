@@ -92,6 +92,7 @@ constexpr int story_break = 2;                     // the picture in which the g
 constexpr int story_shake_start = story_fade_frames + 60;  // time to look at the picture first
 constexpr int story_shake_frames = 48;
 constexpr int found_frames = 180;
+constexpr int light_frames = 60;
 
 constexpr int max_enemies = 8;
 constexpr int max_shots = 12;
@@ -311,6 +312,7 @@ public:
     Item found;                                    // the last one, named for a while
     PickupKind found_kind;                         // an item or a one-use item
     int found_left;
+    int light;                                     // frames the herbs still shine on the player
     PickupKind carried;                            // the one-use item, or none
     int keys;
     int level;                                     // which floor of the run this is, from 0

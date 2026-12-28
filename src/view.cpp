@@ -3,6 +3,8 @@
 #include "bn_bg_palette_ptr.h"
 #include "bn_bg_palettes.h"
 #include "bn_blending.h"
+#include "bn_rect_window.h"
+#include "bn_window.h"
 #include "bn_color.h"
 #include "bn_core.h"
 #include "bn_math.h"
@@ -20,6 +22,7 @@
 #include "common_variable_8x16_sprite_font.h"
 
 #include "bn_regular_bg_items_ending.h"
+#include "bn_regular_bg_items_light.h"
 #include "bn_regular_bg_items_menu.h"
 #include "bn_regular_bg_items_menu_debug.h"
 #include "bn_regular_bg_items_room.h"
@@ -118,6 +121,7 @@ namespace
     constexpr int slot_y = -64;
     constexpr int status_priority = 0;             // of the hardware's layers, 3 for the room and its figures
     constexpr int wading_priority = 1;
+    constexpr int light_priority = 1;
     constexpr int water_priority = 2;
     constexpr int water_edge = 47;                 // the row of the well's stairs above which they are dry
     constexpr bn::fixed music_volume = 0.5;
@@ -431,7 +435,6 @@ View::Stage::Stage(const bn::camera_ptr& camera) :
     for(int i = 0; i < health_cells; ++i)
     {
         health.push_back(fixed_icon(bn::sprite_items::health_bar, -28 + i * 8, 72));
-        health.back().set_visible(false);
     }
 
     for(int i = 0; i < 4; ++i)
@@ -541,6 +544,7 @@ void View::_change_screen(const game::Game& game)
     _falling.reset();
     _water.reset();
     _wader.reset();
+    _light.reset();
     _background.reset();
     bn::core::update();
 
@@ -554,6 +558,12 @@ void View::_change_screen(const game::Game& game)
     case game::Screen::playing:
         _make_background(game.world);
         _stage.emplace(_camera);
+        _light = bn::regular_bg_items::light.create_bg(0, 0);
+        _light->set_priority(light_priority);
+        _light->set_blending_enabled(true);
+        _light->set_visible(false);
+        bn::window::outside().set_show_bg(*_light, false);
+        bn::rect_window::internal().set_camera(_camera);
         _draw_world(game.world);
         break;
 
@@ -847,6 +857,7 @@ void View::_draw_world(const game::World& world)
     _draw_enemies(world);
     _draw_boss(world);
     _draw_shots(world);
+    _draw_light(world);
     _draw_status(world);
 
     const bn::fixed_point focus = screen(world.player.position, 8);
@@ -868,7 +879,6 @@ void View::_draw_room(const game::World& world)
         {
             stage.obstacles.clear();
             stage.dust.clear();
-            stage.bursts = 0;
             stage.splinters.clear();
             bn::core::update();
         }
@@ -1054,17 +1064,15 @@ void View::_draw_bursts(const game::World& world)
         ++bursts;
     }
 
-    for(int i = bursts; i < stage.bursts; ++i)
+    for(int i = bursts; i < stage.dust.size(); ++i)
     {
         stage.dust[i].set_visible(false);
-
-        for(int j = 0; j < burst_splinters; ++j)
-        {
-            stage.splinters[i * burst_splinters + j].set_visible(false);
-        }
     }
 
-    stage.bursts = bursts;
+    for(int i = bursts * burst_splinters; i < stage.splinters.size(); ++i)
+    {
+        stage.splinters[i].set_visible(false);
+    }
 }
 
 // The player stands under the water, and what sticks out of it is drawn once more above
@@ -1197,11 +1205,6 @@ void View::_draw_boss(const game::World& world)
     const game::Boss& boss = world.boss;
     const bool shown = boss.state != game::BossState::none;
 
-    if(! shown && ! stage.boss.visible())
-    {
-        return;
-    }
-
     stage.boss.set_visible(shown);
     stage.boss_shadow.set_visible(shown);
 
@@ -1280,32 +1283,41 @@ void View::_draw_shots(const game::World& world)
     }
 }
 
+// A pillar of light on the player: it opens, stands and closes
+void View::_draw_light(const game::World& world)
+{
+    _light->set_visible(world.light);
+
+    if(world.light)
+    {
+        constexpr int widest = 18;
+        const int age = game::light_frames - world.light;
+        const int half = bn::min(bn::min(2 + age * 2, world.light), widest);
+        const bn::fixed_point feet = screen(world.player.position);
+        bn::rect_window::internal().set_boundaries(-room_centre_y, feet.x() - half, feet.y() + 3, feet.x() + half);
+    }
+}
+
 void View::_draw_status(const game::World& world)
 {
     Stage& stage = *_stage;
 
     const int hearts = world.stats.half_hearts / 2;
     const int held = world.staffs_held();
-    const bool blinks = (world.recharge / 16) % 2;
-    const int icons = (((hearts * 32 + world.player.half_hearts) * 4 + held) * 4 + world.staffs_owned) * 2 + blinks;
 
-    if(icons != stage.icons)
+    for(int i = 0; i < max_hearts; ++i)
     {
-        stage.icons = icons;
+        const int halves = bn::clamp(world.player.half_hearts - i * 2, 0, 2);
+        stage.hearts[i].set_visible(i < hearts);
+        show_frame(stage.hearts[i], bn::sprite_items::heart, halves);
+    }
 
-        for(int i = 0; i < max_hearts; ++i)
-        {
-            const int halves = bn::clamp(world.player.half_hearts - i * 2, 0, 2);
-            stage.hearts[i].set_visible(i < hearts);
-            show_frame(stage.hearts[i], bn::sprite_items::heart, halves);
-        }
-
-        // One for each staff: bright while held, dim while it stands, blinking while the last one comes back
-        for(int i = 0; i < game::max_staffs; ++i)
-        {
-            stage.crystals[i].set_visible(i < world.staffs_owned || (i == 0 && blinks));
-            show_frame(stage.crystals[i], bn::sprite_items::crystal, i < held ? 0 : 1);
-        }
+    // One for each staff: bright while held, dim while it stands, blinking while the last one comes back
+    for(int i = 0; i < game::max_staffs; ++i)
+    {
+        const bool blinks = i == 0 && (world.recharge / 16) % 2;
+        stage.crystals[i].set_visible(i < world.staffs_owned || blinks);
+        show_frame(stage.crystals[i], bn::sprite_items::crystal, i < held ? 0 : 1);
     }
 
     // Each number pops up large and shrinks into place

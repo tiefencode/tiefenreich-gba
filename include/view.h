@@ -61,8 +61,6 @@ private:
         int room = -1;
         int named = -1;                            // the item whose text shows
         bool effect_due = false;                   // its second line, a frame later
-        int icons = -1;                            // the hearts and crystals that show
-        int bursts = 0;
         int counts = -1;                           // the keys, hearts and one-use item that show
         bn::vector<bn::sprite_ptr, 24> name;
         bn::vector<bn::sprite_ptr, 2> keys;
@@ -75,6 +73,7 @@ private:
     bn::optional<bn::regular_bg_ptr> _background;
     bn::optional<bn::regular_bg_ptr> _water;       // over the room's picture, under the figures
     bn::optional<bn::sprite_ptr> _wader;           // what shows of the player above the water
+    bn::optional<bn::regular_bg_ptr> _light;       // over everything but the status, seen only through a window
     bool _in_well = false;
     bn::optional<Stage> _stage;
     bn::optional<bn::sprite_ptr> _falling;         // the figure in the shaft of the story
@@ -102,6 +101,7 @@ private:
     void _draw_enemies(const game::World& world);
     void _draw_boss(const game::World& world);
     void _draw_shots(const game::World& world);
+    void _draw_light(const game::World& world);
     void _draw_status(const game::World& world);
     void _play(unsigned events);
 };
