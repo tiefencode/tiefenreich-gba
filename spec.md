@@ -90,7 +90,8 @@ the floor is said in stage 2, Random floor.
   follow there, unless a moved crate or barrel makes the gap (PUSH-5). Two
   barrels in room 02 stand 8 px nearer to the wall than in the original, and a
   crate in room 07 of the Zisterne 4 px farther from it, so no large part of the
-  room is out of the enemies' reach.
+  room is out of the enemies' reach. The chest in room 03 of the Schwelle stands
+  above the right door instead of in front of it.
 - **ROOM-7** WHILE a shot passes over a low obstacle, it shall be drawn in front
   of it. The original's rise over the obstacle is left out on purpose.
 - **ROOM-8** A shot shall fly down until its picture, which hovers above the
@@ -654,7 +655,7 @@ troll's cauldron, coloured bosses, the blocked door on arrival.
   pickups are dry. It moves as the well's (WELL-6).
   Sheets already mixed with its colour show them, so no figure takes a second
   sprite as in the well.
-- **MOOD-3** In the Krypta, two cages shall hang still on the upper wall, part
+- **MOOD-3** In the Krypta, two cages shall hang still from the upper edge, part
   of the room picture, so figures pass in front of them.
 - **MOOD-4** In the Schwelle, slanted strips of light shall lie in the room,
   part of the room picture.
@@ -665,12 +666,13 @@ troll's cauldron, coloured bosses, the blocked door on arrival.
 BOSS-1, 3, 4 and 5 hold for every boss; its helpers count as slimelets do. Each
 new boss has one trait of its own and otherwise uses the slime's attacks with
 its own pictures and sounds. The slime's shots are yellow, the rat's red as those
-of every enemy, the spider's white.
+of every enemy, the spider's white, the troll's like fire.
 
 - **RAT-1** The rat shall run at its target for 2 to 3 s, then stand and attack
   once, choosing at random among burst, bags and ratlings.
 - **RAT-2** Bags shall fly and burst as the slime's globs do.
-- **RAT-3** The rat and the spider shall appear without a sound, as in the original.
+- **RAT-3** The rat, the spider and the troll shall appear without a sound, as in
+  the original.
 - **SPIDER-1** The spider shall dash at its target for 0.8 to 1.2 s, faster than
   the player, then attack once and rest, choosing at random among leap, web
   balls, spit and spiderlings. Its rest is the time to hit it.
@@ -682,8 +684,9 @@ of every enemy, the spider's white.
 - **TROLL-1** The troll shall walk and attack at a fixed interval, choosing at
   random among ring, burst, bone balls, bone piles and summoning a skeleton
   warrior.
-- **TROLL-2** Bone piles shall fall and lie. WHEN the player comes near or a
-  shot hits one, it shall burst into bones. They vanish with the troll.
+- **TROLL-2** Bone piles shall fall at a distance from the player and lie. WHEN
+  the player comes near, a shot hits one or 15 s are over, it shall burst into
+  shots as the balls do. They vanish with the troll.
 - **TROLL-3** Bone balls shall burst as globs do.
 
 ### Stage 4 values

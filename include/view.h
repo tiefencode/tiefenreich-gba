@@ -58,7 +58,7 @@ private:
         bn::sprite_affine_mat_ptr swollen;         // shared by all shots with the frog
         bn::sprite_affine_mat_ptr pressed_beside;  // shared by all shots that have just bounced
         bn::sprite_affine_mat_ptr pressed_above;
-        bool globs[game::max_enemy_shots] = {};
+        int thrown[game::max_enemy_shots] = {};        // 0 for a shot, 1 for a glob, 2 for a pile of bones
         bool chestnuts[game::max_shots] = {};
         int lying[game::max_loot] = { -1, -1, -1, -1 }; // what each sprite of loot shows
         int room = -1;

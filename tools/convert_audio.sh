@@ -64,6 +64,11 @@ spider_shot_2 boss_spider_shoot_2.ogg
 spider_dies spider_dies.ogg
 spiderling_dies spiderling_dies.ogg
 web_rip web_rip_1.ogg
+troll_idle_1 boss_troll_idle_1.ogg
+troll_idle_2 boss_troll_idle_2.ogg
+troll_shot boss_troll_attack.ogg
+troll_dies boss_troll_die.ogg
+bone_crack bone_crack_1.ogg
 obstacle_break obstacle_break_1.ogg
 menu menu_bonk_1.ogg
 story_fall story_fall.ogg

@@ -258,7 +258,7 @@ local stood, last_x, last_y = 0, 0, 0
 local lingered, near_x, near_y = 0, 0, 0           -- on a few pixels, also when it trembles between two crates
 local last_missed, last_events = 0, 0
 -- The worst cases of the acceptance, forced or waited for: a blue wave of three with a mage, four slimelets with a ring, four
--- ratlings with bags, four spiderlings with web balls, the fullest pause
+-- ratlings with bags, four spiderlings with web balls, two warriors with piles of bones, the fullest pause
 local FORCED = 1 << 5 | 1 << 7 | 1 << 8 | 1 << 9 | 1 << 10 | 1 << 11 | 1 << 12 | 1 << 13
 local real_items, real_visited = 0, {}
 local quick, quick_done, quick_count = 0, {}, 0
@@ -390,7 +390,7 @@ local function on_frame()
             local function value(i) return emu:read32(probe + 4 * i) end
             log:write(string.format("playing: highest load %d %% in room %d with %d enemy shots and events %x, mean %.1f %%, missed %d of %d frames\n",
                 value(0), value(5), value(6), value(7), value(1) / value(2), value(3), value(2)))
-            log:write(string.format("seen: %d enemies at once, ring among four slimelets %s, thrown among four helpers on floor 2 " .. tostring(seen_thrown[1]) .. ", on floor 3 " .. tostring(seen_thrown[2]) .. ", pause %s and in " .. quick_count .. " fights\n", most_enemies,
+            log:write(string.format("seen: %d enemies at once, ring among four slimelets %s, thrown among four helpers on floor 2 " .. tostring(seen_thrown[1]) .. ", on floor 3 " .. tostring(seen_thrown[2]) .. ", on floor 4 " .. tostring(seen_thrown[3]) .. ", pause %s and in " .. quick_count .. " fights\n", most_enemies,
                 tostring(seen_ring), tostring(pause_frame >= 50)))
             log:write(string.format("crates: pushed in %d frames, %d broken, boxed in %s, at most %d frames from the door to the first enemy, jammed ones removed %d times\n",
                 pushed, broken, tostring(boxed), longest_delay, helped))
@@ -481,16 +481,17 @@ local function on_frame()
             if left == 176 or left == 150 or left == 90 or left == 30 then shot("count" .. left) end
         elseif ex or int(at.wave_left) > 0 then
             if fights_boss and level > 0 and not seen_thrown[level] then
-                -- Summon until four helpers live, then bags or web balls among them
+                -- Summon until all helpers live, then bags, web balls or the troll's piles among them
+                local all, thrown = level == 3 and 2 or 4, level == 3 and 5 or 2
                 emu:write32(game + at.boss_hit_points, 750)
                 -- A leap that has begun goes on, as it lasts longer
-                if int(at.boss_attacking) > 17 and int(at.boss_attacking) <= 32 then emu:write8(game + at.boss_attack, count >= 4 and 2 or 3) end
+                if int(at.boss_attacking) > 17 and int(at.boss_attacking) <= 32 then emu:write8(game + at.boss_attack, count >= all and thrown or 3) end
                 if int(at.boss_attacking) == 18 then
                     -- Away from the boss, so they are seen flying
                     emu:write32(game + at.player, (px(at.boss_position) < 160 and 250 or 70) * 256)
                     emu:write32(game + at.player + 4, 110 * 256)
                 end
-                if int(at.boss_attacking) == 10 and emu:read8(game + at.boss_attack) == 2 and count >= 4 then
+                if int(at.boss_attacking) == 10 and emu:read8(game + at.boss_attack) == thrown and count >= all then
                     seen_thrown[level] = true
                     burst_at = frame
                 end
