@@ -39,10 +39,16 @@ namespace
         {},
         {},
         {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        { -10, 0, 0, 0, 0 },
     };
 }
 
-Stats stats_of(unsigned items, const Books& books)
+Stats stats_of(unsigned items, const Books& books, bool hurries)
 {
     Effect sum = { 100, 14, 4, 100, 3 };
 
@@ -58,7 +64,7 @@ Stats stats_of(unsigned items, const Books& books)
         }
     }
 
-    sum.speed = std::min(sum.speed + book_speed * books.speed, most_speed);
+    sum.speed = hurries ? most_speed : std::min(sum.speed + book_speed * books.speed, most_speed);
     sum.range = std::min(sum.range + book_range * books.range, most_range);
     sum.damage += book_damage * books.damage;
     sum.rate = std::min(sum.rate + books.rate, most_rate);
@@ -74,6 +80,7 @@ Stats stats_of(unsigned items, const Books& books)
         (items & bit(Item::ball)) != 0,
         (items & bit(Item::arrow)) != 0,
         (items & bit(Item::chestnut)) != 0,
+        (items & bit(Item::frog)) != 0,
         (items & bit(Item::bean)) != 0,
     };
 }

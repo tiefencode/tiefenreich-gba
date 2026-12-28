@@ -153,8 +153,8 @@ the floor is said in stage 2, Random floor.
 - **SCREEN-1** The game shall start with the title picture. Start begins a run.
 - **SCREEN-2** Start shall pause and resume the game. The pause screen shows
   at once in place of the room (Pause screen).
-- **SCREEN-3** WHEN the player dies, a new run shall start in room 01 after the
-  death animation.
+- **SCREEN-3** WHEN the player dies without the Münze für den Fährmann, a new
+  run shall start in room 01 after the death animation.
 - **SCREEN-4** WHEN the player leaves through the exit of the last floor, one
   closing picture with a short text shall appear. Start leads back to the title.
 - **SCREEN-5** All texts shall show in German or English (LANG-1). The debug
@@ -274,9 +274,21 @@ effects; enemy sizes.
 
 ### 2a: Items
 
-- **ITEM-1** Each item room shall hold one item.
-- **ITEM-2** An item shall be drawn evenly from the items not yet drawn in this
-  run, and once all were, from all again.
+- **ITEM-1** Each item room shall hold one item, or none once ITEM-2 has none left.
+- **ITEM-2** For an item its tier shall be drawn first, then evenly one of the
+  tier's items not yet drawn in this run. A tier used up gives way to the next
+  lower one that is not, and if there is none, to the next higher one. No item
+  comes twice in a run: once all were drawn, there is none. Tiers and weights
+  are the original's, without Luck:
+
+  | Tier | Chance | Items |
+  |---|---|---|
+  | 0 | 12 of 96 | Box, Böser Spruch |
+  | 1 | 34 of 96 | Feder, Dörrfleisch, Hüpfball, Aufgeblasener Frosch |
+  | 2 | 27 of 96 | Siebenmeilen-Sneaker, Eintopf mit Allem, Power Brot, Zauberbohne, Dreizüngige Schlange, Kastanie, Koboldsaft, Schlüsselbund |
+  | 3 | 15 of 96 | Blutnadel, Geisterpfeil |
+  | 4 | 8 of 96 | Zauberkasten, Musikschachtel, Münze für den Fährmann |
+
 - **ITEM-3** WHEN the player touches an item, it shall take effect until the
   end of the run, and its name and effect shall show at the lower edge for 3 s.
 - **ITEM-4** Damage, fire rate, range and shot items shall also apply to the
@@ -285,7 +297,8 @@ effects; enemy sizes.
   is possible.
 - **ITEM-6** The sword shall strike with the player's damage. Shots keep their
   speed whatever the fire rate; the original's fly faster with it.
-- **ITEM-7** A death shall take all items.
+- **ITEM-7** A death shall take all items, unless the Münze für den Fährmann
+  prevents the new run.
 
 ### 2a: Chests and keys
 
@@ -439,8 +452,14 @@ comes filled.
 | Musikschachtel | the same as the Zauberkasten | original, without Luck |
 | Dreizüngige Schlange | a fan of three shots 45° apart, half the fire rate | original |
 | Hüpfball | shots bounce off walls and high obstacles at an angle up to 45° off by chance until their range ends; the orb is pressed flat for a moment at each bounce | original, without its limit of 80°; the flattening is new |
-| Geisterpfeil | shots pass through enemies and hit each once | original |
-| Kastanie | every sixth shot by chance does double damage | original, without Luck |
+| Geisterpfeil | shots pass through enemies, hit each once and are half transparent | original |
+| Kastanie | every sixth shot by chance is a chestnut and does double damage | original, without Luck; it hits enemies in an area 1.5 times as wide |
+| Aufgeblasener Frosch | all shots look 1.5 times as large and hit enemies in an area 1.5 times as wide, on top of the Kastanie's | original; at walls and obstacles they stay as small as before, so they do not catch on corners |
+| Box | one to three pickups fall around the player: 35 % key, 35 % half heart, 21 % heart, 9 % crystal each | original, without coins |
+| Koboldsaft (Mate) | speed +100 %, the most there is, until ten rooms not seen before are entered | original |
+| Münze für den Fährmann | WHEN the player dies, the coin is spent and the player wakes with full hearts in the floor's first room, with all else kept | original |
+| Schlüsselbund | ten more keys | original, without Luck |
+| Böser Spruch | speed -10 % | original, without its relief from Madness, so it does nothing but harm on purpose |
 
 | Value | Stage 2 | Source |
 |---|---|---|
@@ -561,8 +580,8 @@ Madness, which the port does not have.
   the run, every time one is read, up to the limits below. The two books
   that stage 2 had among the items are one-use items now, as in the original.
 - **USE-6** Glaskugel shall turn everything lying in the room into another of
-  its kind: items, one-use items, and pickups. Chests stay. Only when all items
-  were drawn (ITEM-2) can one turn into itself.
+  its kind: items, one-use items, and pickups. Chests stay. An item vanishes
+  when all were drawn (ITEM-2).
 - **USE-7** WHEN the player picks one up, its name and effect shall show as in
   ITEM-3. A death shall take it and what the books gave.
 

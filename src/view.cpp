@@ -77,6 +77,7 @@
 #include "bn_sprite_items_boss.h"
 #include "bn_sprite_items_boss_shadow.h"
 #include "bn_sprite_items_chest.h"
+#include "bn_sprite_items_chestnut.h"
 #include "bn_sprite_items_column_base.h"
 #include "bn_sprite_items_column_stump.h"
 #include "bn_sprite_items_crate.h"
@@ -94,7 +95,13 @@
 #include "bn_sprite_items_item_ball.h"
 #include "bn_sprite_items_item_bean.h"
 #include "bn_sprite_items_item_damage_book.h"
+#include "bn_sprite_items_item_evil_spell.h"
+#include "bn_sprite_items_item_ferry_coin.h"
+#include "bn_sprite_items_item_frog.h"
 #include "bn_sprite_items_item_glass_ball.h"
+#include "bn_sprite_items_item_goblin_juice.h"
+#include "bn_sprite_items_item_key_ring.h"
+#include "bn_sprite_items_item_package.h"
 #include "bn_sprite_items_item_speed_book.h"
 #include "bn_sprite_items_item_box.h"
 #include "bn_sprite_items_item_bread.h"
@@ -156,6 +163,7 @@ namespace
     constexpr int shadow_order = 1000;
     constexpr int room_order = 500;                // figures and obstacles, less for what stands lower
     constexpr int status_order = 0;
+    constexpr bn::fixed swelling = 1.5;            // of the shots with the frog
     constexpr int slot_x = 104;                    // in the upper right corner
     constexpr int slot_y = -64;
     constexpr int status_priority = 0;             // of the hardware's layers, 3 for the room and its figures
@@ -252,6 +260,18 @@ namespace
           { "Schüsse durchdringen Gegner", "Shots pierce enemies" } },
         { bn::sprite_items::item_chestnut, { "Kastanie", "Chestnut" },
           { "Manche Schüsse treffen härter", "Some shots hit harder" } },
+        { bn::sprite_items::item_frog, { "Aufgeblasener Frosch", "Puffed-Up Frog" },
+          { "Größere Schüsse", "Bigger shots" } },
+        { bn::sprite_items::item_package, { "Box", "Box" },
+          { "Enthält ein paar Dinge", "Holds a few things" } },
+        { bn::sprite_items::item_goblin_juice, { "Koboldsaft (Mate)", "Goblin Juice (Mate)" },
+          { "Höchsttempo für zehn Räume", "Top speed for ten rooms" } },
+        { bn::sprite_items::item_ferry_coin, { "Münze für den Fährmann", "Coin for the Ferryman" },
+          { "Ein Extraleben", "An extra life" } },
+        { bn::sprite_items::item_key_ring, { "Schlüsselbund", "Bunch of Keys" },
+          { "Zehn Schlüssel mehr", "Ten more keys" } },
+        { bn::sprite_items::item_evil_spell, { "Böser Spruch", "Wicked Spell" },
+          { "Etwas langsamer", "A bit slower" } },
         { bn::sprite_items::item_speed_book, { "Zauberbuch: Kunst des Laufens", "Spellbook: The Art of Running" },
           { "R: Etwas schneller", "R: A bit faster" } },
         { bn::sprite_items::item_range_book, { "Zauberbuch: Auf Distanz schießen", "Spellbook: Shooting from Afar" },
@@ -508,6 +528,7 @@ View::Stage::Stage(const bn::camera_ptr& camera) :
     carried(fixed_icon(bn::sprite_items::item_herbs, slot_x, slot_y)),
     number(fixed_icon(bn::sprite_items::countdown, 0, 0)),
     drop(placed(bn::sprite_items::drop, camera)),
+    swollen(bn::sprite_affine_mat_ptr::create()),
     pressed_beside(bn::sprite_affine_mat_ptr::create()),
     pressed_above(bn::sprite_affine_mat_ptr::create())
 {
@@ -515,8 +536,7 @@ View::Stage::Stage(const bn::camera_ptr& camera) :
     slot_back.set_blending_enabled(true);
     slot_back.set_z_order(status_order + 1);
     carried.set_z_order(status_order - 1);
-    pressed_beside.set_scale(0.6, 1.4);
-    pressed_above.set_scale(1.4, 0.6);
+    swollen.set_scale(swelling);
 
     for(int i = 0; i < max_hearts; ++i)
     {
@@ -1420,6 +1440,9 @@ void View::_draw_boss(const game::World& world)
 void View::_draw_shots(const game::World& world)
 {
     Stage& stage = *_stage;
+    const bn::fixed size = world.stats.swells ? swelling : bn::fixed(1);
+    stage.pressed_beside.set_scale(size * bn::fixed(0.6), size * bn::fixed(1.4));
+    stage.pressed_above.set_scale(size * bn::fixed(1.4), size * bn::fixed(0.6));
 
     for(int i = 0; i < game::max_shots; ++i)
     {
@@ -1430,10 +1453,21 @@ void View::_draw_shots(const game::World& world)
         {
             stage.shots[i].set_position(screen(shot.position, game::orb_height + shot.lift));
             stage.shots[i].set_z_order(depth_order(shot.position, 6));
+            stage.shots[i].set_blending_enabled(world.stats.pierces);
+
+            if(shot.harder != stage.chestnuts[i])
+            {
+                stage.chestnuts[i] = shot.harder;
+                stage.shots[i].set_item(shot.harder ? bn::sprite_items::chestnut : bn::sprite_items::shot);
+            }
 
             if(shot.pressed)
             {
                 stage.shots[i].set_affine_mat(shot.pressed_upright ? stage.pressed_beside : stage.pressed_above);
+            }
+            else if(world.stats.swells)
+            {
+                stage.shots[i].set_affine_mat(stage.swollen);
             }
             else if(stage.shots[i].affine_mat())
             {

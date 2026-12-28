@@ -623,7 +623,12 @@ def main():
     write_sprite("staff_wet", wet(staff), (16, 32), palette)
     slashes = [slash(direction, width) for direction in ((1, 0), (0, 1)) for width in (5, 3)]
     drops_of_water = water_drop()
-    palette = shared_palette([purple, slime, red, health, slashes, drops_of_water])
+    # The lights and the drops need 12 colours, the chestnut takes the rest
+    lights = shared_palette([purple, slime, red, health, slashes, drops_of_water])
+    chestnut = [[(*p, 255) if p else (0, 0, 0, 0) for p in row] for row in resize(read_png(assets / "items/chestnut.png"), 24, 24)]
+    chestnut = [place(halve_figure(chestnut), 16, 16, bottom=False)]
+    palette = lights + quantise(histogram(p for row in chestnut[0] for p in row), 15 - len(lights))
+    write_sprite("chestnut", chestnut, (16, 16), palette)
     write_sprite("drop", drops_of_water, (8, 8), palette)
     write_sprite("slash", slashes, (32, 32), palette)
     write_sprite("shot", purple, (8, 8), palette)
@@ -667,12 +672,15 @@ def main():
     # In the order of game::Item
     items = {"feather": "wind_feather", "sneakers": "sneaker", "dried_meat": "dried_meat", "stew": "broth", "bread": "bread",
              "bean": "magic_bean", "needle": "needle", "box": "tv", "music_box": "radio",
-             "snake": "three_tounged_snake", "ball": "bouncy_ball_2", "arrow": "ghost_arrow", "chestnut": "chestnut"}
+             "snake": "three_tounged_snake", "ball": "bouncy_ball_2", "arrow": "ghost_arrow", "chestnut": "chestnut",
+             "frog": "inflated_frog", "package": "package", "goblin_juice": "mate", "ferry_coin": "coin_ferryman", "key_ring": "keys",
+             "evil_spell": "evil_spell"}
     pictures = {name: halve_figure(read_png(assets / f"items/{file}.png")) for name, file in items.items()}
     # The pause shows all items at once, and their palettes nearly fill the hardware's 16
-    boxes = shared_palette([[pictures["box"], pictures["music_box"]]])
+    alike = [("box", "music_box", "package", "goblin_juice", "key_ring"), ("chestnut", "ferry_coin", "frog", "evil_spell")]
+    palettes = {name: shared_palette([[pictures[other] for other in group]]) for group in alike for name in group}
     for name, picture in pictures.items():
-        write_sprite(f"item_{name}", [picture], (16, 16), boxes if name in ("box", "music_box") else None)
+        write_sprite(f"item_{name}", [picture], (16, 16), palettes.get(name))
 
     # The one-use items, in the order of game::PickupKind, share one palette, as one may lie while another is carried
     book = read_png(assets / "items/book_2.png")

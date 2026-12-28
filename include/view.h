@@ -55,10 +55,12 @@ private:
         bn::vector<bn::sprite_ptr, game::max_obstacles> obstacles;
         bn::vector<bn::sprite_ptr, max_bursts> dust;
         bn::vector<bn::sprite_ptr, max_bursts * burst_splinters> splinters;
+        bn::sprite_affine_mat_ptr swollen;         // shared by all shots with the frog
         bn::sprite_affine_mat_ptr pressed_beside;  // shared by all shots that have just bounced
         bn::sprite_affine_mat_ptr pressed_above;
         bool globs[game::max_enemy_shots] = {};
-        int lying[game::max_loot] = { -1, -1, -1 }; // what each sprite of loot shows
+        bool chestnuts[game::max_shots] = {};
+        int lying[game::max_loot] = { -1, -1, -1, -1 }; // what each sprite of loot shows
         int room = -1;
         int level = -1;
         game::Vec drop_spot;
