@@ -1006,15 +1006,10 @@ static void test_the_player_carries_one_one_use_item()
     CHECK(! world.player.dead && world.carried == PickupKind::none);
 }
 
-static void test_herbs_fill_all_hearts_but_not_full_ones()
+static void test_herbs_fill_all_hearts()
 {
     World world = carrying(PickupKind::herbs);
-    run(world, 1, "x");
-    CHECK(world.carried == PickupKind::herbs);
     world.player.half_hearts = 1;
-    run(world, 5, "x");
-    CHECK(world.player.half_hearts == 1);
-    run(world, 1);
     run(world, 1, "x");
     CHECK(world.player.half_hearts == world.stats.half_hearts && world.carried == PickupKind::none);
     CHECK(world.events & event_heal);
@@ -1091,8 +1086,6 @@ static void test_the_glass_ball_changes_what_lies_in_the_room()
         world.floor.rooms[0].cleared = true;
         world.player.position = at(100, 90);
         world.carried = PickupKind::glass_ball;
-        run(world, 1, "x");
-        CHECK(world.carried == PickupKind::glass_ball);
         Pickup (&loot)[max_loot] = world.floor.rooms[0].loot;
         loot[0] = { PickupKind::item, Item::feather, at(200, 60) };
         loot[1] = { PickupKind::key, Item(), at(200, 90) };
@@ -1133,7 +1126,7 @@ static void test_the_glass_ball_and_chests_never_run_out_of_items()
         run(world, 1);
         run(world, 1, "x");
     }
-    CHECK(world.carried == PickupKind::glass_ball && lying.item == last);
+    CHECK(world.carried == PickupKind::none && lying.item == last);
 
     int items = 0;
     for(unsigned seed = 1; seed <= 60; ++seed)
@@ -1159,24 +1152,15 @@ static void test_the_glass_ball_and_chests_never_run_out_of_items()
     CHECK(items);
 }
 
-static void test_a_book_at_its_limit_is_kept()
+static void test_any_one_use_item_is_used_up_even_without_effect()
 {
-    for(PickupKind kind : { PickupKind::speed_book, PickupKind::range_book, PickupKind::rate_book, PickupKind::damage_book })
+    for(PickupKind kind : one_use)
     {
-        World world = arena();
-        int read = 0;
-        for(int i = 0; i < 30; ++i)
-        {
-            const Stats before = world.stats;
-            world.carried = kind;
-            run(world, 1);
-            run(world, 1, "x");
-            const bool changed = before.speed != world.stats.speed || before.range != world.stats.range ||
-                                 before.damage != world.stats.damage || before.fire_interval != world.stats.fire_interval;
-            CHECK(changed == (world.carried == PickupKind::none));
-            read += changed;
-        }
-        CHECK(read == (kind == PickupKind::speed_book ? 10 : kind == PickupKind::range_book || kind == PickupKind::rate_book ? 7 : 30));
+        World world = carrying(kind);
+        world.books = { 30, 30, 30, 30 };
+        world.stats = stats_of(0, world.books);
+        run(world, 1, "x");
+        CHECK(world.carried == PickupKind::none);
     }
 }
 
@@ -1229,13 +1213,13 @@ int main()
     test_enemies_chase_the_nearest_of_several_staffs();
     test_all_staffs_come_along_to_the_next_room();
     test_the_player_carries_one_one_use_item();
-    test_herbs_fill_all_hearts_but_not_full_ones();
+    test_herbs_fill_all_hearts();
     test_only_the_herbs_shine_and_only_for_a_moment();
     test_a_held_button_does_not_use_an_item_after_a_pause();
     test_a_book_raises_its_value_for_the_run_each_time();
     test_books_end_at_the_originals_limits();
     test_the_glass_ball_changes_what_lies_in_the_room();
     test_the_glass_ball_and_chests_never_run_out_of_items();
-    test_a_book_at_its_limit_is_kept();
+    test_any_one_use_item_is_used_up_even_without_effect();
     return report();
 }

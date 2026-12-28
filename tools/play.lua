@@ -515,8 +515,6 @@ local function on_frame()
             end
         end
     end
-    local light = int(at.light)
-    if light == 56 or light == 30 or light == 8 then shot("light" .. light) end
     emu:setKeys(mask)
     last_keys = mask
     if frame == 30000 then

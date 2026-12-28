@@ -2718,11 +2718,10 @@ void World::_step_chest()
     }
 }
 
-// Each thing lying in the room becomes another of its kind; false if nothing changes
-bool World::_reroll()
+// Each thing lying in the room becomes another of its kind
+void World::_reroll()
 {
     constexpr unsigned all = (1u << item_count) - 1;
-    bool changed = false;
 
     for(Pickup& pickup : floor.rooms[room].loot)
     {
@@ -2741,37 +2740,14 @@ bool World::_reroll()
             if(_drawn != all)
             {
                 pickup.item = _draw_item();
-                changed = true;
             }
             continue;
         }
-
-        changed = true;
 
         const int first = int(is_use(pickup.kind) ? PickupKind::speed_book : PickupKind::half_heart);
         const int count = is_use(pickup.kind) ? use_count : int(PickupKind::item) - first;
         pickup.kind = PickupKind(first + (kind - first + 1 + _random.draw(count - 1)) % count);
     }
-
-    return changed;
-}
-
-// False for a book whose value is at its limit
-bool World::_read()
-{
-    Books more = books;
-    ++(carried == PickupKind::speed_book ? more.speed : carried == PickupKind::range_book ? more.range :
-       carried == PickupKind::damage_book ? more.damage : more.rate);
-    const Stats read = stats_of(items, more);
-
-    if(read.speed == stats.speed && read.range == stats.range && read.damage == stats.damage && read.fire_interval == stats.fire_interval)
-    {
-        return false;
-    }
-
-    books = more;
-    stats = read;
-    return true;
 }
 
 void World::_use()
@@ -2779,34 +2755,33 @@ void World::_use()
     switch(carried)
     {
     case PickupKind::herbs:
-        if(player.half_hearts >= stats.half_hearts)
-        {
-            return;
-        }
-
         player.half_hearts = stats.half_hearts;
         light = light_frames;
         events |= event_heal;
         break;
 
     case PickupKind::glass_ball:
-        if(! _reroll())
-        {
-            return;
-        }
-
+        _reroll();
         events |= event_item_drops;
         break;
 
     case PickupKind::speed_book:
-    case PickupKind::range_book:
-    case PickupKind::damage_book:
-    case PickupKind::rate_book:
-        if(! _read())
-        {
-            return;
-        }
+        ++books.speed;
+        events |= event_pickup;
+        break;
 
+    case PickupKind::range_book:
+        ++books.range;
+        events |= event_pickup;
+        break;
+
+    case PickupKind::damage_book:
+        ++books.damage;
+        events |= event_pickup;
+        break;
+
+    case PickupKind::rate_book:
+        ++books.rate;
         events |= event_pickup;
         break;
 
@@ -2814,6 +2789,7 @@ void World::_use()
         return;
     }
 
+    stats = stats_of(items, books);
     carried = PickupKind::none;
 }
 

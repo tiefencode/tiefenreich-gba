@@ -521,11 +521,12 @@ Madness, which the port does not have.
   of Meli-Sack; the frame stays when it is empty. WHILE one is carried, another
   stays where it lies; the original swaps them.
 - **USE-2** WHEN the player presses R, the carried item shall take effect once
-  and be gone. One that would do nothing is kept.
+  and be gone, also when it changes nothing, so it never keeps the player from
+  taking another. The original keeps herbs at full health.
 - **USE-3** Chests and room rewards can hold one, each of the six with equal
   chance. They do not count as items found (ITEM-2) and can come again.
-- **USE-4** Heilkräuter shall fill all hearts. At full health R does nothing.
-  WHEN they work, a green pillar of light shall stand on the player for 1 s.
+- **USE-4** Heilkräuter shall fill all hearts, and a green pillar of light shall
+  stand on the player for 1 s.
 - **USE-5** Each of the four spell books shall raise its value for the rest of
   the run, every time one is read, up to the limits below. The two books
   that stage 2 had among the items are one-use items now, as in the original.
