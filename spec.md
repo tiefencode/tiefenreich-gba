@@ -439,8 +439,8 @@ comes filled.
 | Musikschachtel | the same as the Zauberkasten | original, without Luck |
 | Dreizüngige Schlange | a fan of three shots 45° apart, half the fire rate | original |
 | Hüpfball | shots bounce off walls and high obstacles at an angle up to 45° off by chance until their range ends; the orb is pressed flat for a moment at each bounce | original, without its limit of 80°; the flattening is new |
-| Geisterpfeil | shots pass through enemies and hit each once | original |
-| Kastanie | every sixth shot by chance does double damage | original, without Luck |
+| Geisterpfeil | shots pass through enemies, hit each once and are half transparent | original |
+| Kastanie | every sixth shot by chance is a chestnut and does double damage | original, without Luck and its larger hit area |
 
 | Value | Stage 2 | Source |
 |---|---|---|

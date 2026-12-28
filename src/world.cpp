@@ -1354,6 +1354,7 @@ void World::_shoot(const Vec& from, const Vec& velocity, int lift)
             shot.velocity = stats.fans ? turned(velocity, (left - 1) * fan_angle) : velocity;
             shot.lift = lift;
             shot.damage = harder ? harder_factor * stats.damage : stats.damage;
+            shot.harder = harder;
         }
     }
 }
