@@ -1184,8 +1184,11 @@ static void test_the_screens_follow_the_start_button()
     run(game, 1);
     run(game, 1, "s");
     run(game, 1);
-    CHECK(game.choice == choice_continue);
-    run(game, 1, "d");
+    run(game, 1, "b");
+    CHECK(game.screen == Screen::playing);
+    run(game, 1);
+    run(game, 1, "s");
+    run(game, 1);
     CHECK(game.choice == choice_reset);
     run(game, 1);
     run(game, 1, "d");
@@ -1403,6 +1406,7 @@ static void test_confirming_the_pause_does_not_set_the_staff()
     CHECK(game.screen == Screen::paused);
     run(game, 5, "a");
     CHECK(game.screen == Screen::playing);
+    run(game, 2 * fade_frames, "a");
     CHECK(game.world.staffs_held() == 1);
     run(game, 1);
     run(game, 1, "a");

@@ -2843,10 +2843,11 @@ void Game::step(const Input& input)
         break;
 
     case Screen::paused:
+    {
         if((input.up && ! _last.up) || (input.down && ! _last.down))
         {
             const bool in_debug = choice >= choice_boss;
-            const int first = in_debug ? choice_boss : choice_continue;
+            const int first = in_debug ? choice_boss : choice_reset;
             const int last = in_debug ? choice_back : debug_menu ? choice_debug : choice_language;
             choice = input.up ? (choice == first ? last : choice - 1) : choice == last ? first : choice + 1;
             events = event_menu;
@@ -2860,44 +2861,47 @@ void Game::step(const Input& input)
             events = event_menu;
         }
 
-        if(choice >= choice_boss && ((input.shoot && ! _last.shoot) || (choice == choice_back && confirm && ! start)))
+        const bool back = input.shoot && ! _last.shoot;
+        const bool resumes = start || back;
+
+        if(choice >= choice_boss && (back || (choice == choice_back && confirm && ! start)))
         {
             choice = choice_debug;
             events = event_menu;
             break;
         }
 
-        if(! confirm)
+        if(! confirm && ! back)
         {
             break;
         }
 
         events = event_menu;
 
-        if(! start && choice == choice_title)
+        if(! resumes && choice == choice_title)
         {
             screen = Screen::title;
             break;
         }
 
-        if(! start && choice == choice_language)
+        if(! resumes && choice == choice_language)
         {
             english = ! english;
             break;
         }
 
-        if(! start && choice == choice_debug)
+        if(! resumes && choice == choice_debug)
         {
             choice = choice_boss;
             chosen_level = world.level;
             break;
         }
 
-        if(! start && choice == choice_reset)
+        if(! resumes && choice == choice_reset)
         {
             world.reset_room();
         }
-        else if(debug_menu && ! start && choice >= choice_boss)
+        else if(debug_menu && ! resumes && choice >= choice_boss)
         {
             if(choice == choice_boss)
             {
@@ -2922,6 +2926,7 @@ void Game::step(const Input& input)
         world.release_buttons();
         screen = Screen::playing;
         break;
+    }
 
     case Screen::ending:
         if(start)
