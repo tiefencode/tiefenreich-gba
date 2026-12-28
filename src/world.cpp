@@ -2900,7 +2900,7 @@ void Game::step(const Input& input)
         {
             const bool in_debug = choice >= choice_boss;
             const int first = in_debug ? choice_boss : choice_continue;
-            const int last = in_debug ? choice_back : debug_menu ? choice_debug : choice_title;
+            const int last = in_debug ? choice_back : debug_menu ? choice_debug : choice_language;
             choice = input.up ? (choice == first ? last : choice - 1) : choice == last ? first : choice + 1;
             events = event_menu;
         }
@@ -2930,6 +2930,12 @@ void Game::step(const Input& input)
         if(! start && choice == choice_title)
         {
             screen = Screen::title;
+            break;
+        }
+
+        if(! start && choice == choice_language)
+        {
+            english = ! english;
             break;
         }
 

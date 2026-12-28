@@ -75,4 +75,5 @@ unless the developer has reworked a file by hand; the script then skips it.
 
 ## Language
 
-- Code, docs and commits in English, chat and the game's texts in German.
+- Code, docs and commits in English, chat in German, the game's texts in German
+  and English.
