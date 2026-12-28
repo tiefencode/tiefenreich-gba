@@ -49,8 +49,8 @@ A native GBA demake for a physical small run of 10 to 25 cartridges.
 
 - **DEBUG-1** The pause of every build but the cartridge's shall lead to a debug
   menu with four commands: boss room, kill all enemies, choose a floor, choose an
-  item. Each closes the pause and does nothing while the screen fades or the
-  player dies. Its last entry and B lead back to the pause.
+  item, and a switch (DEBUG-7). Each command closes the pause and does nothing
+  while the screen fades or the player dies. The menu's last entry and B lead back to the pause.
 - **DEBUG-2** The boss room shall be entered as through its door, also from the
   well.
 - **DEBUG-3** Killing all enemies shall end the room's fight as if won: those
@@ -61,6 +61,8 @@ A native GBA demake for a physical small run of 10 to 25 cartridges.
   chosen with left and right, and laid down in the middle of the room or on the
   free place nearest to it, not in the well. An item replaces one
   that lies in the room.
+- **DEBUG-7** The switch shall show whether the player is invincible, who then
+  loses no hearts. It stays as set until the console is switched off.
 - **DEBUG-6** `make cartridge` shall build `tiefenreich-gba-cartridge.gba`
   without the debug menu.
 
@@ -196,7 +198,7 @@ Lengths and speeds are GBA pixels. "New" has no counterpart in the original.
 
 | Value | Stage 1 | Source |
 |---|---|---|
-| Enemies in rooms 01, 02, 03, 04, 05, 06, 07 | 2, 2, 2, 3, 2, 2, 3 | fewer than the original's 5 in rooms 04 and 07 and 3 in rooms 05 and 06, as playing is harder with the GBA's buttons; room 01 new |
+| Enemies in the Depths' rooms 01, 02, 03, 04, 05, 06, 07 | 2, 2, 2, 3, 2, 2, 3 | fewer than the original's 5 in rooms 04 and 07 and 3 in rooms 05 and 06, as playing is harder with the GBA's buttons; room 01 new |
 | Time between two entering enemies | 0.6 s | original |
 | Player and staff damage, fire rate | 3.5, 2 shots per s | original |
 | Sword damage, pace, reach | 3.5, one strike in 1.5 s, 22 px | original |
@@ -287,8 +289,8 @@ effects; enemy sizes.
 
 ### 2a: Chests and keys
 
-- **CHEST-1** Every room 03 and 07 shall hold a chest, half of them locked by
-  chance. Chests do not move.
+- **CHEST-1** Every room 03 and 07 of the Depths shall hold a chest, half of them
+  locked by chance. Chests do not move.
 - **CHEST-2** An open chest shall open on touch, a locked one on touch with a
   key, which is spent.
 - **CHEST-3** The contents shall land in front of the chest, and an opened
@@ -627,18 +629,19 @@ troll's cauldron, coloured bosses, the blocked door on arrival.
 - **LEVEL-8** WHEN the player dies, a new run shall start in the Depths without
   items, as SCREEN-3 and ITEM-7 say.
 - **LEVEL-9** Lasting items shall lie only in item rooms, so a run has eight of
-  the 12.
+  the 13.
 - **LEVEL-10** The exit of the last floor built shall lead to the ending.
 
 ### Mood
 
 - **MOOD-1** In the Depths, a drop shall fall to a random spot of the floor
-  every 1 to 3 s and end in a small splash, without a sound.
+  1 to 3 s after the last one and end in a small splash, without a sound.
 - **MOOD-2** In the Zisterne, shallow water shall cover the floor, half
   transparent, a little up the walls, still with a few wandering streaks of
-  light. It is clearly bluer than the stone, with a bright line along the walls.
-  Figures and obstacles stand in it with their lowest 8 px, below a bright line,
-  and cast no shadow; shots and pickups are dry. It moves as the well's (WELL-6).
+  light. It is clearly bluer than the stone, with a bright line along the walls,
+  and runs into the doorways. Figures and obstacles stand in it with their lowest
+  8 px, a third of small ones, below a bright line, and cast no shadow; shots and
+  pickups are dry. It moves as the well's (WELL-6).
   Sheets already mixed with its colour show them, so no figure takes a second
   sprite as in the well.
 - **MOOD-3** In the Krypta, two cages shall hang still on the upper wall, part

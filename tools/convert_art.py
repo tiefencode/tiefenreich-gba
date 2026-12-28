@@ -290,8 +290,12 @@ def noise(generator, cells):
 
 WELL_WATER = (26, 46, 52), (78, 112, 118)          # still, and its streaks of light
 CISTERN_WATER = (20, 70, 96), (84, 142, 158)
-WATER_LINE = (88, 136, 150)                       # where the Zisterne's water meets walls, figures and obstacles
+WATER_LINE = (88, 136, 150)                       # where the Zisterne's water meets figures, obstacles and doors
 UNDER_WATER = (22, 54, 70)                         # its water over the floor, as it shows
+
+
+def under_water(pixel):
+    return tuple(round(c * 0.35 + w * 0.65) for c, w in zip(pixel, UNDER_WATER))
 
 
 def wet(frames, depth=8, follow=False):
@@ -311,7 +315,7 @@ def wet(frames, depth=8, follow=False):
                 continue
             for y in range(line, len(frame)):
                 if frame[y][x]:
-                    picture[y][x] = WATER_LINE if y == line else tuple(round(c * 0.35 + w * 0.65) for c, w in zip(frame[y][x], UNDER_WATER))
+                    picture[y][x] = WATER_LINE if y == line else under_water(frame[y][x])
                 elif y == line and any(frame[y][max(x - 2, 0):x + 3]):
                     picture[y][x] = WATER_LINE
         soaked.append(picture)
@@ -571,8 +575,11 @@ def main():
     for name, figure in figures.items():
         write_sprite(name, figure, (32, 32), palette)
         write_sprite(f"{name}_wet", wet(figure), (32, 32), palette)
+    # The water keeps its colour on them
+    dry = {min(palette, key=lambda c: distance(p, c)) for figure in figures.values() for p in histogram(p for f in figure for row in f for p in row)}
+    water = set(palette) - dry
     for name, tint in (("yellow", (1, 0.9, 0.25)), ("red", (0.85, 0.2, 0.2)), ("blue", (0.45, 0.6, 1))):
-        write_palette(f"enemy_{name}", [tuple(round(v * t) for v, t in zip(colour, tint)) for colour in palette])
+        write_palette(f"enemy_{name}", [colour if colour in water else tuple(round(v * t) for v, t in zip(colour, tint)) for colour in palette])
 
     boss = cells(half("bosses/slime_boss.png"), 64, 64)
     slimelet = [place(c, 32, 32) for c in cells(half("enemies/slimelet.png"), 20, 20)]
@@ -649,9 +656,13 @@ def main():
             write_sprite(f"{name}_wet", [place(soaked[name], width, 64)], (width, 64), palette)
 
     doors = [half(f"rooms/door_{state}.png") for state in ("closed", "locked", "open", "stairs")]
-    palette = shared_palette([doors])
-    write_sprite("door", [place(d, 64, 32, bottom=False) for d in doors], (64, 32), palette)
-    write_sprite("door_side", [place(turn(d), 32, 64, bottom=False) for d in doors], (32, 64), palette)
+    # The water runs into the doorway from where it ends at the upper wall
+    wet_doors = [[[p and (p if y < 11 else WATER_LINE if y == 11 else under_water(p)) for p in row]
+                  for y, row in enumerate(d)] for d in doors]
+    palette = shared_palette([doors, wet_doors])
+    for name, pictures in (("", doors), ("_wet", wet_doors)):
+        write_sprite(f"door{name}", [place(d, 64, 32, bottom=False) for d in pictures], (64, 32), palette)
+        write_sprite(f"door_side{name}", [place(turn(d), 32, 64, bottom=False) for d in pictures], (32, 64), palette)
 
     # In the order of game::Item
     items = {"feather": "wind_feather", "sneakers": "sneaker", "dried_meat": "dried_meat", "stew": "broth", "bread": "bread",

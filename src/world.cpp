@@ -836,13 +836,13 @@ int World::fade() const
     return _transition > fade_frames ? 2 * fade_frames - _transition + 1 : _transition;
 }
 
-// Frames to an enemy's next sound
 // From one attack of the boss to the next
 int World::_boss_pause()
 {
     return boss.kind == BossKind::rat ? rat_run_min + _random.draw(rat_run_max - rat_run_min + 1) : boss_attack_interval;
 }
 
+// Frames to an enemy's next sound
 int World::_pause(EnemyKind kind)
 {
     const int pause = idle_min_frames + _random.draw(idle_max_frames - idle_min_frames + 1);
@@ -2041,7 +2041,7 @@ bool World::_touch(const Rect& body, int damage)
 
 void World::_hurt_player(int damage)
 {
-    if(player.invulnerable || player.dead)
+    if(player.invulnerable || player.dead || invincible)
     {
         return;
     }
@@ -2950,6 +2950,12 @@ void Game::step(const Input& input)
         {
             choice = choice_boss;
             chosen_level = world.level;
+            break;
+        }
+
+        if(! resumes && choice == choice_invincible)
+        {
+            world.invincible = ! world.invincible;
             break;
         }
 

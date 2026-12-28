@@ -46,6 +46,8 @@
 #include "bn_sprite_items_column_base_wet.h"
 #include "bn_sprite_items_column_stump_wet.h"
 #include "bn_sprite_items_crate_wet.h"
+#include "bn_sprite_items_door_wet.h"
+#include "bn_sprite_items_door_side_wet.h"
 #include "bn_sprite_items_mage_wet.h"
 #include "bn_sprite_items_pillar_cross_wet.h"
 #include "bn_sprite_items_pillar_vine_wet.h"
@@ -278,14 +280,13 @@ namespace
         const bn::sprite_item& boss;
         const bn::sprite_item& thrown;
         const char* name[2];                       // German, English
-        const char* won[2];
     };
 
     constexpr LevelLook level_looks[] = {
         { bn::regular_bg_items::room_depths, nullptr, bn::sprite_items::boss, bn::sprite_items::glob,
-          { "Die Tiefen", "The Depths" }, { "Der Schleim ist besiegt.", "The slime is defeated." } },
+          { "Die Tiefen", "The Depths" } },
         { bn::regular_bg_items::room_cistern, &bn::regular_bg_items::cistern_water, bn::sprite_items::rat,
-          bn::sprite_items::bag, { "Zisterne", "Cistern" }, { "Die Ratte ist besiegt.", "The rat is defeated." } },
+          bn::sprite_items::bag, { "Zisterne", "Cistern" } },
     };
     static_assert(sizeof(level_looks) / sizeof(level_looks[0]) == game::level_count);
 
@@ -586,7 +587,7 @@ void View::update(const game::Game& game)
     {
         _change_screen(game);
     }
-    else if(game.english != _english || game.choice != _choice || game.chosen_level != _chosen_level || game.chosen_item != _chosen_item)
+    else if(game.screen == game::Screen::paused && game.events)
     {
         _write(game);
     }
@@ -804,11 +805,12 @@ void View::_write_menu(const game::Game& game)
                 item_looks[look_of(find.kind, find.item)].name[0] : bn::string_view("Item wählen");
     const bn::string_view pause_lines[] = { _english ? "Reset room" : "Raum neu", _english ? "Restart" : "Neustart",
                                             _english ? "Deutsch" : "English", "Debug" };
-    const bn::string_view debug_lines[] = { "Bossraum", "Alle töten", floor, item, "Zurück" };
+    const bn::string_view debug_lines[] = { "Bossraum", "Alle töten",
+                                            game.world.invincible ? "Unverwundbar: an" : "Unverwundbar: aus", floor, item, "Zurück" };
     const bn::string_view restart_lines[] = { _english ? "Restart?" : "Neustart?", _english ? "No" : "Nein", _english ? "Yes" : "Ja" };
     const bool asks = ! debug && game.choice >= game::choice_no;
     const bn::string_view* lines = debug ? debug_lines : asks ? restart_lines : pause_lines;
-    const int count = debug ? 5 : asks || ! game::debug_menu ? 3 : 4;
+    const int count = debug ? 6 : asks || ! game::debug_menu ? 3 : 4;
     const int chosen = debug ? game.choice - game::choice_boss : asks ? game.choice - game::choice_no + 1 : game.choice;
     const int middle = debug ? 10 : -32;
     constexpr int gap = 6;
@@ -844,9 +846,6 @@ void View::_write_menu(const game::Game& game)
 void View::_write(const game::Game& game)
 {
     _english = game.english;
-    _choice = game.choice;
-    _chosen_level = game.chosen_level;
-    _chosen_item = game.chosen_item;
     _text_sprites.clear();
 
     switch(game.screen)
@@ -860,7 +859,7 @@ void View::_write(const game::Game& game)
         break;
 
     case game::Screen::ending:
-        _text.generate(0, -20, level_looks[game.world.level].won[_english], _text_sprites);
+        _text.generate(0, -20, _english ? "The rat is defeated." : "Die Ratte ist besiegt.", _text_sprites);
         _text.generate(0, 0, _english ? "You have escaped the depths." : "Du bist den Tiefen entkommen.", _text_sprites);
         _text.generate(0, 40, "START", _text_sprites);
         break;
@@ -1001,6 +1000,7 @@ void View::_draw_room(const game::World& world)
         stage.room = world.room;
         stage.level = world.level;
         stage.drop_age = -60;
+        stage.drop.set_visible(false);
         const bool flooded = _water.has_value();
 
         for(bn::sprite_ptr& sprite : stage.staffs)
@@ -1092,7 +1092,8 @@ void View::_draw_room(const game::World& world)
         const bool wave_door = side == world.wave_side && ! world.waiting && (world.wave_left || enemy_in_door);
         const int frame = wave_door || state == game::DoorState::open ? 2 : state == game::DoorState::exit ? 3 :
                           state == game::DoorState::locked ? 1 : 0;
-        show_frame(sprite, (i % 2 ? bn::sprite_items::door_side : bn::sprite_items::door), frame);
+        show_frame(sprite, i % 2 ? (_water ? bn::sprite_items::door_side_wet : bn::sprite_items::door_side) :
+                                   (_water ? bn::sprite_items::door_wet : bn::sprite_items::door), frame);
     }
 
     const game::Room& room = world.floor.rooms[world.room];
@@ -1138,7 +1139,6 @@ void View::_draw_drop(const game::World& world)
 
     if(world.level)
     {
-        stage.drop.set_visible(false);
         return;
     }
 

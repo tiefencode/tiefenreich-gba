@@ -175,6 +175,16 @@ static void test_the_rat_runs_and_stands_to_attack()
     CHECK(attacks > 15);
 }
 
+static void test_the_rat_is_no_faster_than_fast_enemies()
+{
+    World world = fight(BossKind::rat);
+    world.player.position = at(40, world.boss.position.y / unit);
+    const int before = world.boss.position.x;
+    run(world, 30);
+    CHECK(before - world.boss.position.x == 30 * rat_speed);
+    CHECK(rat_speed <= fast_speed);
+}
+
 static void test_every_attack_of_the_rat_has_its_size()
 {
     World world = fight(BossKind::rat, 5);
@@ -251,6 +261,7 @@ int main()
     test_a_death_leads_back_to_the_first_floor();
     test_crystals_are_rarer_on_the_later_floors();
     test_the_rat_runs_and_stands_to_attack();
+    test_the_rat_is_no_faster_than_fast_enemies();
     test_every_attack_of_the_rat_has_its_size();
     test_ratlings_go_with_the_rat();
     return report();

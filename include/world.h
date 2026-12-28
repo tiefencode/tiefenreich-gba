@@ -346,6 +346,7 @@ public:
     bool in_well = false;
     int room;
     bool finished;                                 // left through the exit
+    bool invincible = false;                       // switched in the debug menu, also for the next runs
     Side wave_side;
     int wave_left;
     bool waiting = false;                          // the wave, until the countdown is over
@@ -399,10 +400,10 @@ private:
     [[nodiscard]] int _boss_pause();
     void _track_direction(Side direction, bool held);
     void _step_transition();
+    void _leave_well();
     void _return_to_well();
     [[nodiscard]] bool _leads_to_well(Side side) const;
     void _enter_floor(int next);
-    void _leave_well();
     void _step_player(const Input& input);
     void _step_staffs(const Input& input);
     void _set_staff();
@@ -464,7 +465,7 @@ constexpr bool debug_menu = true;
 // What the pause offers, in its order, then the question before a restart and the debug menu
 enum PauseChoice { choice_reset, choice_restart, choice_language, choice_debug,
                    choice_no, choice_yes,
-                   choice_boss, choice_kill, choice_floor, choice_item, choice_back };
+                   choice_boss, choice_kill, choice_invincible, choice_floor, choice_item, choice_back };
 
 enum class Screen : unsigned char { title, playing, paused, ending, story };
 

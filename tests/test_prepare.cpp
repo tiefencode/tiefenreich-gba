@@ -749,6 +749,29 @@ static void test_the_debug_menu_kills_all_enemies()
     }
 }
 
+static void test_the_debug_menu_makes_invincible()
+{
+    static Game game;
+    run(game, 1, "s");
+    run(game, fade_frames);
+    for(bool on : { true, false })
+    {
+        run(game, 1);
+        run(game, 1, "s");
+        confirm(game, choice_debug);
+        confirm(game, choice_invincible - choice_boss);
+        CHECK(game.screen == Screen::paused && game.choice == choice_invincible && game.world.invincible == on);
+        run(game, 1);
+        run(game, 1, "s");
+        game.world.start(1);
+        run(game, 1);
+        const int before = game.world.player.half_hearts;
+        put_zombie(game.world, game.world.player.position);
+        run(game, 2);
+        CHECK((game.world.player.half_hearts == before) == on);
+    }
+}
+
 static void test_the_debug_menu_leads_to_every_floor()
 {
     static Game game;
@@ -770,7 +793,7 @@ static void test_the_debug_menu_leads_to_every_floor()
         run(game, 1, "s");
         confirm(game, choice_debug);
         CHECK(game.chosen_level == before);
-        for(int j = 0; j < 2; ++j) { run(game, 1); run(game, 1, "d"); }
+        for(int j = 0; j < 3; ++j) { run(game, 1); run(game, 1, "d"); }
         // Both ways lead around the ends
         const bool right = i % 3;
         const int steps = (right ? level - before + level_count : before - level + level_count) % level_count;
@@ -791,7 +814,7 @@ static void open_items(Game& game)
     run(game, 1);
     run(game, 1, "s");
     confirm(game, choice_debug);
-    for(int i = 0; i < 3; ++i) { run(game, 1); run(game, 1, "d"); }
+    for(int i = 0; i < 4; ++i) { run(game, 1); run(game, 1, "d"); }
     CHECK(game.choice == choice_item);
 }
 
@@ -927,6 +950,7 @@ int main()
 {
     test_the_debug_menu_leads_to_the_boss();
     test_the_debug_menu_kills_all_enemies();
+    test_the_debug_menu_makes_invincible();
     test_the_debug_menu_leads_to_every_floor();
     test_a_one_use_item_laid_down_leaves_the_item();
     test_the_debug_menu_leads_back_to_the_pause();
