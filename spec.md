@@ -670,7 +670,8 @@ troll's cauldron, coloured bosses, the blocked door on arrival.
 - **MOOD-1** In the Depths, a drop shall fall to a random spot of the floor
   1 to 3 s after the last one and end in a small splash, without a sound.
 - **MOOD-2** In the Zisterne, shallow water shall cover the floor, half
-  transparent, 6 px up the upper wall, still with a few wandering streaks of light. It
+  transparent, 6 px up every wall and door, still with a few wandering streaks
+  of light, wider than the well's and fading behind. It
   is clearly bluer than the stone, with a bright line along the walls, and runs
   into the doorways. Figures and obstacles stand in it with their lowest
   8 px, a third of small ones, below a bright line, and cast no shadow; shots and
