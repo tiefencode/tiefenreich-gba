@@ -301,45 +301,74 @@ def resize(image, width, height):
     return result
 
 
+def seen(colour):
+    """The colour in CIELAB, where equal distances look equally different, also in dark pictures."""
+    r, g, b = (v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in (c / 255 for c in colour))
+    x, y, z = (t ** (1 / 3) if t > 0.008856 else 7.787 * t + 16 / 116
+               for t in ((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047, 0.2126 * r + 0.7152 * g + 0.0722 * b,
+                         (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883))
+    return 116 * y - 16, 500 * (x - y), 200 * (y - z)
+
+
 def write_background(name, picture, map_width, map_height=256):
     """Centre a picture in a map of the given size, 15 colours per tile from 8 palettes."""
     left, top = (map_width - len(picture[0])) // 2, (map_height - len(picture)) // 2
     full = [[(0, 0, 0)] * map_width for _ in range(map_height)]
     paste(full, picture, left, top)
-    full = [[gba(p) for p in row] for row in full]
     tiles = {}
     for ty in range(map_height // 8):
         for tx in range(map_width // 8):
             tiles[tx, ty] = histogram(full[ty * 8 + y][tx * 8 + x] for y in range(8) for x in range(8))
     used = [t for t in tiles if len(tiles[t]) > 1 or (0, 0, 0) not in tiles[t]]
+    looks = {c: seen(c) for t in used for c in tiles[t]}
 
     def mean(counts):
         total = sum(counts.values())
         return tuple(sum(c[i] * n for c, n in counts.items()) / total for i in range(3))
 
+    def nearest(counts, palette):
+        """For each colour its place in the palette and how far off that looks."""
+        entries = [(*seen(p), i) for i, p in enumerate(palette)]
+        result = {}
+        for c in counts:
+            l, a, b = looks[c]
+            off, i = min([((l - x) ** 2 + (a - y) ** 2 + (b - z) ** 2, i) for x, y, z, i in entries])
+            result[c] = i, off
+        return result
+
+    def fitted(counts, palette, shade):
+        """The palette moved to the means of its colours, unused and double places given to the worst shown colours."""
+        for _ in range(3):
+            groups = [{} for _ in palette]
+            for c, (i, _) in nearest(counts, palette).items():
+                groups[i][c] = counts[c]
+            palette = sorted({shade(mean(g)) for g in groups if g})
+            while len(palette) < 15:
+                gains = {c: counts[c] * off for c, (_, off) in nearest(counts, palette).items() if shade(c) not in palette}
+                if not gains:
+                    break
+                palette.append(shade(max(gains, key=gains.get)))
+        return palette
+
     centres = quantise(histogram(tuple(round(v) for v in mean(tiles[t])) for t in used), 8)
     groups = {t: min(range(len(centres)), key=lambda i: distance(mean(tiles[t]), centres[i])) for t in used}
-    for _ in range(4):
-        palettes = []
-        for g in range(len(centres)):
+    palettes = [[(0, 0, 0)] for _ in centres]
+    # The hardware's shades come last, as they are too coarse to move in small steps
+    for shade in [tuple] * 10 + [gba] * 2:
+        for g in range(len(palettes)):
             counts = {}
             for t in used:
                 if groups[t] == g:
                     for c, n in tiles[t].items():
                         counts[c] = counts.get(c, 0) + n
-            palettes.append(quantise(counts, 15, 4) if counts else [(0, 0, 0)])
-        for t in used:
-            groups[t] = min(range(len(palettes)), key=lambda g: sum(
-                n * min(distance(c, p) for p in palettes[g]) for c, n in tiles[t].items()))
+            palettes[g] = fitted(counts, palettes[g], shade) if counts else [(0, 0, 0)]
+        places = [nearest(looks, p) for p in palettes]
+        groups = {t: min(range(len(palettes)), key=lambda g: sum(n * places[g][c][1] for c, n in tiles[t].items())) for t in used}
     indices = [[0] * map_width for _ in range(map_height)]
-    for (tx, ty), counts in tiles.items():
-        if (tx, ty) not in groups:
-            continue
-        g = groups[tx, ty]
-        nearest = {c: g * 16 + 1 + min(range(len(palettes[g])), key=lambda i: distance(c, palettes[g][i])) for c in counts}
-        for y in range(8):
-            for x in range(8):
-                indices[ty * 8 + y][tx * 8 + x] = nearest[full[ty * 8 + y][tx * 8 + x]]
+    for (tx, ty), g in groups.items():
+        for y in range(ty * 8, ty * 8 + 8):
+            for x in range(tx * 8, tx * 8 + 8):
+                indices[y][x] = g * 16 + 1 + places[g][full[y][x]][0]
     table = []
     for p in palettes:
         table += ([(0, 0, 0)] + p + [(0, 0, 0)] * 16)[:16]
