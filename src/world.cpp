@@ -50,6 +50,7 @@ namespace
     constexpr int package_heart = 91;
     constexpr int carrier = 60;                    // of a wave's colour
 
+    constexpr unsigned every_item = (1u << item_count) - 1;
     constexpr unsigned char unreachable = 255;
 
     constexpr short quarter_sine[] = { 0, 25, 50, 74, 98, 121, 142, 162, 181, 198, 213, 226, 237, 245, 251, 255, 256 };
@@ -1653,6 +1654,11 @@ void World::_check_cleared()
     if(floor.rooms[room].layout == boss_layout)
     {
         events |= event_exit_appears;
+
+        if(_drawn != every_item)
+        {
+            _put_item(_drop(PickupKind::item, door_x, door_y));
+        }
         return;
     }
 
@@ -1678,7 +1684,7 @@ PickupKind World::_draw_use()
 // Nothing once all items were drawn
 void World::_put_item(Pickup& pickup)
 {
-    pickup.kind = _drawn == (1u << item_count) - 1 ? PickupKind::none : PickupKind::item;
+    pickup.kind = _drawn == every_item ? PickupKind::none : PickupKind::item;
 
     if(pickup.kind == PickupKind::item)
     {

@@ -115,6 +115,51 @@ static void test_a_run_offers_two_different_items_on_every_floor()
     }
 }
 
+static void test_every_boss_leaves_an_item()
+{
+    for(int kind = 0; kind < level_count; ++kind)
+    {
+        unsigned seen = 0;
+        for(unsigned seed = 1; seed <= 200; ++seed)
+        {
+            World world = fight(BossKind(kind), seed);
+            run(world, 5);
+            // Where the item would lie
+            world.player.position = at(160, 90);
+            world.kill_all();
+            CHECK(world.floor.rooms[0].cleared && (world.events & event_item_drops));
+            const Pickup* item = nullptr;
+            for(const Pickup& pickup : world.floor.rooms[0].loot)
+            {
+                CHECK(pickup.kind == PickupKind::none || (pickup.kind == PickupKind::item && ! item));
+                item = pickup.kind == PickupKind::item ? &pickup : item;
+            }
+            CHECK(item);
+            if(! item) continue;
+            const int x = item->position.x / unit - 160;
+            const int y = item->position.y / unit - 90;
+            CHECK(x * x + y * y < 40 * 40);
+            seen |= bit(item->item);
+            run(world, 10);
+            CHECK(! world.items);
+            world.player.position = item->position;
+            run(world, 1);
+            CHECK(world.items == bit(world.found) && world.found_left);
+        }
+        CHECK(seen == (1u << item_count) - 1);
+    }
+}
+
+static void test_a_boss_leaves_nothing_once_every_item_was_drawn()
+{
+    World world = fight(BossKind::slime);
+    for(int i = 0; i < item_count; ++i) world.lay_down({ PickupKind::item, Item(i) });
+    for(Pickup& pickup : world.floor.rooms[0].loot) pickup.kind = PickupKind::none;
+    world.kill_all();
+    CHECK(world.floor.rooms[0].cleared && ! (world.events & event_item_drops));
+    for(const Pickup& pickup : world.floor.rooms[0].loot) CHECK(pickup.kind == PickupKind::none);
+}
+
 static void test_a_death_leads_back_to_the_first_floor()
 {
     World world = on_level(level_count - 1);
@@ -526,6 +571,8 @@ int main()
     test_the_player_keeps_everything_on_the_way_up();
     test_the_name_of_a_floor_shows_for_a_while();
     test_a_run_offers_two_different_items_on_every_floor();
+    test_every_boss_leaves_an_item();
+    test_a_boss_leaves_nothing_once_every_item_was_drawn();
     test_a_death_leads_back_to_the_first_floor();
     test_crystals_are_rarer_on_the_later_floors();
     test_the_rat_runs_and_stands_to_attack();
