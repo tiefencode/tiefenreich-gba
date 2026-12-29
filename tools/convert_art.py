@@ -182,7 +182,7 @@ def gba(colour):
     return tuple(min(31, round(c / 255 * 31)) * 255 // 31 for c in colour)
 
 
-def quantise(counts, size, rounds=8):
+def quantise(counts, size, rounds=8, shade=gba):
     """Pick up to size colours for a {colour: count} histogram: median cut, then k-means."""
     boxes = [list(counts)]
     while len(boxes) < size:
@@ -211,7 +211,7 @@ def quantise(counts, size, rounds=8):
                 g[i] += c[i] * n
             g[3] += n
         palette = [tuple(g[i] / g[3] for i in range(3)) if g[3] else p for g, p in zip(groups, palette)]
-    return sorted({gba(c) for c in palette}, key=sum)
+    return sorted({shade(c) for c in palette}, key=sum)
 
 
 def histogram(pixels):
@@ -365,7 +365,7 @@ def write_background(name, picture, map_width, map_height=256):
                 palette.append(shade(max(gains, key=gains.get)))
         return palette
 
-    centres = quantise(histogram(tuple(round(v) for v in mean(tiles[t])) for t in used), 8)
+    centres = quantise(histogram(tuple(round(v) for v in mean(tiles[t])) for t in used), 8, shade=tuple)
     groups = {t: min(range(len(centres)), key=lambda i: distance(mean(tiles[t]), centres[i])) for t in used}
     palettes = [[(0, 0, 0)] for _ in centres]
     # The hardware's shades come last, as they are too coarse to move in small steps
