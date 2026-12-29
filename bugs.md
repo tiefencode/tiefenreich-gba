@@ -8,3 +8,5 @@ P1 crash or run cannot be finished, P2 wrong behaviour, P3 cosmetic.
 - **P3 (2026-12-28, once each in three of four scripted runs):** the picture
   stands still for one frame as the long name of a spell book appears in the
   middle of a fight full of shots: 112 to 117 % load.
+- **P3 (2026-12-29):** `demos/effects` no longer builds: it uses the picture
+  `room` of the game, which was renamed.
