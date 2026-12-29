@@ -310,11 +310,26 @@ def seen(colour):
     return 116 * y - 16, 500 * (x - y), 200 * (y - z)
 
 
-def write_background(name, picture, map_width, map_height=256):
-    """Centre a picture in a map of the given size, 15 colours per tile from 8 palettes."""
+def centre(picture, map_width, map_height):
     left, top = (map_width - len(picture[0])) // 2, (map_height - len(picture)) // 2
     full = [[(0, 0, 0)] * map_width for _ in range(map_height)]
     paste(full, picture, left, top)
+    return full
+
+
+def write_still(name, picture, map_height=256):
+    """Centre a picture in a map 256 px wide, 255 colours for any pixel: twice the video memory, so nothing lies over it."""
+    full = [[gba(p) for p in row] for row in centre(picture, 256, map_height)]
+    counts = histogram(p for row in full for p in row)
+    palette = quantise(counts, 255)
+    nearest = {c: 1 + min(range(len(palette)), key=lambda i: distance(c, palette[i])) for c in counts}
+    write_bmp(OUT / f"{name}.bmp", [[nearest[p] for p in row] for row in full], ([(0, 0, 0)] + palette + [(0, 0, 0)] * 256)[:256])
+    (OUT / f"{name}.json").write_text(json.dumps({"type": "regular_bg", "bpp_mode": "bpp_8"}, indent=4) + "\n")
+
+
+def write_background(name, picture, map_width, map_height=256):
+    """Centre a picture in a map of the given size, 15 colours per tile from 8 palettes."""
+    full = centre(picture, map_width, map_height)
     tiles = {}
     for ty in range(map_height // 8):
         for tx in range(map_width // 8):
@@ -859,13 +874,13 @@ def main():
     title = solid(resize(read_png(assets / "ui/title_background.png"), 284, 160))
     title = [row[22:262] for row in title]
     paste(title, resize(read_png(assets / "ui/title.png"), 216, 72), 12, 2)
-    write_background("title", title, 256)
+    write_still("title", title)
     for name in ("forest", "ruins"):
         picture = solid(resize(read_png(assets / f"ui/story/{name}.png"), 284, 160))
-        write_background(f"story_{name}", [row[22:262] for row in picture], 256)
+        write_still(f"story_{name}", [row[22:262] for row in picture])
     # Larger than the screen, so its shaking shows no edge
     picture = solid(resize(read_png(assets / "ui/story/collapse.png"), 302, 170))
-    write_background("story_collapse", [row[23:279] for row in picture], 256)
+    write_still("story_collapse", [row[23:279] for row in picture])
     write_background("well", solid(halve(read_png(assets / "rooms/well/background.png"))), 512)
     write_water("cistern_water", lambda x, y: 18 <= x < 302 and 16 <= y < 159, CISTERN_WATER, (170, 200, 206))
     write_light("light", (160, 248, 112))
@@ -874,10 +889,10 @@ def main():
     shaft = solid(resize(read_png(assets / "ui/story/shaft.png"), 192, 576))[:304]
     while len(shaft) < 464:
         shaft.append(shaft[-96])
-    write_background("story_shaft", shaft + [[(0, 0, 0)] * 192] * 48, 256, 512)
+    write_still("story_shaft", shaft + [[(0, 0, 0)] * 192] * 48, 512)
     write_sprite("falling_figure", [place(half("ui/story/falling_figure.png"), 64, 64, bottom=False)], (64, 64))
     court = solid(halve(read_png(assets / "rooms/surface/background.png")))
-    write_background("ending", [row[40:280] for row in court[10:170]], 256)
+    write_still("ending", [row[40:280] for row in court[10:170]])
 
 
 if __name__ == "__main__":
