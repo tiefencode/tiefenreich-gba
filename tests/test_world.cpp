@@ -39,17 +39,33 @@ static void test_a_diagonal_walk_moves_both_axes_in_the_same_frames()
     }
 }
 
+static void test_a_diagonal_walk_along_a_wall_is_as_fast_beside_as_below_it()
+{
+    const auto way = [](const Vec& from, bool upright)
+    {
+        World world = arena();
+        world.player.position = from;
+        run(world, 10, "rd");
+        const Vec start = world.player.position;
+        run(world, 20, "rd");
+        return upright ? world.player.position.y - start.y : world.player.position.x - start.x;
+    };
+    const int beside = way({ (playfield.x + playfield.w - player_half_width) * unit + 77, 40 * unit + 130 }, true);
+    const int below = way({ 60 * unit + 77, (playfield.y + playfield.h - player_half_height) * unit + 130 }, false);
+    CHECK(below > 0);
+    CHECK(std::abs(beside - below) < unit);
+}
+
 static void test_the_player_glides_around_a_corner_it_hardly_touches()
 {
-    // The way through the upper door is 9 px to each side, the player 6
-    for(int aside : { -9, -5, 5, 9, -10, 10 })
+    for(int aside : { -door_half_width, -door_half_width / 2, door_half_width / 2, door_half_width, -door_half_width - 1, door_half_width + 1 })
     {
         World world = around(start_layout);
         world.enter(0, Side::down);
         world.floor.rooms[0].cleared = true;
         world.player.position = at(160 + aside, 40);
         const bool through = run_until(world, 60, "u", [&]{ return world.room != 0 || world.fade(); });
-        CHECK(through == (std::abs(aside) < 10));
+        CHECK(through == (std::abs(aside) <= door_half_width));
     }
 }
 
@@ -82,6 +98,20 @@ static void test_a_hit_throws_the_player_back()
     run(other, player_knockback_frames);
     CHECK(other.player.position.x > before);
     CHECK(other.is_free(body_at(other.player.position, player_half_width, player_half_height)));
+}
+
+static void test_a_room_entered_anew_ends_the_throw()
+{
+    World world = arena();
+    world.enter(0, Side::left);
+    const Vec arrival = world.player.position;
+    world.boss = Boss();
+    world.player.position = at(100, 90);
+    put_zombie(world, { world.player.position.x + 10 * unit, world.player.position.y });
+    CHECK(run_until(world, 60, "", [&]{ return world.player.hurt > 0; }));
+    world.reset_room();
+    run(world, 3 * fade_frames);
+    CHECK(world.player.position.x == arrival.x && world.player.position.y == arrival.y);
 }
 
 static void test_the_walk_starts_with_its_first_step_and_follows_the_speed()
@@ -1683,8 +1713,10 @@ int main()
 {
     test_player_walks_and_keeps_the_facing_while_its_direction_is_held();
     test_a_diagonal_walk_moves_both_axes_in_the_same_frames();
+    test_a_diagonal_walk_along_a_wall_is_as_fast_beside_as_below_it();
     test_the_player_glides_around_a_corner_it_hardly_touches();
     test_a_hit_throws_the_player_back();
+    test_a_room_entered_anew_ends_the_throw();
     test_the_walk_starts_with_its_first_step_and_follows_the_speed();
     test_player_stays_inside_every_room();
     test_holding_shoot_fixes_the_direction_and_keeps_the_rate();

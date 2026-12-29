@@ -559,7 +559,6 @@ void World::_revive()
 {
     items &= ~bit(Item::ferry_coin);
     player.dead = 0;
-    player.knockback = 0;
     player.half_hearts = stats.half_hearts;
     _enter_first_room();
     _transition = fade_frames;
@@ -639,6 +638,7 @@ void World::enter(int new_room, Side side)
     _arrived = side;
     _arrival = inside_door(side);
     player.position = _arrival;
+    player.knockback = 0;
     wave_left = 0;
     wave_side = side;
     _wave_timer = spawn_interval;
@@ -1201,7 +1201,7 @@ bool World::_push(int x, int y, const Vec& size)
     return against;
 }
 
-// The step aside of a player who is stopped by less than half the body
+// The step aside of a player who is stopped by at most half the body
 Vec World::_around_corner(int x, int y, const Vec& size) const
 {
     for(int aside = 1; aside <= (y ? size.x : size.y); ++aside)
@@ -1210,8 +1210,8 @@ Vec World::_around_corner(int x, int y, const Vec& size) const
         {
             const Vec beside = { player.position.x + (y ? side * aside * unit : 0), player.position.y + (x ? side * aside * unit : 0) };
 
-            if(is_free(body_at(beside, size.x, size.y)) &&
-                    is_free(body_at({ beside.x + x * stats.speed, beside.y + y * stats.speed }, size.x, size.y)))
+            if(is_free(body_at({ beside.x + x * stats.speed, beside.y + y * stats.speed }, size.x, size.y)) &&
+                    is_free(body_at(beside, size.x, size.y)))
             {
                 const int step = side * std::min(stats.speed, aside * unit);
                 return { y ? step : 0, x ? step : 0 };
@@ -1248,8 +1248,11 @@ void World::_step_player(const Input& input)
     else if(x && y)
     {
         // Both axes cross into the next pixel in the same frame, or the figure would walk in stairs
-        const int part = player.position.x & (unit - 1);
-        player.position.y = (player.position.y & ~(unit - 1)) | (x == y ? part : unit - 1 - part);
+        if(is_free(body_at({ player.position.x + movement.x, player.position.y }, size.x, size.y)))
+        {
+            const int part = player.position.x & (unit - 1);
+            player.position.y = (player.position.y & ~(unit - 1)) | (x == y ? part : unit - 1 - part);
+        }
     }
     else if(! pushes && (x || y) && ! is_free(body_at({ player.position.x + movement.x, player.position.y + movement.y }, size.x, size.y)))
     {
