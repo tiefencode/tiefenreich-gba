@@ -1691,6 +1691,30 @@ static void test_the_boss_burns_and_can_die_of_it()
     CHECK(world.boss.state == BossState::dying);
 }
 
+static void test_a_boss_does_not_burn_to_death_in_the_air()
+{
+    World world = arena();
+    Boss& boss = world.boss;
+    boss.kind = BossKind::spider;
+    boss.state = BossState::fighting;
+    boss.position = at(200, 86);
+    boss.hit_points = 1;
+    boss.clock = 1000;
+    boss.attack = BossAttack::leap;
+    boss.attacking = leap_frames;
+    boss.burning = { burn_frames, burn_beat - 40 };
+    bool flew = false;
+    for(int i = 0; i < leap_frames + burn_beat && boss.state == BossState::fighting; ++i)
+    {
+        world.player.half_hearts = 6;
+        flew |= boss.height() > 0;
+        const bool high = boss.height() > 0;
+        run(world, 1);
+        CHECK(! (high && boss.state == BossState::dying));
+    }
+    CHECK(flew && boss.state == BossState::dying);
+}
+
 static void test_the_fire_beetle_makes_shots_and_the_sword_ignite()
 {
     for(unsigned items : { 0u, bit(Item::fire_beetle) })
@@ -1717,6 +1741,23 @@ static void test_the_fire_beetle_makes_shots_and_the_sword_ignite()
         boss.player.facing = Side::right;
         CHECK(run_until(boss, 120, "b", [&] { return boss.boss.hit_points < 1000; }));
         CHECK((boss.boss.burning.left > 0) == (items != 0));
+
+        // The sword against the boss, then a staff's shot with the player idle
+        World near = boss;
+        near.boss.burning = {};
+        near.boss.hit_points = 1000;
+        near.staffs[0] = { true, at(30, 30), staff_half_hearts, 0, 0, 0 };
+        for(Shot& shot : near.shots) shot = Shot();
+        near.player.position = at(150, 95);
+        near.player.since_swing = swing_interval;
+        run(near, 1, "b");
+        CHECK(near.boss.hit_points < 1000 && (near.boss.burning.left > 0) == (items != 0));
+
+        World staff = with(items);
+        staff.staffs[0] = { true, at(200, 90), staff_half_hearts, 0, 0, 0 };
+        put_zombie(staff, at(250, 90)).hit_points = 1000;
+        CHECK(run_until(staff, 120, "", [&] { return staff.enemies[0].hit_points < 1000; }));
+        CHECK((staff.enemies[0].burning.left > 0) == (items != 0));
     }
 }
 
@@ -1830,6 +1871,7 @@ int main()
     test_an_enemy_can_burn_to_death();
     test_the_one_after_a_blue_enemy_does_not_burn();
     test_the_boss_burns_and_can_die_of_it();
+    test_a_boss_does_not_burn_to_death_in_the_air();
     test_the_fire_beetle_makes_shots_and_the_sword_ignite();
     test_friends_do_not_ignite();
     test_the_cross_ignites_everybody_in_the_room();

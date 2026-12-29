@@ -579,7 +579,7 @@ accepted on its own:
 
 - **3a, story:** three still pictures, the fall, and the well as the room a run
   starts in.
-- **3b, one-use items:** six items on R, after the changes to the waves.
+- **3b, one-use items:** seven items on R, after the changes to the waves.
 - **3c, English texts:** last, so the texts of 3b are included.
 
 Left out on purpose: the camera moves over the original's pictures, crystal
@@ -833,7 +833,9 @@ and any other effect beside the flashing.
   colour for a moment, in its light and dark shades. Red and green never show in
   the same frame, so both together need one sprite palette.
 - **STATUS-3** The damage of a beat shall push nobody. An enemy or boss can die
-  of it as of a shot.
+  of it as of a shot. WHILE a boss is in the air it still flashes, but its burning
+  waits, as no shot hurts it there. The original's boss burns on and dies as it
+  lands.
 - **STATUS-4** WHILE the player is poisoned, each beat shall cost half a heart,
   make the player invulnerable as a hit does, and can kill. A beat that falls
   into invulnerability waits until that ends.

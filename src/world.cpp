@@ -2614,7 +2614,7 @@ void World::_step_boss()
         --boss.flash;
     }
 
-    if(boss.state == BossState::fighting && hurts(boss.burning, burn_beat))
+    if(_boss_on_floor() && hurts(boss.burning, burn_beat))
     {
         _hurt_boss(burn_damage);
     }

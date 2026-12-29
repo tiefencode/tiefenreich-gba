@@ -923,6 +923,7 @@ def main():
     bag = [place(half("enemies/projectiles/plague_bag.png"), 32, 32, bottom=False)]
     (rat, ratling, bag), palette = settle([rat, ratling, bag], 11, "WD")
     palette += quantise(histogram(under_water(p) for f in rat for row in f[-12:] for p in row if p), 3) + [gba(WATER_LINE)]
+    palette.sort(key=sum)                          # so the water stays darker than the fur while it burns
     write_sprite("rat", wet(rat), (64, 64), palette)
     write_sprite("ratling", wet(ratling, 4), (32, 32), palette)
     write_sprite("bag", bag, (32, 32), palette)
