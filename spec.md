@@ -51,6 +51,8 @@ A native GBA demake for a physical small run of 10 to 25 cartridges.
   The original throws nobody back; without it the player stays in the enemy.
 - The walk starts with its first step, and the legs move faster with the speed,
   by its square root as in the original.
+- The player's hood, eyes and staff stay the same while standing and in every
+  step; the original draws them anew, which flickers at half size.
 - A zombie finds its way around obstacles and hurts by touch. Close behind
   another enemy it falls back instead of pushing. Shots push it back.
 - The player can push crates and barrels (stage 2c); all other obstacles are fixed.

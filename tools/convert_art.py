@@ -17,6 +17,7 @@ from pathlib import Path
 OUT = Path(__file__).resolve().parent.parent / "graphics"
 SHARPNESS = 0.7                                    # 0 is a soft picture
 KEY = (255, 0, 255)
+OUTLINE, HOOD, EYE = (8, 6, 8), (16, 11, 12), (244, 226, 214)
 
 
 def read_png(path):
@@ -88,7 +89,7 @@ def halve(image):
     return result
 
 
-def halve_figure(image):
+def halve_figure(image, sharpness=SHARPNESS):
     """Halve a drawn figure softly, then raise each pixel's contrast against its neighbours, so it stays crisp."""
     soft = halve(image)
 
@@ -97,9 +98,80 @@ def halve_figure(image):
             return None
         around = [p for row in soft[max(y - 1, 0):y + 2] for p in row[max(x - 1, 0):x + 2] if p]
         means = [sum(p[c] for p in around) / len(around) for c in range(3)]
-        return tuple(max(0, min(255, round(v + SHARPNESS * (v - mean)))) for v, mean in zip(soft[y][x], means))
+        return tuple(max(0, min(255, round(v + sharpness * (v - mean)))) for v, mean in zip(soft[y][x], means))
 
     return [[pixel(x, y) for x in range(len(soft[0]))] for y in range(len(soft))]
+
+
+def smooth(image, rounds=3, reach=80):
+    """Even out tones that lie close together, so halving leaves calm surfaces; edges stay."""
+    for _ in range(rounds):
+        padded = [[None] * (len(image[0]) + 2)] + [[None] + [p[:3] if p[3] >= 128 else None for p in row] + [None] for row in image]
+        padded.append(padded[0])
+
+        def even(x, y):
+            p = padded[y + 1][x + 1]
+            if p is None:
+                return 0, 0, 0, 0
+            near = [q for row in padded[y:y + 3] for q in row[x:x + 3] if q and sum(abs(a - b) for a, b in zip(p, q)) < reach]
+            return (*(sum(q[c] for q in near) / len(near) for c in range(3)), 255)
+
+        image = [[even(x, y) for x in range(len(image[0]))] for y in range(len(image))]
+    return image
+
+
+def outlined(frame):
+    """Close the dark outline. What is too thin to have an inside, as the staff, keeps its colours."""
+    def neighbours(x, y):
+        return [frame[b][a] if 0 <= a < len(frame[0]) and 0 <= b < len(frame) else None for a, b in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1))]
+
+    edge = [[p and None in neighbours(x, y) for x, p in enumerate(row)] for y, row in enumerate(frame)]
+
+    def beside_inside(x, y):
+        return any(0 <= a < len(frame[0]) and 0 <= b < len(frame) and frame[b][a] and not edge[b][a]
+                   for a, b in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)))
+
+    return [[OUTLINE if edge[y][x] and beside_inside(x, y) else p for x, p in enumerate(row)] for y, row in enumerate(frame)]
+
+
+def with_eyes(frame, eyes):
+    """Halving blurs the narrow eyes differently in every picture; here each is one bright column in the black hood."""
+    frame = [list(row) for row in frame]
+    for x, y in eyes:
+        for row in frame[y - 1:y + 4]:
+            row[x] = HOOD
+        for row in frame[y:y + 4]:
+            # Beside it stays only the staff's crystal
+            row[x - 1:x + 2] = [HOOD if p and p[2] < p[1] + 25 else p for p in row[x - 1:x + 2]]
+        for row in frame[y:y + 3]:
+            row[x] = EYE
+    return frame
+
+
+def held(frames, still, bottom, side, side_bottom):
+    """The original draws hood and staff anew in every step, which flickers at this size. All steps take them from
+    one picture: the rows down to bottom, and down to side_bottom from column side on."""
+    return [[[(still if y <= bottom or x >= side and y <= side_bottom else frame)[y][x] for x in range(len(frame[0]))]
+             for y in range(len(frame))] for frame in frames]
+
+
+def gleams(p):
+    """The sword's blade and the staff's crystal: small shapes that smoothing and outlining would eat."""
+    return p and (min(p) > 135 or p[2] > p[1] + 40)
+
+
+def player_sheet(image, eyes, stills):
+    """The player's sheet: eyes by picture as (column, row) of their upper ends, stills by first picture as the
+    number of steps, the picture that holds still and its three limits for held."""
+    def drawn_in(calm, crisp):
+        return [[crisp[y][x] if any(gleams(p) for row in crisp[max(y - 1, 0):y + 2] for p in row[max(x - 1, 0):x + 2]) else p
+                 for x, p in enumerate(row)] for y, row in enumerate(calm)]
+
+    calm, crisp = (cells(sheet, 32, 32) for sheet in (halve_figure(smooth(image), 0.35), halve_figure(image)))
+    frames = [with_eyes(drawn_in(outlined(a), b), eyes.get(i, ())) for i, (a, b) in enumerate(zip(calm, crisp))]
+    for first, (steps, still, *limits) in stills.items():
+        frames[first:first + steps] = held(frames[first:first + steps], frames[still], *limits)
+    return frames
 
 
 def distance(a, b):
@@ -566,14 +638,23 @@ def main():
     def half(path):
         return halve_figure(read_png(assets / path))
 
-    staff_sheet = cells(half("player/player.png"), 32, 32)
-    sword_sheet = cells(half("player/player_sword.png"), 32, 32)
-    # The few pixels of the staff's crystal count more, or the browns of the cloak take all colours
-    crystal = [[[p for p in row if p and p[2] > p[1] + 50] for row in frame] for frame in staff_sheet]
-    palette = shared_palette([staff_sheet, wet(staff_sheet)] + [crystal] * 6)
+    front = {i: ((14, 14), (18, 14)) for i in (0, 5, 9)} | {8: ((15, 14), (19, 14))} | {i: ((14, 15), (18, 15)) for i in (37, 44)}
+    staff_sheet = player_sheet(read_png(assets / "player/player.png"),
+                               front | {36: ((15, 15), (19, 15)), 12: ((20, 14),), 16: ((21, 14),), 20: ((21, 16),), 21: ((20, 17),)},
+                               {0: (2, 0, 18, 21, 31), 4: (4, 5, 18, 21, 26), 12: (2, 12, 17, 22, 31), 16: (4, 16, 17, 22, 24),
+                                24: (2, 24, 17, 23, 31), 28: (4, 28, 17, 23, 27)})
+    sword_sheet = player_sheet(read_png(assets / "player/player_sword.png"),
+                               front | {36: ((14, 15), (18, 15)), 12: ((20, 14),), 16: ((20, 14),), 20: ((20, 17),), 21: ((21, 17),)},
+                               {0: (2, 0, 18, 32, 0), 4: (4, 5, 18, 32, 0), 12: (2, 12, 17, 32, 0), 16: (4, 16, 17, 32, 0),
+                                24: (2, 24, 17, 32, 0), 28: (4, 28, 17, 32, 0)})
+    # The colours are those of the plainly halved original. The few pixels of the staff's crystal count more, or the
+    # browns of the cloak take all colours
+    staff_plain, sword_plain = (cells(half(f"player/{name}.png"), 32, 32) for name in ("player", "player_sword"))
+    crystal = [[[p for p in row if p and p[2] > p[1] + 50] for row in frame] for frame in staff_plain]
+    palette = shared_palette([staff_plain, wet(staff_plain)] + [crystal] * 6)
     write_sprite("player", staff_sheet, (32, 32), palette)
     write_sprite("player_wet", wet(staff_sheet), (32, 32), palette)
-    palette = shared_palette([sword_sheet, wet(sword_sheet)])
+    palette = shared_palette([sword_plain, wet(sword_plain)])
     write_sprite("player_sword", sword_sheet, (32, 32), palette)
     write_sprite("player_sword_wet", wet(sword_sheet), (32, 32), palette)
     # What shows of it above the well's water
