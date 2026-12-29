@@ -162,6 +162,9 @@ the floor is said in stage 2, Random floor.
 ### Screens
 
 - **SCREEN-1** The game shall start with the title picture. Start begins a run.
+  The pictures of title, story and ending have 255 colours each, free for every
+  pixel; the rooms keep 15 per tile, as they share the video memory with water
+  and light.
 - **SCREEN-2** Start shall pause and resume the game. The pause screen shows
   at once in place of the room (Pause screen).
 - **SCREEN-3** WHEN the player dies without the Münze für den Fährmann, a new
