@@ -307,6 +307,25 @@ static void test_bags_land_one_after_another()
     CHECK(landed == fall_count);
 }
 
+static void test_only_the_drops_of_the_rats_bags_poison()
+{
+    for(BossKind kind : { BossKind::rat, BossKind::slime })
+    {
+        World world = fight(kind);
+        world.boss.clock = 100000;
+        world.player.position = at(40, 40);
+        world.enemy_shots[0] = EnemyShot();
+        world.enemy_shots[0].alive = true;
+        (kind == BossKind::rat ? world.enemy_shots[0].falls : world.enemy_shots[0].glob) = true;
+        world.enemy_shots[0].position = at(240, 140);
+        world.enemy_shots[0].left = 1;
+        world.step(Input());
+        int poisonous = 0;
+        for(const EnemyShot& shot : world.enemy_shots) poisonous += shot.alive && shot.poisons;
+        CHECK(poisonous == (kind == BossKind::rat ? glob_drops : 0));
+    }
+}
+
 static void test_bags_fall_and_burst_where_they_land()
 {
     World world = fight(BossKind::rat);
@@ -579,6 +598,7 @@ int main()
     test_the_rat_is_no_faster_than_fast_enemies();
     test_every_attack_has_its_size();
     test_bags_fall_and_burst_where_they_land();
+    test_only_the_drops_of_the_rats_bags_poison();
     test_bags_land_one_after_another();
     test_the_spider_dies_on_the_floor();
     test_the_spider_dashes_and_rests();

@@ -990,14 +990,17 @@ def main():
     # In colours the others have, as the palette is full
     white = [orb((255, 255, 255), (235, 235, 245), (150, 170, 180))]
     fire = [orb((255, 255, 255), (240, 240, 120), (200, 20, 24))]
-    health = [bar(8, n, (190, 200, 50), 0, 0) for n in range(9)]
+    # Whatever poisons
+    poison = [orb((240, 240, 120), (90, 214, 66), (90, 214, 66))]
+    # Its yellow is the slime's, as the palette is full
+    health = [bar(8, n, (200, 190, 40), 0, 0) for n in range(9)]
     palette = shared_palette([staff, wet(staff)])
     write_sprite("staff", staff, (16, 32), palette)
     write_sprite("staff_wet", wet(staff), (16, 32), palette)
     slashes = [slash(direction, width) for direction in ((1, 0), (0, 1)) for width in (5, 3)]
     drops_of_water = water_drop()
     # The lights and the drops need 12 colours, the chestnut takes the rest
-    lights = shared_palette([purple, slime, red, health, slashes, drops_of_water])
+    lights = shared_palette([purple, slime, red, poison, health, slashes, drops_of_water])
     chestnut = halve_figure(read_png(assets / "items/chestnut.png"))
     # Only in its own colours and the lights' black: their yellow and green would speckle it
     dark = min(lights, key=sum)
@@ -1008,12 +1011,12 @@ def main():
     write_sprite("drop", drops_of_water, (8, 8), palette)
     write_sprite("spark", spark(), (8, 8), palette)
     write_sprite("slash", slashes, (32, 32), palette)
-    write_sprite("shot", purple + warm, (8, 8), palette)
+    write_sprite("shot", purple + warm + poison, (8, 8), palette)
     write_sprite("ward", [ward(step) for step in range(4)], (16, 16), palette)
     # The rows of a living, unhurt figure: first with the plain line, then with each step of the gleam
     for name, sheet in (("player_outline", staff_sheet), ("player_sword_outline", sword_sheet)):
         write_sprite(name, [outline(frame, step) for step in range(9) for frame in sheet[:36]], (32, 32), palette)
-    write_sprite("enemy_shot", slime + red + white + fire, (8, 8), palette)
+    write_sprite("enemy_shot", slime + red + white + fire + poison, (8, 8), palette)
     write_sprite("health_bar", health, (8, 8), palette)
     write_sprite("shadow", [ellipse(17, 6, 32, 16), ellipse(23, 8, 32, 16)], (32, 16))
     write_sprite("boss_shadow", [ellipse(56, 14, 64, 32)], (64, 32))

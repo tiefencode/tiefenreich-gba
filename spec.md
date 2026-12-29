@@ -773,12 +773,13 @@ troll's cauldron, coloured bosses, the blocked door on arrival.
 BOSS-1, 3, 4, 5 and 6 hold for every boss; its helpers count as slimelets do. Each
 new boss has one trait of its own and otherwise uses the slime's attacks, or lets
 things fall, with its own pictures and sounds. The slime's shots are yellow, the rat's red as those
-of every enemy, the spider's white, the troll's like fire.
+of every enemy, the spider's white, the troll's like fire; whatever poisons is
+green (STATUS-7).
 
 - **RAT-1** The rat shall run at its target for 2 to 3 s, then stand and attack
   once, choosing at random among burst, bags and ratlings.
 - **RAT-2** Bags shall fall from above at a distance from the player, one after
-  another, and burst where they land as globs do.
+  another, and burst where they land as globs do. The drops poison (STATUS-7).
 - **RAT-3** The rat, the spider and the troll shall appear without a sound, as in
   the original.
 - **SPIDER-1** The spider shall dash at its target for 0.8 to 1.2 s, faster than
@@ -840,7 +841,7 @@ accepted on its own:
 - **5c, lantern and bag:** Höllenlaterne, Pestsack.
 
 Left out on purpose: slowing and stunning, burning on the player, poison from
-the rat's bags and the spider, the troll's fire, status icons, sparks, bubbles
+the spider, the troll's fire, status icons, sparks, bubbles
 and any other effect beside the colour.
 
 ### Burning and poison
@@ -863,6 +864,8 @@ and any other effect beside the colour.
 - **STATUS-5** Poison shall stay with the player through doors. Whatever heals
   or adds a heart ends it, as in the original.
 - **STATUS-6** Staffs shall be neither poisoned nor burnt.
+- **STATUS-7** Every shot that poisons shall be green, and no other: the drops of
+  the player's and the rat's bags and the shots of a green mage.
 
 ### 5b: Green enemies
 
@@ -888,7 +891,7 @@ and any other effect beside the colour.
 - **BAG-2** WHEN it hits an enemy, the boss, a wall or an obstacle that stops
   shots, or at the end of its way, it shall burst into six drops with the sound
   of the rat's bag. Bag and drops do the damage of a plain shot (3.5) and poison
-  for 3 s. The drops look and fly as the player's shots and spare whom the bag hit.
+  for 3 s. The drops fly as the player's shots, are green (STATUS-7) and spare whom the bag hit.
   Fewer fly while there are many other shots, as those share the twelve sprites.
 
 ### Stage 5 values
@@ -910,7 +913,7 @@ and any other effect beside the colour.
 | Poison on enemies and bosses: beat, damage | 3 s, 7 | original |
 | Poison on the player: beat | 3 s | original |
 | Poison by touching the player with the Faules Ei | 12 s | original |
-| Poison of the Faules Ei on the player, of a green enemy | 6 s, a whole heart | original |
+| Poison of the Faules Ei on the player, of a green enemy, of the rat's bags | 6 s, a whole heart | original |
 
 ### Stage 5 acceptance
 
