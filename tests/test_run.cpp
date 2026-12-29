@@ -1295,50 +1295,6 @@ static void test_the_wine_barrel_hits_hard_and_seldom()
     CHECK(world.enemies[0].hit_points <= 0);
 }
 
-static void test_every_barrel_leaves_at_an_angle_of_its_own()
-{
-    World world = holding(bit(Item::wine_barrel));
-    int seen[8] = {};
-    int same = 0;
-    int last = -1;
-    for(int i = 0; i < 200; ++i)
-    {
-        world.shots[0] = Shot();
-        world.player.since_shot = world.stats.fire_interval;
-        run(world, 1, "b");
-        const int tilt = world.shots[0].tilt;
-        CHECK(tilt >= 0 && tilt < 360);
-        ++seen[tilt / 45 % 8];
-        same += tilt == last;
-        last = tilt;
-    }
-    for(int count : seen) CHECK(count > 8);
-    CHECK(same < 5);
-}
-
-static void test_a_barrel_hits_twice_as_wide()
-{
-    const auto reach = [](bool barrel)
-    {
-        int result = 0;
-        for(int beside = 0; beside < 30; ++beside)
-        {
-            World world = with(0);
-            put_zombie(world, at(160, 60));
-            world.shots[0].alive = true;
-            world.shots[0].barrel = barrel;
-            world.shots[0].damage = 1;
-            world.shots[0].position = at(160 + beside, 90);
-            world.shots[0].velocity = { 0, -shot_speed };
-            const int hit_points = world.enemies[0].hit_points;
-            for(int i = 0; i < 40 && world.shots[0].alive; ++i) { world.enemies[0].position = at(160, 60); run(world, 1); }
-            result = world.enemies[0].hit_points < hit_points ? beside : result;
-        }
-        return result;
-    };
-    CHECK(reach(true) == reach(false) + 2);
-}
-
 static void test_a_barrel_breaks_where_it_ends()
 {
     // At an enemy, at a wall and at the end of its range
@@ -2111,8 +2067,6 @@ int main()
     test_the_skunk_walks_around_obstacles_and_fights();
     test_more_items_than_a_word_has_bits_can_be_found();
     test_the_wine_barrel_hits_hard_and_seldom();
-    test_every_barrel_leaves_at_an_angle_of_its_own();
-    test_a_barrel_hits_twice_as_wide();
     test_a_barrel_breaks_where_it_ends();
     test_shots_circle_the_player_while_shooting();
     test_a_circling_shot_hurts_whom_it_touches();

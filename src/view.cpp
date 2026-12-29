@@ -638,6 +638,7 @@ View::Stage::Stage(const bn::camera_ptr& camera) :
     carried(fixed_icon(bn::sprite_items::item_herbs, slot_x, slot_y)),
     number(fixed_icon(bn::sprite_items::countdown, 0, 0)),
     drop(placed(bn::sprite_items::drop, camera)),
+    tumbling(bn::sprite_affine_mat_ptr::create()),
     swollen(bn::sprite_affine_mat_ptr::create()),
     pressed_beside(bn::sprite_affine_mat_ptr::create()),
     pressed_above(bn::sprite_affine_mat_ptr::create())
@@ -1805,16 +1806,10 @@ void View::_draw_shots(const game::World& world)
     stage.pressed_beside.set_scale(size * bn::fixed(0.6), size * bn::fixed(1.4));
     stage.pressed_above.set_scale(size * bn::fixed(1.4), size * bn::fixed(0.6));
 
-    if(! world.stats.barrels)
+    if(world.stats.barrels)
     {
-        stage.tilts.clear();
-    }
-    else if(stage.tilts.empty())
-    {
-        for(int i = 0; i < game::max_shots; ++i)
-        {
-            stage.tilts.push_back(bn::sprite_affine_mat_ptr::create());
-        }
+        stage.tumbling.set_scale(size);
+        stage.tumbling.set_rotation_angle(_clock * 8 % 360);
     }
 
     for(int i = 0; i < game::max_shots; ++i)
@@ -1842,20 +1837,13 @@ void View::_draw_shots(const game::World& world)
                 show_frame(stage.shots[i], bn::sprite_items::shot, world.stats.ignites);
             }
 
-            if(look == 2 && ! stage.tilts.empty())
-            {
-                // Hardly turning: a degree in 4 px, and once in four frames, as it costs more than moving
-                if(! shot.travelled || (_clock + i) % 4 == 0)
-                {
-                    stage.tilts[i].set_scale(size);
-                    stage.tilts[i].set_rotation_angle((shot.tilt + shot.travelled / game::unit / 4) % 360);
-                }
-
-                stage.shots[i].set_affine_mat(stage.tilts[i]);
-            }
-            else if(shot.pressed)
+            if(shot.pressed)
             {
                 stage.shots[i].set_affine_mat(shot.pressed_upright ? stage.pressed_beside : stage.pressed_above);
+            }
+            else if(look == 2)
+            {
+                stage.shots[i].set_affine_mat(stage.tumbling);
             }
             else if(world.stats.swells)
             {

@@ -286,7 +286,6 @@ struct Shot
     int pressed;                                   // frames it stays flat after a bounce
     bool pressed_upright;                          // by a wall beside it, not above or below
     bool barrel;
-    int tilt;                                      // degrees by which a barrel leaves turned
     bool circles;                                  // around the player
     int angle;                                     // where in the circle, before its turning
     int target;                                    // whom it seeks: an enemy, max_enemies for the boss, -1 for none

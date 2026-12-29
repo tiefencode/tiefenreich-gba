@@ -1577,7 +1577,6 @@ void World::_shoot(const Vec& from, const Vec& velocity, int lift, int circling)
             shot.damage = (harder ? harder_factor : 1) * (stats.barrels ? barrel_damage : 1) * stats.damage;
             shot.harder = harder;
             shot.barrel = stats.barrels;
-            shot.tilt = shot.barrel ? _random.draw(360) : 0;
             shot.target = -1;
             shot.circles = circles;
             // Up is three quarters of a turn, and the others follow
@@ -1810,7 +1809,7 @@ void World::_step_shots()
 void World::_strike(Shot& shot)
 {
     // Half as large again for each, as in the original
-    const int half = shot_half * (shot.harder ? 3 : 2) * (stats.swells ? 3 : 2) * (shot.barrel ? 2 : 1) / 4;
+    const int half = shot_half * (shot.harder ? 3 : 2) * (stats.swells ? 3 : 2) * (shot.barrel ? 3 : 2) / 8;
     const Rect orb = orb_at(shot.position, half);
 
     for(int i = 0; i < max_enemies && shot.alive; ++i)
