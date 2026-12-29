@@ -54,6 +54,8 @@ constexpr int blue_again = 30;                     // percent of those after a b
 constexpr int flash_frames = 6;
 constexpr int knockback_frames = 3;
 constexpr int knockback_speed = 341;
+constexpr int player_knockback_frames = 6;
+constexpr int player_knockback_speed = 640;        // that of The Minish Cap
 constexpr int dying_frames = 32;
 constexpr int attack_frames = 22;
 constexpr int spawn_interval = 36;
@@ -193,6 +195,9 @@ struct Player
     int since_shot;
     int since_swing;
     int dead;                                      // frames since death, 0 while alive
+    int knockback;                                 // frames left
+    Vec knockback_direction;
+    int walked;                                    // since the first step, a frame at the base speed counts one unit
     bool walking;
     bool shooting;
 };
@@ -506,7 +511,7 @@ private:
     void _spawn(EnemyKind kind, const Vec& position, EnemyColour colour = EnemyColour::none);
     void _cast(Enemy& enemy);
     void _stand_up(Enemy& enemy);
-    void _hurt_player(int damage);
+    void _hurt_player(int damage, const Vec& push);
     void _hurt_staff(Staff& staff, int damage);
     bool _touch(const Rect& body, int damage);
     void _check_cleared();

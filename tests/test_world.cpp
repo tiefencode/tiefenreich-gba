@@ -53,6 +53,52 @@ static void test_the_player_glides_around_a_corner_it_hardly_touches()
     }
 }
 
+static void test_a_hit_throws_the_player_back()
+{
+    constexpr int thrown = player_knockback_frames * player_knockback_speed;
+    World world = arena();
+    put_zombie(world, { world.player.position.x + 10 * unit, world.player.position.y });
+    CHECK(run_until(world, 60, "", [&]{ return world.player.hurt > 0; }));
+    const Vec touched = world.player.position;
+    // Holding against it changes nothing
+    run(world, player_knockback_frames, "r");
+    CHECK(std::abs(touched.x - thrown - world.player.position.x) < unit);
+    CHECK(std::abs(touched.y - world.player.position.y) < unit);
+    const int back = world.player.position.x;
+    run(world, 1, "r");
+    CHECK(world.player.position.x == back + player_speed);
+
+    // A shot throws the way it flies, a wall holds
+    World other = arena();
+    other.player.position = at(playfield.x + playfield.w - player_half_width - 3, 90);
+    EnemyShot& shot = other.enemy_shots[0];
+    shot = EnemyShot();
+    shot.alive = true;
+    shot.position = { other.player.position.x - 14 * unit, other.player.position.y };
+    shot.velocity = { mage_shot_speed, 0 };
+    shot.left = shot.duration = 60;
+    const int before = other.player.position.x;
+    CHECK(run_until(other, 60, "", [&]{ return other.player.hurt > 0; }));
+    run(other, player_knockback_frames);
+    CHECK(other.player.position.x > before);
+    CHECK(other.is_free(body_at(other.player.position, player_half_width, player_half_height)));
+}
+
+static void test_the_walk_starts_with_its_first_step_and_follows_the_speed()
+{
+    World world = arena();
+    run(world, 7);
+    CHECK(world.player.walked == 0);
+    run(world, 10, "r");
+    CHECK(world.player.walked == 10 * unit);
+    run(world, 1);
+    CHECK(world.player.walked == 0);
+    // Twice as fast, the legs move by the root of it, as in the original
+    world.stats.speed = 2 * player_speed;
+    run(world, 10, "r");
+    CHECK(world.player.walked > 14 * unit && world.player.walked < 15 * unit);
+}
+
 static void test_player_stays_inside_every_room()
 {
     for(int layout = 0; layout < layout_count; ++layout)
@@ -1638,6 +1684,8 @@ int main()
     test_player_walks_and_keeps_the_facing_while_its_direction_is_held();
     test_a_diagonal_walk_moves_both_axes_in_the_same_frames();
     test_the_player_glides_around_a_corner_it_hardly_touches();
+    test_a_hit_throws_the_player_back();
+    test_the_walk_starts_with_its_first_step_and_follows_the_speed();
     test_player_stays_inside_every_room();
     test_holding_shoot_fixes_the_direction_and_keeps_the_rate();
     test_shots_fly_along_a_wall_the_player_stands_at();

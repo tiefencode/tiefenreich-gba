@@ -46,7 +46,11 @@ A native GBA demake for a physical small run of 10 to 25 cartridges.
 - A shot starts in the player's figure and its range counts from there. The
   original's starts 28 px ahead.
 - Three hearts, counted in halves. A hit costs half a heart and makes the
-  player invulnerable for one second.
+  player invulnerable for one second. It throws the player 15 px back within
+  0.1 s, away from what touched or along the shot; walking waits for that long.
+  The original throws nobody back; without it the player stays in the enemy.
+- The walk starts with its first step, and the legs move faster with the speed,
+  by its square root as in the original.
 - A zombie finds its way around obstacles and hurts by touch. Close behind
   another enemy it falls back instead of pushing. Shots push it back.
 - The player can push crates and barrels (stage 2c); all other obstacles are fixed.

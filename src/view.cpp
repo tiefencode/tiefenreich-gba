@@ -460,7 +460,7 @@ namespace
 
         if(player.walking)
         {
-            return (view + 1) * 4 + (clock / 8) % 4;
+            return (view + 1) * 4 + player.walked / (8 * game::unit) % 4;
         }
 
         return view * 4 + (clock / 30) % 2;

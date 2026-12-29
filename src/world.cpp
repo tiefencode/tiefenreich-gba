@@ -559,6 +559,7 @@ void World::_revive()
 {
     items &= ~bit(Item::ferry_coin);
     player.dead = 0;
+    player.knockback = 0;
     player.half_hearts = stats.half_hearts;
     _enter_first_room();
     _transition = fade_frames;
@@ -1235,11 +1236,16 @@ void World::_step_player(const Input& input)
     const int x = int(input.right) - int(input.left);
     const int y = int(input.down) - int(input.up);
     const Vec size = _player_size();
-    const bool pushes = ! x != ! y && _push(x, y, size);
+    const bool pushes = ! player.knockback && ! x != ! y && _push(x, y, size);
     const int speed = pushes ? stats.speed / 2 : x && y ? stats.speed * diagonal / unit : stats.speed;
     Vec movement = { x * speed, y * speed };
 
-    if(x && y)
+    if(player.knockback)
+    {
+        --player.knockback;
+        movement = player.knockback_direction;
+    }
+    else if(x && y)
     {
         // Both axes cross into the next pixel in the same frame, or the figure would walk in stairs
         const int part = player.position.x & (unit - 1);
@@ -1252,6 +1258,7 @@ void World::_step_player(const Input& input)
 
     _slide(player.position, movement, size.x, size.y);
     player.walking = x || y;
+    player.walked = player.walking ? player.walked + square_root((pushes ? speed : stats.speed) * unit) : 0;
     player.shooting = shooting;
 
     if(player.invulnerable)
@@ -2088,7 +2095,8 @@ bool World::_touch(const Rect& body, int damage)
 
     if(player_hit)
     {
-        _hurt_player(damage);
+        const Vec middle = { (body.x + body.w / 2) * unit, (body.y + body.h / 2) * unit };
+        _hurt_player(damage, towards(middle, player.position, player_knockback_speed));
     }
 
     for(Staff& staff : staffs)
@@ -2104,7 +2112,7 @@ bool World::_touch(const Rect& body, int damage)
     return hit;
 }
 
-void World::_hurt_player(int damage)
+void World::_hurt_player(int damage, const Vec& push)
 {
     if(player.invulnerable || player.dead || invincible)
     {
@@ -2114,6 +2122,8 @@ void World::_hurt_player(int damage)
     player.half_hearts -= damage;
     player.invulnerable = invulnerable_frames;
     player.hurt = hurt_frames;
+    player.knockback = player_knockback_frames;
+    player.knockback_direction = push;
     events |= event_player_hurt;
 
     if(player.half_hearts <= 0)
@@ -2719,7 +2729,7 @@ void World::_step_enemy_shots()
         if(shot.alive && ! player.invulnerable && overlaps(orb, hurtbox))
         {
             shot.alive = false;
-            _hurt_player(shot.damage);
+            _hurt_player(shot.damage, towards({}, shot.velocity, player_knockback_speed));
         }
     }
 }
