@@ -174,6 +174,42 @@ def player_sheet(image, eyes, stills):
     return frames
 
 
+BOSS_EYES = {"K": (10, 6, 8), "W": (255, 240, 215), "R": (150, 20, 24), "D": (118, 14, 18), "r": (82, 10, 16), "O": (255, 150, 40), "o": (150, 60, 16)}
+
+
+def boss_sheet(image, shape, left, top, places):
+    """A boss's sheet with calm surfaces. Halving loses the eyes; here all pictures with open eyes get the same, drawn
+    as shape with its corner at left, top from the gleam. Places are by picture the left gleam in the original and how
+    far the other is from it at half size, so the pair does not jitter."""
+    frames = []
+    for i, (calm, crisp) in enumerate(zip(cells(halve_figure(smooth(image), 0.5), 64, 64), cells(halve_figure(image), 64, 64))):
+        # Teeth and claws stay crisp
+        frame = [[b if b and min(b) > 140 else a for a, b in zip(*rows)] for rows in zip(outlined(calm), crisp)]
+        if i in places:
+            x, y, across = places[i]
+            for dy, line in enumerate(shape):
+                for dx, c in enumerate(line):
+                    if c != ".":
+                        for eye in (x // 2, x // 2 + across):
+                            frame[y // 2 + top + dy][eye + left + dx] = BOSS_EYES[c]
+        frames.append(frame)
+    return frames
+
+
+def settle(sheets, size, eyes):
+    """Reduce sheets to one palette of size colours, in which those of the eyes are used by the eyes only."""
+    eyes = [BOSS_EYES[c] for c in eyes]
+    palette = quantise(histogram(p for frames in sheets for f in frames for row in f for p in row if p not in eyes), size - len(eyes))
+    nearest = {None: None} | {c: gba(c) for c in eyes}
+
+    def settled(p):
+        if p not in nearest:
+            nearest[p] = min(palette, key=lambda c: distance(p, c))
+        return nearest[p]
+
+    return [[[[settled(p) for p in row] for row in f] for f in frames] for frames in sheets], palette + [gba(c) for c in eyes]
+
+
 def distance(a, b):
     return (a[0] - b[0]) ** 2 * 3 + (a[1] - b[1]) ** 2 * 4 + (a[2] - b[2]) ** 2 * 2
 
@@ -717,34 +753,44 @@ def main():
     for name, tint in (("yellow", (1, 0.9, 0.25)), ("red", (0.85, 0.2, 0.2)), ("blue", (0.45, 0.6, 1))):
         write_palette(f"enemy_{name}", [colour if colour in water else tuple(round(v * t) for v, t in zip(colour, tint)) for colour in palette])
 
-    boss = cells(half("bosses/slime_boss.png"), 64, 64)
+    boss = boss_sheet(read_png(assets / "bosses/slime_boss.png"), (".KK.", "KKWK", "KRRK", "KRRK", ".KK."), -2, -1,
+                      {0: (54, 76, 11), 1: (55, 73, 11), 2: (56, 74, 11), 3: (54, 77, 11),
+                       8: (53, 57, 14), 9: (53, 51, 15), 10: (53, 51, 15), 11: (55, 81, 11)})
     slimelet = [place(c, 32, 32) for c in cells(half("enemies/slimelet.png"), 20, 20)]
     glob = [half("enemies/projectiles/slime_glob.png")]
-    palette = shared_palette([boss, slimelet, glob])
+    (boss, slimelet, glob), palette = settle([boss, slimelet, glob], 15, "WR")
     write_sprite("boss", boss, (64, 64), palette)
     write_sprite("slimelet", slimelet, (32, 32), palette)
     write_sprite("glob", glob, (16, 16), palette)
 
-    # They live in the water only
-    rat = wet(cells(half("bosses/rat_boss.png"), 64, 64))
-    ratling = wet([place(c, 32, 32) for c in cells(half("enemies/ratling.png"), 24, 16)], 4)
+    # They live in the water only. Its colours are chosen apart, or they show as grey dots in the fur
+    rat = boss_sheet(read_png(assets / "bosses/rat_boss.png"), (".KK.", "KWKK", "KKKK", "rDDr"), -1, -1,
+                     {0: (63, 74, 15), 1: (64, 71, 15), 2: (65, 73, 15), 3: (63, 71, 15), 4: (62, 72, 15), 5: (57, 58, 15), 6: (68, 74, 15),
+                      7: (65, 75, 15), 8: (62, 69, 15), 9: (60, 37, 15), 10: (60, 42, 15), 11: (64, 69, 15), 12: (72, 59, 14), 13: (76, 68, 12)})
+    ratling = [place(c, 32, 32) for c in cells(half("enemies/ratling.png"), 24, 16)]
     bag = [place(half("enemies/projectiles/plague_bag.png"), 32, 32, bottom=False)]
-    palette = shared_palette([rat, ratling, bag])
-    write_sprite("rat", rat, (64, 64), palette)
-    write_sprite("ratling", ratling, (32, 32), palette)
+    (rat, ratling, bag), palette = settle([rat, ratling, bag], 11, "WD")
+    palette += quantise(histogram(under_water(p) for f in rat for row in f[-12:] for p in row if p), 3) + [gba(WATER_LINE)]
+    write_sprite("rat", wet(rat), (64, 64), palette)
+    write_sprite("ratling", wet(ratling, 4), (32, 32), palette)
     write_sprite("bag", bag, (32, 32), palette)
 
-    spider = cells(half("bosses/spider_boss.png"), 64, 64)
+    spider = boss_sheet(read_png(assets / "bosses/spider_boss.png"), (".rr.", "rRWr", "rRRr", ".rr."), -2, -1,
+                        {i: (x, y, 5) for i, x, y in
+                         ((0, 62, 93), (1, 62, 91), (2, 62, 90), (3, 62, 91), (4, 62, 93), (5, 62, 101), (6, 62, 86), (7, 62, 80), (8, 63, 93),
+                          (9, 63, 77), (10, 63, 76), (11, 63, 86), (12, 62, 93), (13, 60, 71), (14, 60, 71), (15, 61, 84), (16, 62, 93), (17, 58, 93))})
     spiderling = [place(c, 32, 32) for c in cells(half("enemies/spiderling.png"), 16, 16)]
     web = [place(half("enemies/projectiles/web_ball.png"), 32, 32, bottom=False)]
-    palette = shared_palette([spider, spiderling, web])
+    (spider, spiderling, web), palette = settle([spider, spiderling, web], 15, "W")
     write_sprite("spider", spider, (64, 64), palette)
     write_sprite("spiderling", spiderling, (32, 32), palette)
     write_sprite("web", web, (32, 32), palette)
 
-    troll = cells(half("bosses/troll_boss.png"), 64, 64)
+    troll = boss_sheet(read_png(assets / "bosses/troll_boss.png"), ("KOo", ".K."), -1, 0,
+                       {i: (x, y, 6) for i, x, y in
+                        ((0, 76, 72), (1, 76, 71), (2, 76, 69), (3, 76, 69), (7, 76, 71), (8, 72, 72), (9, 73, 73), (10, 81, 73), (11, 80, 72))})
     bones = [place(half(f"enemies/projectiles/{name}.png"), 32, 32, bottom=False) for name in ("bone_ball_arc", "bone_pile")]
-    palette = shared_palette([troll, bones])
+    (troll, bones), palette = settle([troll, bones], 15, "O")
     write_sprite("troll", troll, (64, 64), palette)
     write_sprite("bones", bones, (32, 32), palette)
 

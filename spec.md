@@ -53,6 +53,8 @@ A native GBA demake for a physical small run of 10 to 25 cartridges.
   by its square root as in the original.
 - The player's hood, eyes and staff stay the same while standing and in every
   step; the original draws them anew, which flickers at half size.
+- The bosses' eyes are drawn anew, the same in every picture that shows them
+  open and brighter than the original's; halving loses them.
 - A zombie finds its way around obstacles and hurts by touch. Close behind
   another enemy it falls back instead of pushing. Shots push it back.
 - The player can push crates and barrels (stage 2c); all other obstacles are fixed.
