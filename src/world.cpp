@@ -3032,6 +3032,7 @@ void World::_step_outside(Input input)
         player.position = { door_x * unit, ending_y * unit };
         player.facing = Side::down;
         _order_size = 0;
+        staffs_owned = std::max(staffs_owned, 1);
         player.since_shot = stats.fire_interval;
     }
 
@@ -3095,7 +3096,6 @@ void Game::step(const Input& input)
         if(world.finished)
         {
             screen = Screen::ending;
-            events = 0;
         }
         break;
 

@@ -471,9 +471,11 @@ static void test_the_last_exit_leads_into_the_courtyard()
     CHECK(! world.finished && ! world.white());
     CHECK(world.player.position.y > 90 * unit);
 
-    // The player walks, but neither shoots nor sets a staff, and no door leads out
+    // The player walks, but neither shoots, sets a staff nor uses an item, and no door leads out
+    world.carried = PickupKind::herbs;
     const Vec before = world.player.position;
-    run(world, 20, "lab");
+    run(world, 20, "labx");
+    CHECK(world.carried == PickupKind::herbs);
     CHECK(world.player.position.x < before.x);
     CHECK(! alive(world.shots) && ! world.staffs[0].standing);
     world.player.position = at(160, 30);
@@ -508,6 +510,15 @@ static void test_the_figure_of_the_ending_shoots_for_a_second()
     CHECK(world.player.position.x == place.x && world.player.position.y == place.y);
 }
 
+static void test_the_figure_of_the_ending_has_a_staff_even_if_the_last_one_broke()
+{
+    World world = leaving();
+    world.staffs_owned = 0;
+    CHECK(run_until(world, 1000, "", [&]{ return world.finished; }));
+    run(world, 2);
+    CHECK(world.armed() && alive(world.shots));
+}
+
 static Game ending()
 {
     Game game;
@@ -520,7 +531,7 @@ static Game ending()
         last = game.events;
     }
     CHECK(game.screen == Screen::ending);
-    CHECK(last == 0);
+    CHECK(last == event_shot);
     return game;
 }
 
@@ -1807,6 +1818,7 @@ int main()
     test_the_last_exit_leads_into_the_courtyard();
     test_the_courtyard_fades_to_white_and_ends_the_run();
     test_the_figure_of_the_ending_shoots_for_a_second();
+    test_the_figure_of_the_ending_has_a_staff_even_if_the_last_one_broke();
     test_the_ending_offers_the_title_after_three_seconds();
     test_the_courtyard_knows_no_pause();
     test_a_wave_closes_the_doors_until_its_last_enemy_dies();

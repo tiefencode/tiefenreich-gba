@@ -190,8 +190,9 @@ The original's, without its facts about the run.
   1.5 s, then the ending shall show on black.
 - **END-3** The ending shall show the items of the run and beside them the
   player's figure, twice as large, which shoots downwards for 1 s and then
-  stands. The figure leaves out what the bean and the frog enlarge, and its
-  chestnuts look like other shots.
+  stands. The figure always has its staff and leaves out what the
+  bean enlarges; its shots all look like plain ones. The rows of items start at
+  the left instead of being centred.
 - **END-4** WHEN the ending has shown for 3 s, it shall offer the title; A or
   Start leads there. The original's bonus round is left out.
 

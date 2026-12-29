@@ -698,7 +698,7 @@ void View::_change_screen(const game::Game& game)
     bn::sprite_palettes::set_fade_intensity(0);
     bn::blending::set_fade_alpha(0);
     bn::blending::set_transparency_alpha(0.5);
-    bn::bg_palettes::set_fade_intensity(0);
+    bn::bg_palettes::set_fade(bn::color(0, 0, 0), 0);
 
     switch(game.screen)
     {
@@ -847,7 +847,7 @@ void View::_make_ending(const game::World& world)
 
     bn::sprite_affine_mat_ptr twice = bn::sprite_affine_mat_ptr::create();
     twice.set_scale(2);
-    _figure.push_back((world.armed() ? bn::sprite_items::player : bn::sprite_items::player_sword).create_sprite(ending_figure_x, 0));
+    _figure.push_back(bn::sprite_items::player.create_sprite(ending_figure_x, 0));
 
     for(int i = 0; i < game::max_shots; ++i)
     {
@@ -865,8 +865,7 @@ void View::_draw_ending(const game::Game& game)
     // The figure's feet; from there on all lengths are doubled
     constexpr int feet = 20;
     const game::World& world = game.world;
-    const bool armed = world.armed();
-    show_frame(_figure[0], armed ? bn::sprite_items::player : bn::sprite_items::player_sword, player_frame(world.player, armed, _clock));
+    show_frame(_figure[0], bn::sprite_items::player, player_frame(world.player, true, _clock));
     _figure[0].set_y(feet - 2 * 12);
 
     for(int i = 0; i < game::max_shots; ++i)
