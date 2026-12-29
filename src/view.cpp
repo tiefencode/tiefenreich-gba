@@ -1946,6 +1946,10 @@ void View::_draw_light(const game::World& world)
         _light->set_position(feet.x() + 256 - half - pillar * 2 * half, feet.y() + 128 - foot);
         bn::rect_window::internal().set_boundaries(-room_centre_y, feet.x() - half, feet.y() + 10, feet.x() + half);
     }
+    else
+    {
+        bn::rect_window::internal().set_boundaries(0, 0, 0, 0);
+    }
 }
 
 // Under every standing staff the hardware shows the violet half of the light, on the floor and only through the masks.
