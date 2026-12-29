@@ -10,3 +10,6 @@ P1 crash or run cannot be finished, P2 wrong behaviour, P3 cosmetic.
   middle of a fight full of shots: 112 to 117 % load.
 - **P3 (2026-12-29):** `demos/effects` no longer builds: it uses the picture
   `room` of the game, which was renamed.
+- **P3 (2026-12-29, one of four scripted runs):** the picture stands still for
+  one frame as a boss's glob lands while 25 enemy shots fly: 117 % load in
+  room 07 of the run.
