@@ -74,6 +74,9 @@ constexpr int flash_frames = 6;
 constexpr int burn_frames = 270;
 constexpr int burn_beat = 90;
 constexpr int burn_damage = 14;                    // 3.375 in the original
+constexpr int lantern_reach = 40;                 // px from the player to the middle of its spot
+constexpr int lantern_radius = 32;
+constexpr int lantern_linger = 30;                 // frames of burning outside the spot
 constexpr int knockback_frames = 3;
 constexpr int knockback_speed = 341;
 constexpr int player_knockback_frames = 6;
@@ -441,6 +444,7 @@ public:
     [[nodiscard]] const RoomLayout& layout() const { return room_layouts[floor.rooms[room].layout]; }
 
     // For the map: whether a room shows and whether something was left in it
+    [[nodiscard]] Vec lantern_spot() const;        // its middle on the floor
     [[nodiscard]] Vec orbiting() const;            // where the eye is seen on its round, its height taken off
     [[nodiscard]] bool on_map(int room) const;
     [[nodiscard]] bool has_loot(int room) const;
@@ -574,6 +578,7 @@ private:
     Pickup& _drop(PickupKind kind, int x, int y);
     void _shoot(const Vec& from, const Vec& velocity, int lift);
     void _swing();
+    void _shine();
     [[nodiscard]] bool _strikes(const Rect& hurtbox) const;
     void _hurt_enemy(Enemy& enemy, const Vec& push, int damage);
     void _hurt_boss(int damage);

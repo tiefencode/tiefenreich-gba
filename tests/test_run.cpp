@@ -1761,6 +1761,82 @@ static void test_the_fire_beetle_makes_shots_and_the_sword_ignite()
     }
 }
 
+static void test_the_lantern_burns_who_stands_in_its_spot()
+{
+    for(Side side : sides)
+    {
+        for(int distance : { -lantern_reach, lantern_reach, lantern_reach + lantern_radius - 4, lantern_reach + lantern_radius + 4 })
+        {
+            World world = with(bit(Item::lantern));
+            world.player.position = at(160, 90);
+            world.player.facing = side;
+            const Vec out = outwards(side);
+            const Enemy& enemy = put_zombie(world, at(160 + out.x * distance, 90 + out.y * distance));
+            run(world, 1);
+            CHECK((enemy.burning.left > 0) == (distance > 0 && distance < lantern_reach + lantern_radius));
+        }
+    }
+    World without = arena();
+    without.player.facing = Side::right;
+    put_zombie(without, { without.player.position.x + lantern_reach * unit, without.player.position.y });
+    run(without, 1);
+    CHECK(! without.enemies[0].burning.left);
+}
+
+static void test_the_lantern_hurts_at_the_beat_and_lingers_for_half_a_second()
+{
+    World world = with(bit(Item::lantern));
+    world.player.facing = Side::right;
+    Enemy& enemy = put_zombie(world, at(0, 0));
+    enemy.hit_points = 1000;
+    for(int i = 1; i <= 2 * burn_beat; ++i)
+    {
+        enemy.position = world.lantern_spot();
+        run(world, 1);
+        CHECK(enemy.hit_points == 1000 - i / burn_beat * burn_damage);
+    }
+    world.player.facing = Side::left;
+    int frames = 0;
+    while(enemy.burning.left && frames < 1000)
+    {
+        enemy.position = { world.player.position.x + lantern_reach * unit, world.player.position.y };
+        run(world, 1);
+        ++frames;
+    }
+    // The first frame of it passed in the light
+    CHECK(frames == lantern_linger - 1);
+}
+
+static void test_the_lantern_does_not_shorten_a_longer_fire()
+{
+    World world = with(bit(Item::lantern));
+    world.player.facing = Side::right;
+    Enemy& enemy = put_zombie(world, world.lantern_spot());
+    enemy.burning.left = burn_frames;
+    run(world, 1);
+    CHECK(enemy.burning.left >= burn_frames - 1);
+}
+
+static void test_the_lantern_burns_the_boss_only_on_the_floor()
+{
+    World world = with(bit(Item::lantern));
+    world.player.facing = Side::right;
+    Boss& boss = world.boss;
+    boss.kind = BossKind::spider;
+    boss.state = BossState::fighting;
+    boss.position = world.lantern_spot();
+    boss.hit_points = 1000;
+    boss.clock = 1000;
+    World flying = world;
+    run(world, 1);
+    CHECK(boss.burning.left > 0);
+    flying.boss.attack = BossAttack::leap;
+    flying.boss.attacking = leap_frames / 2;
+    CHECK(flying.boss.height() > 0);
+    run(flying, 1);
+    CHECK(! flying.boss.burning.left);
+}
+
 static void test_friends_do_not_ignite()
 {
     World world = with_flying_eye();
@@ -1873,6 +1949,10 @@ int main()
     test_the_boss_burns_and_can_die_of_it();
     test_a_boss_does_not_burn_to_death_in_the_air();
     test_the_fire_beetle_makes_shots_and_the_sword_ignite();
+    test_the_lantern_burns_who_stands_in_its_spot();
+    test_the_lantern_hurts_at_the_beat_and_lingers_for_half_a_second();
+    test_the_lantern_does_not_shorten_a_longer_fire();
+    test_the_lantern_burns_the_boss_only_on_the_floor();
     test_friends_do_not_ignite();
     test_the_cross_ignites_everybody_in_the_room();
     return report();

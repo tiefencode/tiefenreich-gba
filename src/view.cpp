@@ -111,6 +111,8 @@
 #include "bn_sprite_items_item_eye.h"
 #include "bn_sprite_items_item_skunk.h"
 #include "bn_sprite_items_item_fire_beetle.h"
+#include "bn_sprite_items_item_lantern.h"
+#include "bn_sprite_items_lantern_spot.h"
 #include "bn_sprite_items_item_cross.h"
 #include "bn_sprite_items_eye.h"
 #include "bn_sprite_items_eye_flying.h"
@@ -332,6 +334,8 @@ namespace
           { "Stinki kämpft manchmal mit", "Stinky sometimes joins the fight" } },
         { bn::sprite_items::item_fire_beetle, { "Glutkäfer", "Ember Beetle" },
           { "Treffer setzen Gegner in Brand", "Hits set enemies on fire" } },
+        { bn::sprite_items::item_lantern, { "Höllenlaterne", "Hell Lantern" },
+          { "Ihr Licht setzt Gegner in Brand", "Its light sets enemies on fire" } },
         { bn::sprite_items::item_speed_book, { "Zauberbuch: Kunst des Laufens", "Spellbook: The Art of Running" },
           { "R: Etwas schneller", "R: A bit faster" } },
         { bn::sprite_items::item_range_book, { "Zauberbuch: Auf Distanz schießen", "Spellbook: Shooting from Afar" },
@@ -613,6 +617,7 @@ View::Stage::Stage(const bn::camera_ptr& camera) :
     player(placed(bn::sprite_items::player, camera)),
     player_shadow(shadow(bn::sprite_items::shadow, camera)),
     outline(shadow(bn::sprite_items::player_outline, camera)),
+    spot(shadow(bn::sprite_items::lantern_spot, camera)),
     eye(placed(bn::sprite_items::eye, camera)),
     eye_shadow(shadow(bn::sprite_items::shadow, camera)),
     skunk(placed(bn::sprite_items::skunk, camera)),
@@ -636,6 +641,7 @@ View::Stage::Stage(const bn::camera_ptr& camera) :
     slot_back.set_blending_enabled(true);
     slot_back.set_z_order(status_order + 1);
     carried.set_z_order(status_order - 1);
+    spot.set_z_order(shadow_order + 1);
     swollen.set_scale(swelling);
 
     for(int i = 0; i < max_hearts; ++i)
@@ -1556,6 +1562,9 @@ void View::_draw_player(const game::World& world)
     stage.player.set_visible(player.dead || player.hurt || (player.invulnerable / 6) % 2 == 0);
     stage.player_shadow.set_position(screen(player.position));
     stage.player_shadow.set_visible(! flooded);
+
+    stage.spot.set_visible(world.items & game::bit(game::Item::lantern) && ! player.dead && ! _in_well && ! _in_courtyard);
+    stage.spot.set_position(screen(world.lantern_spot()));
 
     // The moonstone ring's line. A gleam crosses it every 3 s and whenever it wards a shot off
     const bool lined = world.stats.wards && ! player.dead && ! player.hurt && ! _in_well;

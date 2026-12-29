@@ -852,7 +852,8 @@ and any other effect beside the flashing.
 ### 5c: Lantern and bag
 
 - **LANTERN-1** One round, warm, half transparent spot of light shall lie on
-  the floor ahead of the player and turn with the facing. It is a sprite, so the
+  the floor ahead of the player and turn at once with the facing, but not in the
+  well and the courtyard. It is a sprite, so the
   room gets no darker and the light under the staffs stays as it is.
 - **LANTERN-2** Every enemy and boss standing in the spot shall burn, and for
   0.5 s after leaving it. The original's cone, its weaker lights to the sides
@@ -870,12 +871,14 @@ and any other effect beside the flashing.
 |---|---|---|
 | Glutkäfer | shots, also those of the staffs, and the sword set enemies and bosses on fire; friends do not. The shots glow orange instead of violet, chestnuts stay as they are | original |
 | Kruzefix | one-use item: every enemy in the room and the boss burn | original, there charged by crystals |
+| Höllenlaterne | a spot of light that burns whoever stands in it; see LANTERN | original, there a cone |
 | Faules Ei | one more heart; poisons the player once; whoever touches the player is poisoned | original |
 | Magischer Schinken | one more heart; poison on the player lasts half as long | original |
 
 | Value | Stage 5 | Source |
 |---|---|---|
 | Burning: time, beat, damage | 4.5 s, 1.5 s, 3.5 | original, there 3.375 |
+| Lantern's spot: middle ahead of the player, radius | 40 px, 32 px | new; the original's cone reaches 96 px |
 | Poison on enemies and bosses: beat, damage | 3 s, 7 | original |
 | Poison on the player: beat | 3 s | original |
 | Poison by touching the player with the Faules Ei | 12 s | original |

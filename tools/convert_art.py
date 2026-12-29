@@ -715,6 +715,19 @@ def dust(age):
     return result
 
 
+def lantern_spot():
+    """The lantern's light on the floor: gold in the middle, darker rings outwards, their edges mixed pixel by pixel."""
+    rings = [(246, 205, 98), (164, 131, 41), (98, 65, 24)]
+    result = [[None] * 64 for _ in range(64)]
+    for y in range(64):
+        for x in range(64):
+            r = math.hypot(x - 31.5, y - 31.5)
+            step = int(r / 32 * 3 + (((x * 2 + y * 3) % 4) / 4 - 0.375) * 0.6)
+            if r < 32:
+                result[y][x] = rings[min(max(step, 0), 2)]
+    return result
+
+
 def staff_masks():
     """The mask through which light falls on the floor under a standing staff: segments that turn around a ring, in eight
     steps, as the segmented circle of the original's crystal items. The hardware shows the light where it is not empty."""
@@ -1002,6 +1015,7 @@ def main():
     write_sprite("spark", spark(), (8, 8), palette)
     write_sprite("slash", slashes, (32, 32), palette)
     write_sprite("shot", purple + warm, (8, 8), palette)
+    write_sprite("lantern_spot", [lantern_spot()], (64, 64), palette)
     write_sprite("ward", [ward(step) for step in range(4)], (16, 16), palette)
     # The rows of a living, unhurt figure: first with the plain line, then with each step of the gleam
     for name, sheet in (("player_outline", staff_sheet), ("player_sword_outline", sword_sheet)):
@@ -1050,13 +1064,14 @@ def main():
              "snake": "three_tounged_snake", "ball": "bouncy_ball_2", "arrow": "ghost_arrow", "chestnut": "chestnut",
              "frog": "inflated_frog", "package": "package", "goblin_juice": "mate", "ferry_coin": "coin_ferryman", "key_ring": "keys",
              "evil_spell": "evil_spell", "eel": "wavy_eel", "evergreen": "evergreen_heart", "map": "map", "ring": "ring_moon",
-             "eye": "eye", "skunk": "skunk", "fire_beetle": "fire_beetle"}
+             "eye": "eye", "skunk": "skunk", "fire_beetle": "fire_beetle",
+             "lantern": "lantern"}
     pictures = {name: halve_figure(read_png(assets / f"items/{file}.png")) for name, file in items.items()}
     pictures["eye"] = halve_figure(red_iris(read_png(assets / "items/eye.png")))
     # The pause shows all items at once, and their palettes nearly fill the hardware's 16
     alike = [("box", "music_box", "package", "goblin_juice", "key_ring"), ("chestnut", "ferry_coin", "frog", "evil_spell"),
              ("feather", "eel"), ("ball", "fire_beetle"), ("stew", "evergreen"), ("snake", "map"), ("arrow", "ring"),
-             ("sneakers", "eye"), ("needle", "skunk")]
+             ("sneakers", "eye"), ("needle", "skunk"), ("bread", "lantern")]
     palettes = {name: shared_palette([[pictures[other] for other in group]]) for group in alike for name in group}
     for name, picture in pictures.items():
         write_sprite(f"item_{name}", [picture], (16, 16), palettes.get(name))

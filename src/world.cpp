@@ -473,9 +473,9 @@ namespace
         return enemy.state == EnemyState::entering || enemy.state == EnemyState::chasing;
     }
 
-    void ignite(Status& burning, bool catches)
+    void ignite(Status& burning, bool catches, int frames = burn_frames)
     {
-        burning.left = catches ? burn_frames : burning.left;
+        burning.left = catches && frames > burning.left ? frames : burning.left;
     }
 
     // Goes on by a frame, and whether it hurts in this one
@@ -1038,6 +1038,11 @@ void World::step(const Input& input)
     _step_waiting();
     _step_plan();
     _step_wave();
+
+    if(items & bit(Item::lantern))
+    {
+        _shine();
+    }
 
     for(int i = 0; i < max_enemies; ++i)
     {
@@ -2829,6 +2834,26 @@ bool World::_sets_off(const EnemyShot& pile)
     }
 
     return hit;
+}
+
+Vec World::lantern_spot() const
+{
+    const Vec out = outwards(player.facing);
+    return { player.position.x + out.x * lantern_reach * unit, player.position.y + out.y * lantern_reach * unit };
+}
+
+// Sets on fire whoever stands in the lantern's spot
+void World::_shine()
+{
+    const Vec spot = lantern_spot();
+    const auto lit = [&](const Vec& position) { return distance_squared(position, spot) <= lantern_radius * lantern_radius; };
+
+    for(Enemy& enemy : enemies)
+    {
+        ignite(enemy.burning, fights(enemy) && lit(enemy.position), lantern_linger);
+    }
+
+    ignite(boss.burning, _boss_on_floor() && lit(boss.position), lantern_linger);
 }
 
 Vec World::orbiting() const
