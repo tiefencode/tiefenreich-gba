@@ -778,10 +778,13 @@ def main():
     drops_of_water = water_drop()
     # The lights and the drops need 12 colours, the chestnut takes the rest
     lights = shared_palette([purple, slime, red, health, slashes, drops_of_water])
-    chestnut = [[(*p, 255) if p else (0, 0, 0, 0) for p in row] for row in resize(read_png(assets / "items/chestnut.png"), 24, 24)]
-    chestnut = [place(halve_figure(chestnut), 16, 16, bottom=False)]
-    palette = lights + quantise(histogram(p for row in chestnut[0] for p in row), 15 - len(lights))
-    write_sprite("chestnut", chestnut, (16, 16), palette)
+    chestnut = halve_figure(read_png(assets / "items/chestnut.png"))
+    # Only in its own colours and the lights' black: their yellow and green would speckle it
+    dark = min(lights, key=sum)
+    browns = quantise(histogram(p for row in chestnut for p in row if p and sum(p) > 120), 15 - len(lights))
+    chestnut = [[p and min([dark, *browns], key=lambda c: math.dist(c, p)) for p in row] for row in chestnut]
+    palette = lights + browns
+    write_sprite("chestnut", [chestnut], (16, 16), palette)
     write_sprite("drop", drops_of_water, (8, 8), palette)
     write_sprite("slash", slashes, (32, 32), palette)
     write_sprite("shot", purple, (8, 8), palette)
