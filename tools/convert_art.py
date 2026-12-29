@@ -956,7 +956,7 @@ def main():
                "statue_niche", "tablet", "wall_broken", "wall_niche", "column_base", "column_stump"),
               ("rock_spire", "rocks_pile", "rocks_small", "ruin_fern"),
               ("banner", "barrel", "crate", "pots"))
-    chests = [place(half(f"pickups/chest_{state}.png"), 32, 64) for state in ("closed", "locked", "open", "locked_open")]
+    chests = [place(half(f"pickups/chest_{state}.png"), 32, 32) for state in ("closed", "locked", "open", "locked_open")]
     # The few golden pixels of the lock count more, or the browns take all colours
     gold = [[[p for p in row if p and p[0] > p[2] + 90] for row in chest] for chest in chests]
     for group in groups:
@@ -966,14 +966,15 @@ def main():
         palette = shared_palette([list(pictures.values()), list(soaked.values())] +
                                  ([chests, wet(chests, follow=True)] + [gold] * 12 if with_chests else []))
         if with_chests:
-            write_sprite("chest", chests, (32, 64), palette)
-            write_sprite("chest_wet", wet(chests, follow=True), (32, 64), palette)
+            write_sprite("chest", chests, (32, 32), palette)
+            write_sprite("chest_wet", wet(chests, follow=True), (32, 32), palette)
             write_sprite("splinter", splinters(), (8, 8), palette)
             write_sprite("dust", [dust(age) for age in range(4)], (32, 32), palette)
         for name, picture in pictures.items():
-            width = 32 if len(picture[0]) <= 32 else 64
-            write_sprite(name, [place(picture, width, 64)], (width, 64), palette)
-            write_sprite(f"{name}_wet", [place(soaked[name], width, 64)], (width, 64), palette)
+            # A picture with nothing above its lowest 32 rows takes half the video memory
+            width, height = 32 if len(picture[0]) <= 32 else 64, 64 if any(p for row in picture[:-32] for p in row) else 32
+            for sheet, look in ((name, picture), (f"{name}_wet", soaked[name])):
+                write_sprite(sheet, [place(look[-height:], width, height)], (width, height), palette)
 
     doors = [half(f"rooms/door_{state}.png") for state in ("closed", "locked", "open", "stairs")]
     # The water runs into the doorway from where it ends at the wall; the side doors stand 2 px further from the floor

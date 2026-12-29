@@ -426,7 +426,7 @@ namespace
     void stand(bn::sprite_ptr& sprite, const game::Rect& footprint, bool low)
     {
         const int bottom = footprint.y + footprint.h;
-        sprite.set_position(footprint.x + footprint.w / 2 - room_centre_x, bottom - 32 - room_centre_y);
+        sprite.set_position(footprint.x + footprint.w / 2 - room_centre_x, bottom - sprite.shape_size().height() / 2 - room_centre_y);
         sprite.set_z_order(room_order - (low ? footprint.y + 2 : bottom));
     }
 
