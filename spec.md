@@ -37,6 +37,8 @@ A native GBA demake for a physical small run of 10 to 25 cartridges.
   camera follows the player and stops at the room's edge.
 - The player walks in eight directions and faces four. B shoots; holding it
   fixes facing and shot direction.
+- The facing stays while its direction is held, also diagonally, as in The
+  Minish Cap; the original turns to the newest one, which flickers on a cross pad.
 - Diagonally the figure moves on both axes in the same frames, never in stairs.
 - WHEN less than half the player's body is stopped by a wall or an obstacle
   while walking straight, the player shall glide around its corner, as the

@@ -1226,8 +1226,8 @@ void World::_step_player(const Input& input)
     const bool armed = this->armed();
     const bool shooting = input.shoot;
 
-    // Holding B keeps the direction
-    if(_order_size && ! (shooting && player.shooting))
+    // Holding B keeps the direction, and so does a second one held with it
+    if(_order_size && ! _held[int(player.facing)] && ! (shooting && player.shooting))
     {
         player.facing = Side(_order[_order_size - 1]);
     }

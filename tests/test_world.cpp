@@ -2,13 +2,17 @@
 
 // --- walking and shooting
 
-static void test_player_walks_and_faces_the_last_pressed_direction()
+static void test_player_walks_and_keeps_the_facing_while_its_direction_is_held()
 {
     World world = arena();
     const Vec start = world.player.position;
     run(world, 10, "r");
     CHECK(world.player.position.x - start.x == 10 * player_speed);
     CHECK(world.player.facing == Side::right);
+    run(world, 2, "ru");
+    CHECK(world.player.facing == Side::right);
+    run(world, 2, "u");
+    CHECK(world.player.facing == Side::up);
     run(world, 2, "ru");
     CHECK(world.player.facing == Side::up);
     run(world, 2, "r");
@@ -1631,7 +1635,7 @@ static void test_the_well_keeps_the_run_after_a_jump_of_the_debug_menu()
 
 int main()
 {
-    test_player_walks_and_faces_the_last_pressed_direction();
+    test_player_walks_and_keeps_the_facing_while_its_direction_is_held();
     test_a_diagonal_walk_moves_both_axes_in_the_same_frames();
     test_the_player_glides_around_a_corner_it_hardly_touches();
     test_player_stays_inside_every_room();
