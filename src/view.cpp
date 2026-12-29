@@ -155,6 +155,7 @@
 #include "bn_sprite_items_web.h"
 #include "bn_sprite_items_slimelet.h"
 #include "bn_sprite_items_staff.h"
+#include "bn_sprite_items_staff_mask.h"
 #include "bn_sprite_items_staff_ring.h"
 #include "bn_sprite_items_statue_niche.h"
 #include "bn_sprite_items_tablet.h"
@@ -580,6 +581,8 @@ View::Stage::Stage(const bn::camera_ptr& camera) :
     for(int i = 0; i < game::max_staffs; ++i)
     {
         staffs.push_back(placed(bn::sprite_items::staff, camera));
+        masks.push_back(placed(bn::sprite_items::staff_mask, camera));
+        masks.back().set_window_enabled(true);
         crystals.push_back(fixed_icon(bn::sprite_items::crystal, -110 + i * 13, -56));
     }
 
@@ -795,7 +798,7 @@ void View::_make_background(const game::World& world)
 
     _light = bn::regular_bg_items::light.create_bg(0, 0);
     _light->set_camera(_camera);
-    _light->set_priority(light_priority);
+    _light->set_z_order(-3);
     _light->set_blending_enabled(true);
     _light->set_visible(false);
     bn::window::outside().set_show_bg(*_light, false);
@@ -1103,6 +1106,8 @@ void View::_draw_world(const game::World& world)
     const bn::fixed_point focus = screen(world.player.position, 8);
     _camera.set_position(bn::clamp(focus.x(), bn::fixed(-camera_limit_x), bn::fixed(camera_limit_x)),
                          bn::clamp(focus.y(), bn::fixed(-camera_limit_y), bn::fixed(camera_limit_y)));
+
+    _draw_circles(world);
 
     if(_water)
     {
@@ -1672,7 +1677,6 @@ void View::_draw_light(const game::World& world)
 {
     Stage& stage = *_stage;
     const int age = game::light_frames - world.light;
-    _light->set_visible(world.light);
     stage.player.set_bg_priority(world.light ? light_priority : room_priority);
 
     for(int i = 0; i < max_sparks; ++i)
@@ -1697,8 +1701,42 @@ void View::_draw_light(const game::World& world)
         const int open = bn::min(age, world.light) / 3;
         const int pillar = open < 2 ? open : 2 + age / 5 % 2;
         const bn::fixed_point feet = screen(world.player.position);
-        _light->set_position(feet.x() + 128 - half - pillar * 2 * half, feet.y() + 128 - foot);
+        _light->set_position(feet.x() + 256 - half - pillar * 2 * half, feet.y() + 128 - foot);
         bn::rect_window::internal().set_boundaries(-room_centre_y, feet.x() - half, feet.y() + 10, feet.x() + half);
+    }
+}
+
+// Under every standing staff the hardware shows the violet half of the light, on the floor and only through the masks.
+// The pillar needs the light for itself, so meanwhile the circles are gone
+void View::_draw_circles(const game::World& world)
+{
+    bool shown = false;
+
+    for(int i = 0; i < game::max_staffs; ++i)
+    {
+        const game::Staff& staff = world.staffs[i];
+        bn::sprite_ptr& mask = _stage->masks[i];
+        const bool visible = staff.standing && ! world.staff_marked && ! world.light;
+        mask.set_visible(visible);
+        shown |= visible;
+
+        if(visible)
+        {
+            mask.set_position(screen(staff.position));
+            show_frame(mask, bn::sprite_items::staff_mask, (_clock / 6) % 8);
+        }
+    }
+
+    _light->set_visible(world.light || shown);
+    _light->set_priority(world.light ? light_priority : room_priority);
+    bn::window::internal().set_show_bg(*_light, world.light);
+
+    if(shown)
+    {
+        // The streaks lie on the floor and drift; they repeat, so the violet half always covers the screen
+        const int x = _camera.x().shift_integer();
+        const int shift = (x + _clock / 8) & 15;
+        _light->set_position(x - bn::display::width() / 2 - shift, (_clock / 6) & 31);
     }
 }
 

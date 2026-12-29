@@ -47,6 +47,7 @@ private:
         bn::sprite_ptr drop;                       // of water, falling now and then
         bn::vector<bn::sprite_ptr, max_hearts> hearts;
         bn::vector<bn::sprite_ptr, game::max_staffs> staffs;
+        bn::vector<bn::sprite_ptr, game::max_staffs> masks;     // of the light under them
         bn::vector<bn::sprite_ptr, game::max_staffs> crystals;
         bn::vector<bn::sprite_ptr, game::max_loot> loot;
         bn::vector<bn::sprite_ptr, health_cells> health;
@@ -119,6 +120,7 @@ private:
     void _draw_boss(const game::World& world);
     void _draw_shots(const game::World& world);
     void _draw_light(const game::World& world);
+    void _draw_circles(const game::World& world);
     void _draw_status(const game::World& world);
     void _play(unsigned events, int level);
 };

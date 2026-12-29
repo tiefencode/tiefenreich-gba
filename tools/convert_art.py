@@ -528,9 +528,14 @@ def write_light(name):
             reach = math.hypot(across / (half + 9), down / (half * 0.32 + 3))
             glow = max(beam, 0.75 * min(1, (1 - reach) * 3) if reach < 1 else 0)
             row.append(min(15, int(glow * 15 + order[y % 4 * 4 + x % 4] / 16)))
+        # Beside the pillars the light under the staffs: streaks that repeat every 16 px across and 32 px down
+        for x in range(256):
+            wave = math.cos(2 * math.pi * (x / 16 + y / 32)) + 0.8 * math.cos(2 * math.pi * (x / 16 - y / 16)) + 0.5 * math.cos(2 * math.pi * y / 8)
+            row.append(17 + min(14, max(0, int((wave / 2.3 + 1) / 2 * 15))))
         rows.append(row)
-    write_bmp(OUT / f"{name}.bmp", rows, [(0, 0, 0)] + palette)
-    (OUT / f"{name}.json").write_text(json.dumps({"type": "regular_bg", "bpp_mode": "bpp_4"}, indent=4) + "\n")
+    violets = [tuple(round(a + (b - a) * (i / 14) ** 1.5) for a, b in zip((165, 60, 215), (255, 232, 255))) for i in range(15)]
+    write_bmp(OUT / f"{name}.bmp", rows, [(0, 0, 0)] + palette + [(0, 0, 0)] + violets)
+    (OUT / f"{name}.json").write_text(json.dumps({"type": "regular_bg", "bpp_mode": "bpp_4_manual"}, indent=4) + "\n")
 
 
 def ellipse(width, height, cell_width, cell_height):
@@ -646,6 +651,20 @@ def staff_ring():
                 inside = ((x - 15.5) / 10.2) ** 2 + ((y - 7.5) / 4.4) ** 2 <= 1
                 result[y][x] = (123, 57, 139) if inside else (197, 123, 255)
     return result
+
+
+def staff_masks():
+    """The mask through which light falls on the floor under a standing staff: segments that turn around a ring, in eight
+    steps, as the segmented circle of the original's crystal items. The hardware shows the light where it is not empty."""
+    def disc(rx, ry):
+        return {(x, y) for y in range(16) for x in range(32) if ((x - 15.5) / rx) ** 2 + ((y - 7.5) / ry) ** 2 <= 1}
+
+    def turn(x, y):
+        return math.atan2((y - 7.5) / 7, (x - 15.5) / 15) / (2 * math.pi)
+
+    ring, band = disc(9.5, 4.2) - disc(8.2, 3.2), disc(15.5, 7.5) - disc(12.9, 5.8)
+    masks = [ring | {p for p in band if (turn(*p) * 4 - step / 8) % 1 < 0.72} for step in range(8)]
+    return [[[(197, 123, 255) if (x, y) in mask else None for x in range(32)] for y in range(16)] for mask in masks]
 
 
 BUTTON_A = ("    oooooo    |  ooggggggoo  | oggggggggggo | ogggwwwwgggo |"
@@ -880,6 +899,7 @@ def main():
     write_sprite("take_bar", takes, (16, 8), palette)
     write_sprite("slot", slot(22, 4), (32, 32), palette)
     write_sprite("staff_ring", [staff_ring()], (32, 16), palette)
+    write_sprite("staff_mask", staff_masks(), (32, 16), palette)
     write_sprite("button_a", [button_a()], (16, 16), palette)
 
     staff = [place(half("player/staff.png"), 16, 32)]

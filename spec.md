@@ -137,6 +137,11 @@ the floor is said in stage 2, Random floor.
   blink under it, about twice a second, and a dark grey button with a white A
   shall show above it, also during the take-back, whose bar then stands over
   the button. Leaving the room ends this, too.
+- **STAFF-18** Under every other standing staff, violet light shall show on the
+  floor, half transparent and below all figures: a ring with four segments
+  turning around it. A sprite as the hardware's window gives the shape, the
+  layer of the pillar of light the colour, so the circles are gone while the
+  pillar stands (USE-4).
 
 ### Sword
 
