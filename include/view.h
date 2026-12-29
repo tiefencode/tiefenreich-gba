@@ -35,7 +35,6 @@ private:
         bn::sprite_ptr player_shadow;
         bn::sprite_ptr outline;                    // of the player with the moonstone ring
         bn::sprite_ptr bag;                        // of the player, falling
-        bn::sprite_ptr spot;                       // of the lantern's light
         bn::sprite_ptr eye;                        // on its round or flying
         bn::sprite_ptr eye_shadow;
         bn::sprite_ptr skunk;
@@ -54,6 +53,7 @@ private:
         bn::vector<bn::sprite_ptr, max_hearts> hearts;
         bn::vector<bn::sprite_ptr, game::max_staffs> staffs;
         bn::vector<bn::sprite_ptr, game::max_staffs> masks;     // of the light under them
+        bn::vector<bn::sprite_ptr, 4> circle;      // of the lantern's light, a quarter each
         bn::vector<bn::sprite_ptr, game::max_staffs> crystals;
         bn::vector<bn::sprite_ptr, game::max_loot> loot;
         bn::vector<bn::sprite_ptr, health_cells> health;
@@ -96,6 +96,7 @@ private:
     bn::optional<bn::regular_bg_ptr> _walls;       // of a flooded room, over the water
     bn::optional<bn::sprite_ptr> _wader;           // what shows of the player above the water
     bn::optional<bn::regular_bg_ptr> _light;       // over everything but the status, seen only through a window
+    bool _darkens = false;                         // the light, with the lantern
     bool _in_well = false;
     bool _in_courtyard = false;
     bn::optional<Stage> _stage;

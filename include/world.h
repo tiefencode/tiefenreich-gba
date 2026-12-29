@@ -81,9 +81,8 @@ constexpr int egg_poison_frames = 720;            // on whoever touches the play
 constexpr int bag_interval = 600;                 // between two plague bags of the player
 constexpr int bag_drop_damage = 14;
 constexpr int bag_poison_frames = 180;
-constexpr int lantern_reach = 40;                 // px from the player to the middle of its spot
-constexpr int lantern_radius = 32;
-constexpr int lantern_linger = 30;                 // frames of burning outside the spot
+constexpr int lantern_radius = 44;                 // px of its circle around the player
+constexpr int lantern_linger = 30;                 // frames of burning outside it
 constexpr int knockback_frames = 3;
 constexpr int knockback_speed = 341;
 constexpr int player_knockback_frames = 6;
@@ -466,7 +465,6 @@ public:
     [[nodiscard]] const RoomLayout& layout() const { return room_layouts[floor.rooms[room].layout]; }
 
     // For the map: whether a room shows and whether something was left in it
-    [[nodiscard]] Vec lantern_spot() const;        // its middle on the floor
     [[nodiscard]] Vec orbiting() const;            // where the eye is seen on its round, its height taken off
     [[nodiscard]] bool on_map(int room) const;
     [[nodiscard]] bool has_loot(int room) const;

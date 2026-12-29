@@ -2934,17 +2934,13 @@ bool World::_sets_off(const EnemyShot& pile)
     return hit;
 }
 
-Vec World::lantern_spot() const
-{
-    const Vec out = outwards(player.facing);
-    return { player.position.x + out.x * lantern_reach * unit, player.position.y + out.y * lantern_reach * unit };
-}
-
-// Sets on fire whoever stands in the lantern's spot
+// Sets on fire whoever stands in the lantern's circle
 void World::_shine()
 {
-    const Vec spot = lantern_spot();
-    const auto lit = [&](const Vec& position) { return distance_squared(position, spot) <= lantern_radius * lantern_radius; };
+    const auto lit = [&](const Vec& position)
+    {
+        return distance_squared(position, player.position) <= lantern_radius * lantern_radius;
+    };
 
     for(Enemy& enemy : enemies)
     {

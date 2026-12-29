@@ -116,7 +116,7 @@
 #include "bn_sprite_items_item_ham.h"
 #include "bn_sprite_items_item_plague_bag.h"
 #include "bn_sprite_items_plague_bag.h"
-#include "bn_sprite_items_lantern_spot.h"
+#include "bn_sprite_items_lantern_mask.h"
 #include "bn_sprite_items_item_cross.h"
 #include "bn_sprite_items_eye.h"
 #include "bn_sprite_items_eye_flying.h"
@@ -355,7 +355,7 @@ namespace
         { bn::sprite_items::item_fire_beetle, { "Glutkäfer", "Ember Beetle" },
           { "Treffer setzen Gegner in Brand", "Hits set enemies on fire" } },
         { bn::sprite_items::item_lantern, { "Höllenlaterne", "Hell Lantern" },
-          { "Ihr Licht setzt Gegner in Brand", "Its light sets enemies on fire" } },
+          { "Wer dir nahe kommt, brennt", "Burns whoever comes near" } },
         { bn::sprite_items::item_rotten_egg, { "Faules Ei", "Rotten Egg" },
           { "Wer dich berührt, wird vergiftet", "Whoever touches you is poisoned" } },
         { bn::sprite_items::item_ham, { "Magischer Schinken", "Magic Ham" },
@@ -654,7 +654,6 @@ View::Stage::Stage(const bn::camera_ptr& camera) :
     player_shadow(shadow(bn::sprite_items::shadow, camera)),
     outline(shadow(bn::sprite_items::player_outline, camera)),
     bag(placed(bn::sprite_items::plague_bag, camera)),
-    spot(shadow(bn::sprite_items::lantern_spot, camera)),
     eye(placed(bn::sprite_items::eye, camera)),
     eye_shadow(shadow(bn::sprite_items::shadow, camera)),
     skunk(placed(bn::sprite_items::skunk, camera)),
@@ -678,7 +677,6 @@ View::Stage::Stage(const bn::camera_ptr& camera) :
     slot_back.set_blending_enabled(true);
     slot_back.set_z_order(status_order + 1);
     carried.set_z_order(status_order - 1);
-    spot.set_z_order(shadow_order + 1);
     swollen.set_scale(swelling);
 
     for(int i = 0; i < max_hearts; ++i)
@@ -692,6 +690,14 @@ View::Stage::Stage(const bn::camera_ptr& camera) :
         masks.push_back(placed(bn::sprite_items::staff_mask, camera));
         masks.back().set_window_enabled(true);
         crystals.push_back(fixed_icon(bn::sprite_items::crystal, -110 + i * 13, -56));
+    }
+
+    for(int i = 0; i < 4; ++i)
+    {
+        circle.push_back(placed(bn::sprite_items::lantern_mask, camera));
+        circle.back().set_window_enabled(true);
+        circle.back().set_horizontal_flip(i % 2);
+        circle.back().set_vertical_flip(i / 2);
     }
 
     for(int i = 0; i < game::max_loot; ++i)
@@ -919,7 +925,7 @@ void View::_make_background(const game::World& world)
     _light->set_z_order(-3);
     _light->set_blending_enabled(true);
     _light->set_visible(false);
-    bn::window::outside().set_show_bg(*_light, false);
+    _darkens = false;
 }
 
 void View::_draw_story(const game::Game& game)
@@ -1606,9 +1612,6 @@ void View::_draw_player(const game::World& world)
     stage.player_shadow.set_position(screen(player.position));
     stage.player_shadow.set_visible(! flooded);
 
-    stage.spot.set_visible(world.items & game::bit(game::Item::lantern) && ! player.dead && ! _in_well && ! _in_courtyard);
-    stage.spot.set_position(screen(world.lantern_spot()));
-
     // The moonstone ring's line. A gleam crosses it every 3 s and whenever it wards a shot off
     const bool lined = world.stats.wards && ! player.dead && ! player.hurt && ! _in_well;
     stage.outline.set_visible(lined && stage.player.visible());
@@ -1930,13 +1933,43 @@ void View::_draw_light(const game::World& world)
         _light->set_position(feet.x() + 256 - half - pillar * 2 * half, feet.y() + 128 - foot);
         bn::rect_window::internal().set_boundaries(-room_centre_y, feet.x() - half, feet.y() + 10, feet.x() + half);
     }
+    else
+    {
+        bn::rect_window::internal().set_boundaries(0, 0, 0, 0);
+    }
 }
 
 // Under every standing staff the hardware shows the violet half of the light, on the floor and only through the masks.
-// The pillar needs the light for itself, so meanwhile the circles are gone
+// The pillar needs the light for itself, so meanwhile the circles are gone.
+// With the lantern the violet turns black and lies over all but the masks: its circle and the staffs' stay bright
 void View::_draw_circles(const game::World& world)
 {
-    bool shown = false;
+    const bool lantern = world.items & game::bit(game::Item::lantern) && ! _in_well && ! _in_courtyard;
+    const bool darkens = lantern && ! world.light;
+    bool shown = darkens;
+
+    if(lantern != _darkens)
+    {
+        _darkens = lantern;
+        bn::bg_palette_ptr palette = _light->palette();
+        bn::array<bn::color, 32> colors;
+        const bn::span<const bn::color> own = bn::regular_bg_items::light.palette_item().colors_ref();
+
+        for(int i = 0; i < 32; ++i)
+        {
+            colors[i] = lantern && i > 16 ? bn::color() : own[i];
+        }
+
+        palette.set_colors(colors);
+    }
+
+    for(int i = 0; i < 4; ++i)
+    {
+        bn::sprite_ptr& quarter = _stage->circle[i];
+        quarter.set_visible(darkens);
+        quarter.set_position(screen(world.player.position, 8) + bn::fixed_point(i % 2 ? 32 : -32, i / 2 ? 32 : -32));
+        show_frame(quarter, bn::sprite_items::lantern_mask, _clock / 6 % 5 == 0);
+    }
 
     for(int i = 0; i < game::max_staffs; ++i)
     {
@@ -1954,8 +1987,10 @@ void View::_draw_circles(const game::World& world)
     }
 
     _light->set_visible(world.light || shown);
-    _light->set_priority(world.light ? light_priority : room_priority);
+    _light->set_priority(world.light || darkens ? light_priority : room_priority);
     bn::window::internal().set_show_bg(*_light, world.light);
+    bn::window::sprites().set_show_bg(*_light, ! darkens);
+    bn::window::outside().set_show_bg(*_light, darkens);
 
     if(shown)
     {

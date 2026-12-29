@@ -715,17 +715,10 @@ def dust(age):
     return result
 
 
-def lantern_spot():
-    """The lantern's light on the floor: gold in the middle, darker rings outwards, their edges mixed pixel by pixel."""
-    rings = [(246, 205, 98), (164, 131, 41), (98, 65, 24)]
-    result = [[None] * 64 for _ in range(64)]
-    for y in range(64):
-        for x in range(64):
-            r = math.hypot(x - 31.5, y - 31.5)
-            step = int(r / 32 * 3 + (((x * 2 + y * 3) % 4) / 4 - 0.375) * 0.6)
-            if r < 32:
-                result[y][x] = rings[min(max(step, 0), 2)]
-    return result
+def lantern_masks():
+    """The upper left quarter of the lantern's circle, now and then a pixel wider, as in the demo."""
+    return [[[(197, 123, 255) if math.hypot(63.5 - x, 63.5 - y) < radius else None for x in range(64)] for y in range(64)]
+            for radius in (44, 45)]
 
 
 def staff_masks():
@@ -975,6 +968,7 @@ def main():
     write_sprite("take_bar", takes, (16, 8), palette)
     write_sprite("slot", slot(22, 4), (32, 32), palette)
     write_sprite("staff_mask", staff_masks(), (32, 16), palette)
+    write_sprite("lantern_mask", lantern_masks(), (64, 64), palette)
     write_sprite("button_a", [button_a()], (16, 16), palette)
     # The friends take these colours, as no palette is left for their own. The original tints the eye's iris, too
     write_sprite("eye", [place(friend_eye(SMALL_EYE), 16, 16, bottom=False)], (16, 16), palette)
@@ -1021,7 +1015,6 @@ def main():
     write_sprite("spark", spark(), (8, 8), palette)
     write_sprite("slash", slashes, (32, 32), palette)
     write_sprite("shot", purple + warm + filth, (8, 8), palette)
-    write_sprite("lantern_spot", [lantern_spot()], (64, 64), palette)
     write_sprite("ward", [ward(step) for step in range(4)], (16, 16), palette)
     # The rows of a living, unhurt figure: first with the plain line, then with each step of the gleam
     for name, sheet in (("player_outline", staff_sheet), ("player_sword_outline", sword_sheet)):
