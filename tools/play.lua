@@ -121,7 +121,7 @@ end
 
 -- Something to take up in this room: loot, else its chest; hearts and crystals no one can take are left
 local function wanted(room)
-    for i = 0, 2 do
+    for i = 0, 3 do
         local base = room_field(room, at.loot) + i * at.pickup_size
         local kind = emu:read8(game + base)
         if kind == 3 or kind == 5 or (kind == 4 and int(at.staffs_owned) < 3) then return px(base + at.pickup_position) end
@@ -255,6 +255,7 @@ local over, over_once, last_keys, story, well = false, false, 0, 0, 0
 local places, at_room, burst, resumed = {}, -1, -100, -100
 local helped = 0
 local stood, last_x, last_y = 0, 0, 0
+local left_by_boss = 0
 local lingered, near_x, near_y = 0, 0, 0           -- on a few pixels, also when it trembles between two crates
 local last_missed, last_events = 0, 0
 -- The worst cases of the acceptance, forced or waited for: a blue wave of three with a mage, four slimelets with a ring, four
@@ -534,6 +535,9 @@ local function on_frame()
             local target = not lx and (room == 0 and level == 0 and not returned and "down" or next_side(room))
             if lx then
                 mask = walk(x, y, lx, ly)
+                -- Once it is drawn
+                left_by_boss = room == boss_room() and left_by_boss + 1 or 0
+                if left_by_boss == 10 then shot("boss_item") end
                 if emu:read8(game + room_field(room, at.chest)) > 0 then shot("chest" .. room) end
             elseif target then
                 local inner = { left = { 24, 90 }, right = { 296, 90 }, up = { 160, 26 }, down = { 160, 154 } }

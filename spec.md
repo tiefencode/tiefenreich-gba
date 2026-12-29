@@ -156,6 +156,9 @@ the floor is said in stage 2, Random floor.
 - **BOSS-4** Shots shall not push the boss back.
 - **BOSS-5** WHEN the boss dies, all slimelets and enemy shots shall vanish,
   and the exit shall open.
+- **BOSS-6** WHEN the boss dies, an item (ITEM-2) shall lie in the middle of its
+  room or near it. The original's story opens a shop there, its endless dungeon
+  leaves an item, too.
 
 ### Screens
 
@@ -467,8 +470,8 @@ comes filled.
 
 | Value | Stage 2 | Source |
 |---|---|---|
-| Open chest | empty 20 %, else 60 % a one-use item, else one pickup | original; items only in item rooms, LEVEL-9 |
-| Locked chest | 60 % a one-use item, else one or two pickups | original; items only in item rooms, LEVEL-9 |
+| Open chest | empty 20 %, else 60 % a one-use item, else one pickup | original; no items, LEVEL-9 |
+| Locked chest | 60 % a one-use item, else one or two pickups | original; no items, LEVEL-9 |
 | Pickup in a chest: key, half heart, heart | 46 %, 26 %, 28 % | original, without coins |
 | Room reward: crystal | 20 % | new; about 1.8 crystals a run, about as many as in a run over the original's four floors. On the later floors stage 4 sets it |
 | Room reward: nothing, key, half heart, heart, one-use item | 18 %, 21 %, 21 %, 13 %, 7 % | the original's shares of what the crystals leave, without coins |
@@ -652,7 +655,8 @@ troll's cauldron, coloured bosses, the blocked door on arrival.
 - **LEVEL-7** The pause map shall show the current floor only.
 - **LEVEL-8** WHEN the player dies, a new run shall start in the Depths without
   items, as SCREEN-3 and ITEM-7 say.
-- **LEVEL-9** Lasting items shall lie only in item rooms, so a run has eight.
+- **LEVEL-9** Lasting items shall lie only in item rooms and where a boss died
+  (BOSS-6), so a run has twelve.
 - **LEVEL-10** The exit of the last floor built shall lead to the ending.
 
 ### Mood
@@ -675,7 +679,7 @@ troll's cauldron, coloured bosses, the blocked door on arrival.
 
 ### Bosses
 
-BOSS-1, 3, 4 and 5 hold for every boss; its helpers count as slimelets do. Each
+BOSS-1, 3, 4, 5 and 6 hold for every boss; its helpers count as slimelets do. Each
 new boss has one trait of its own and otherwise uses the slime's attacks with
 its own pictures and sounds. The slime's shots are yellow, the rat's red as those
 of every enemy, the spider's white, the troll's like fire.
