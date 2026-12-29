@@ -16,7 +16,7 @@ player="$PWD/build-probe/effects-hidden.app"
 if [ ! -d "$player" ]; then
     cp -Rc /Applications/mGBA.app "$player"
     plutil -replace CFBundleIdentifier -string local.tiefenreich.effects-hidden "$player/Contents/Info.plist"
-    # mGBA comes to the front by itself even after open -g; macOS refuses that to a background app
+    # mGBA comes to the front by itself; macOS refuses that to a background app
     plutil -replace LSBackgroundOnly -bool true "$player/Contents/Info.plist"
     plutil -remove CFBundleDocumentTypes "$player/Contents/Info.plist" || true
     codesign --force --deep --sign - "$player" 2> /dev/null
@@ -24,7 +24,8 @@ fi
 if pgrep -f "mGBA .*--script" > /dev/null; then echo "another test emulator is running"; exit 1; fi
 trap 'pkill -f "$out/run.gba" || true' EXIT
 trap 'exit 1' INT TERM
-open -g -j -n "$player" --args -C mute=1 -C volume=0 -C videoSync=0 -C audioSync=0 --script "$out/run.lua" "$out/run.gba"
+clang -dynamiclib -framework AppKit ../../tools/no_window.m -o build-probe/no_window.dylib
+DYLD_INSERT_LIBRARIES=build-probe/no_window.dylib "$player/Contents/MacOS/mGBA" -C mute=1 -C volume=0 -C videoSync=0 -C audioSync=0 --script "$out/run.lua" "$out/run.gba" > /dev/null 2>&1 &
 i=0
 while [ ! -f "$out/done" ] && [ $i -lt 90 ]; do sleep 1; i=$((i + 1)); done
 cat "$out/log.txt"

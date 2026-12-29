@@ -32,7 +32,7 @@ if [ ! -d $player ]; then
     cp -Rc /Applications/mGBA.app $player
     plutil -replace CFBundleIdentifier -string local.tiefenreich.hidden $player/Contents/Info.plist
     plutil -replace CFBundleName -string tiefenreich-hidden $player/Contents/Info.plist
-    # mGBA comes to the front by itself even after open -g; macOS refuses that to a background app
+    # mGBA comes to the front by itself; macOS refuses that to a background app
     plutil -replace LSBackgroundOnly -bool true $player/Contents/Info.plist
     plutil -remove CFBundleDocumentTypes $player/Contents/Info.plist || true
     codesign --force --deep --sign - $player 2> /dev/null
@@ -40,7 +40,8 @@ fi
 # Only the emulator of this run, never one the developer has open or has taken over, and also when the run is broken off
 trap '[ -f "$out/taken" ] || pkill -f "$rom" || true; rm -f "${rom%.gba}".*' EXIT
 trap 'exit 1' INT TERM
-open -g -j -n $player --args -C mute=1 -C volume=0 -C videoSync=0 -C audioSync=0 --script "$out/run.lua" "$rom"
+clang -dynamiclib -framework AppKit tools/no_window.m -o build/tests/no_window.dylib
+DYLD_INSERT_LIBRARIES=build/tests/no_window.dylib $player/Contents/MacOS/mGBA -C mute=1 -C volume=0 -C videoSync=0 -C audioSync=0 --script "$out/run.lua" "$rom" > /dev/null 2>&1 &
 i=0
 while [ ! -f "$out/done" ] && [ $i -lt 110 ]; do sleep 1; i=$((i + 1)); [ $i -lt 8 ] || [ -f "$out/log.txt" ] || { echo "the script did not start"; break; }; done
 cat "$out/log.txt"
