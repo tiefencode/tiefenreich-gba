@@ -581,6 +581,42 @@ def red_iris(image):
     return [[tinted(p) for p in row] for row in image]
 
 
+# Set by hand after the original's eye, as halving it leaves no round shape
+EYE_COLOURS = {"o": (0, 0, 0), "W": (246, 238, 238), "P": (197, 172, 172), "M": (156, 115, 139),
+               "L": (230, 41, 49), "r": (205, 8, 8), "d": (123, 8, 8), "k": (57, 0, 8)}
+SMALL_EYE = ["...ooo...",
+             "..oWWWo..",
+             ".oWWWWPo.",
+             "oWWLrrWPo",
+             "oWWrkrWPo",
+             "oWWrrdWPo",
+             ".oWWWPPo.",
+             "..oPPMo..",
+             "...ooo..."]
+LARGE_EYE = ["...oooo...",
+             "..oWWWWo..",
+             ".oWWWWWPo.",
+             "oWWWLrWWPo",
+             "oWWLkkrWPo",
+             "oWWrkkdWPo",
+             "oWWWrdWPPo",
+             ".oWWWWPPo.",
+             "..oPPPMo..",
+             "...oooo..."]
+
+
+def friend_eye(rows):
+    return [[EYE_COLOURS.get(mark) for mark in row] for row in rows]
+
+
+def overlaid(frame, picture, left, top):
+    result = [list(row) for row in frame]
+    for y, row in enumerate(picture):
+        for x, p in enumerate(row):
+            result[top + y][left + x] = p or result[top + y][left + x]
+    return result
+
+
 def ward(step):
     """A shot going out at the ring: it turns pale, opens to a circle and breaks up."""
     result = [[None] * 16 for _ in range(16)]
@@ -927,9 +963,9 @@ def main():
     write_sprite("staff_mask", staff_masks(), (32, 16), palette)
     write_sprite("button_a", [button_a()], (16, 16), palette)
     # The friends take these colours, as no palette is left for their own. The original tints the eye's iris, too
-    small_eye = red_iris(read_png(assets / "items/eye_orbit.png"))
-    write_sprite("eye", [place(halve_figure([[(0, 0, 0, 0)] * 16] + [[(0, 0, 0, 0), *row, (0, 0, 0, 0)] for row in small_eye] + [[(0, 0, 0, 0)] * 16]), 8, 8)], (8, 8), palette)
-    write_sprite("eye_flying", [place(f, 32, 16) for f in cells(halve_figure(red_iris(read_png(assets / "items/eye_flying.png"))), 24, 16)], (32, 16), palette)
+    write_sprite("eye", [place(friend_eye(SMALL_EYE), 16, 16, bottom=False)], (16, 16), palette)
+    wings = cells(halve_figure(red_iris(read_png(assets / "items/eye_flying.png"))), 24, 16)
+    write_sprite("eye_flying", [overlaid(place(f, 32, 16), friend_eye(LARGE_EYE), 11, 4) for f in wings], (32, 16), palette)
     # Three quarters as large as its sheet, as in the original
     skunk = [resize(f, 36, 36) for f in cells(read_png(assets / "items/skunk_figure.png"), 48, 48)]
     skunk = [place(halve_figure([[(*p, 255) if p else (0, 0, 0, 0) for p in row] for row in f]), 32, 32) for f in skunk]

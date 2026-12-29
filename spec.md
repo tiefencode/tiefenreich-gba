@@ -358,8 +358,9 @@ effects; enemy sizes.
 - **FRIEND-6** Stinki shall come along to a quarter of the rooms entered for the first
   time and be gone in the next. "Raum neu" keeps it.
 - **FRIEND-7** Both use the colours of the hearts, as no sprite palette is left, so
-  the eye's iris is red instead of yellow. They do not show in the well and
-  outdoors.
+  the eye's iris is red instead of yellow. The eye is set by hand after the
+  original, 9 px wide on its round and 10 px flying, as halving it leaves no round
+  shape. They do not show in the well and outdoors.
 
 ### 2a: Chests and keys
 
