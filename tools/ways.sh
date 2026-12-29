@@ -4,12 +4,13 @@
 set -e
 cd "$(dirname "$0")/.."
 out="$(cd "$1" && pwd)/"
-cp tiefenreich-gba-probe.gba "$out/play.gba"
+rom="$PWD/build/tests/ways-$$.gba"              # in a temporary folder mGBA would ask where to copy it
+cp tiefenreich-gba-probe.gba "$rom"
 probe="0x$(/opt/devkitpro/devkitARM/bin/arm-none-eabi-nm tiefenreich-gba-probe.elf | awk '$3 == "probe" { print $1 }')"
 { echo "local dir, probe, seed = \"$out\", $probe, ${2:-1}"; cat tools/ways.lua; } > "$out/run.lua"
-trap 'pkill -f "$out/play.gba" || true' EXIT
+trap 'pkill -f "$rom" || true; rm -f "${rom%.gba}".*' EXIT
 trap 'exit 1' INT TERM
-open -g -n build/tests/tiefenreich-probe.app --args -C mute=1 -C volume=0 -C videoSync=0 -C audioSync=0 --script "$out/run.lua" "$out/play.gba"
+open -g -j -n build/tests/tiefenreich-probe.app --args -C mute=1 -C volume=0 -C videoSync=0 -C audioSync=0 --script "$out/run.lua" "$rom"
 i=0
 while [ ! -f "$out/done" ] && [ $i -lt 90 ]; do sleep 1; i=$((i + 1)); done
 cat "$out/log.txt"

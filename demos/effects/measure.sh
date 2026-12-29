@@ -22,7 +22,7 @@ fi
 if pgrep -f "mGBA .*--script" > /dev/null; then echo "another test emulator is running"; exit 1; fi
 trap 'pkill -f "$out/run.gba" || true' EXIT
 trap 'exit 1' INT TERM
-open -g -n "$player" --args -C mute=1 -C volume=0 -C videoSync=0 -C audioSync=0 --script "$out/run.lua" "$out/run.gba"
+open -g -j -n "$player" --args -C mute=1 -C volume=0 -C videoSync=0 -C audioSync=0 --script "$out/run.lua" "$out/run.gba"
 i=0
 while [ ! -f "$out/done" ] && [ $i -lt 90 ]; do sleep 1; i=$((i + 1)); done
 cat "$out/log.txt"

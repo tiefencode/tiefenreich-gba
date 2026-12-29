@@ -8,12 +8,14 @@ out="$(cd "$1" && pwd)/"
 # Built apart, so the ROM the developer may be playing stays untouched
 probe=tiefenreich-gba-probe
 nice -n 15 make -j2 BUILD=build-probe TARGET=$probe EXTRAFLAGS=-DPROBE > "$out/build.txt" 2>&1
-cp $probe.gba "$out/play.gba"
+# mGBA asks where to copy a ROM that lies in a temporary folder, so it never runs from the output folder
+rom="$PWD/build/tests/play-$$.gba"
+mkdir -p build/tests
+cp $probe.gba "$rom"
 symbols="$(/opt/devkitpro/devkitARM/bin/arm-none-eabi-nm $probe.elf)"
 address() { echo "$symbols" | awk -v name="$1" '$3 == name { print "0x" $1 }'; }
 [ -n "$(address probe)" ] || { echo "the build has no probe"; exit 1; }
 [ -n "$(address _ZN4game12_GLOBAL__N_1L9walk_mapsE)" ] || { echo "the build has no walk maps"; exit 1; }
-mkdir -p build/tests
 clang++ -std=c++20 -Iinclude tools/offsets.cpp -o build/tests/offsets
 {
     echo "local dir, game, probe = \"$out\", $(address _ZZ4mainE4game), $(address probe)"
@@ -34,9 +36,9 @@ if [ ! -d $player ]; then
     codesign --force --deep --sign - $player 2> /dev/null
 fi
 # Only the emulator of this run, never one the developer has open or has taken over, and also when the run is broken off
-trap '[ -f "$out/taken" ] || pkill -f "$out/play.gba" || true' EXIT
+trap '[ -f "$out/taken" ] || pkill -f "$rom" || true; rm -f "${rom%.gba}".*' EXIT
 trap 'exit 1' INT TERM
-open -g -n $player --args -C mute=1 -C volume=0 -C videoSync=0 -C audioSync=0 --script "$out/run.lua" "$out/play.gba"
+open -g -j -n $player --args -C mute=1 -C volume=0 -C videoSync=0 -C audioSync=0 --script "$out/run.lua" "$rom"
 i=0
 while [ ! -f "$out/done" ] && [ $i -lt 110 ]; do sleep 1; i=$((i + 1)); [ $i -lt 8 ] || [ -f "$out/log.txt" ] || { echo "the script did not start"; break; }; done
 cat "$out/log.txt"
