@@ -73,6 +73,7 @@ constexpr int blue_again = 30;                     // percent of those after a b
 constexpr int flash_frames = 6;
 constexpr int burn_frames = 270;
 constexpr int burn_beat = 90;
+constexpr int shot_burn_frames = 90;               // on the player
 constexpr int burn_damage = 14;                    // 3.375 in the original
 constexpr int poison_beat = 180;
 constexpr int poison_damage = 28;
@@ -249,6 +250,7 @@ struct Player
     int half_hearts;
     int invulnerable;
     int hurt;
+    Status burning;
     Status poisoned;
     int since_shot;
     int since_swing;
@@ -334,6 +336,7 @@ struct EnemyShot
     bool falls = false;                            // from above: a bag bursts at once, a pile of bones lies until something sets it off
     int warded = 0;                                // frames for which it still goes out at the ring, harmless
     bool poisons = false;
+    bool burns = false;
 };
 
 enum class EnemyKind : unsigned char { zombie, warrior, mage, slimelet, ratling, spiderling };
@@ -635,15 +638,15 @@ private:
     [[nodiscard]] bool _strikes(const Rect& hurtbox) const;
     void _hurt_enemy(Enemy& enemy, const Vec& push, int damage);
     void _hurt_boss(int damage);
-    GAME_FAST void _shoot_enemy(const Vec& from, const Vec& velocity, int range, int damage = 1, bool poisons = false);
+    GAME_FAST void _shoot_enemy(const Vec& from, const Vec& velocity, int range, int damage = 1, bool poisons = false, bool burns = false);
     void _throw_glob(const Vec& from, const Vec& to);
     void _add(const EnemyShot& added);
     void _spawn(EnemyKind kind, const Vec& position, EnemyColour colour = EnemyColour::none);
     void _cast(Enemy& enemy);
     void _stand_up(Enemy& enemy);
-    void _hurt_player(int damage, const Vec& push, bool poisons = false);
+    void _hurt_player(int damage, const Vec& push, bool poisons = false, bool burns = false);
     [[nodiscard]] int _poison_frames() const;
-    void _step_poison();
+    void _step_status();
     void _hurt_staff(Staff& staff, int damage);
     [[nodiscard]] bool _touches_player(const Rect& body) const;
     [[nodiscard]] bool _catches_egg(const Rect& body) const;

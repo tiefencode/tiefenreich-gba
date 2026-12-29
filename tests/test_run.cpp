@@ -2139,6 +2139,39 @@ static void test_a_green_mages_shot_poisons()
     }
 }
 
+static World hit_by_fire(int half_hearts)
+{
+    World world = arena();
+    world.player.half_hearts = half_hearts;
+    EnemyShot& shot = world.enemy_shots[0];
+    shot = EnemyShot();
+    shot.alive = shot.burns = true;
+    shot.position = world.player.position;
+    shot.left = 10;
+    run(world, 1);
+    CHECK(! shot.alive && world.player.half_hearts == half_hearts - 1);
+    return world;
+}
+
+static void test_a_burning_shot_costs_another_half_heart_a_beat_later()
+{
+    World world = hit_by_fire(100);
+    CHECK(world.player.burning.left && ! world.player.poisoned.left);
+    run(world, burn_beat - 2);
+    CHECK(world.player.half_hearts == 99);
+    run(world, 2 * burn_frames);
+    CHECK(world.player.half_hearts == 98 && ! world.player.burning.left);
+}
+
+static void test_the_player_can_die_of_fire_and_wakes_without_it()
+{
+    World world = hit_by_fire(2);
+    world.items = bit(Item::ferry_coin);
+    CHECK(run_until(world, 2 * burn_beat, "", [&]{ return world.player.dead > 0; }));
+    CHECK(run_until(world, 2 * death_frames, "", [&]{ return ! world.player.dead; }));
+    CHECK(! world.player.burning.left);
+}
+
 static void test_a_beat_of_poison_waits_for_the_end_of_the_invulnerability_and_pushes_nobody()
 {
     World world = with(0);
@@ -2446,6 +2479,8 @@ int main()
     test_the_cross_ignites_everybody_in_the_room();
     test_a_green_enemy_poisons_by_touch_and_costs_a_whole_heart_more();
     test_a_green_mages_shot_poisons();
+    test_a_burning_shot_costs_another_half_heart_a_beat_later();
+    test_the_player_can_die_of_fire_and_wakes_without_it();
     test_a_beat_of_poison_waits_for_the_end_of_the_invulnerability_and_pushes_nobody();
     test_the_player_can_die_of_poison_and_wakes_without_it();
     test_what_heals_ends_the_poison();

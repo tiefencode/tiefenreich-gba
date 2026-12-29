@@ -776,9 +776,8 @@ troll's cauldron, coloured bosses, the blocked door on arrival.
 
 BOSS-1, 3, 4, 5 and 6 hold for every boss; its helpers count as slimelets do. Each
 new boss has one trait of its own and otherwise uses the slime's attacks, or lets
-things fall, with its own pictures and sounds. The slime's shots are golden, as
-the original's yellow looks poisonous in the dark green room, the rat's red as
-those of every enemy, the spider's white, the troll's like fire; whatever poisons is
+things fall, with its own pictures and sounds. The slime's shots are yellow, the rat's red as those
+of every enemy, the spider's white, the troll's like fire; whatever poisons is
 green (STATUS-7).
 
 - **RAT-1** The rat shall run at its target for 2 to 3 s, then stand and attack
@@ -794,7 +793,8 @@ green (STATUS-7).
   follows the target, holds still as a warning, and the spider lands there with
   a ring of shots. In the air it can neither hurt nor be hurt.
 - **SPIDER-3** Web balls shall burst as globs do, and spit is the slime's burst,
-  but poisons (STATUS-7). The spider dies with the voice of the original's small one, as it has none.
+  but poisons (STATUS-7). The spider dies with the voice of the original's small
+  one, as it has none.
 - **TROLL-1** The troll shall walk and attack at a fixed interval, choosing at
   random among ring, burst, bone balls, bone piles and summoning a skeleton
   warrior.
@@ -845,16 +845,16 @@ accepted on its own:
   Schinken.
 - **5c, lantern and bag:** Höllenlaterne, Pestsack.
 
-Left out on purpose: slowing and stunning, burning on the player, the troll's
-fire, status icons, sparks, bubbles and any other effect beside the colour.
+Left out on purpose: slowing and stunning, status icons, sparks, bubbles and any
+other effect beside the colour.
 
 ### Burning and poison
 
 - **STATUS-1** Burning and poison shall hurt whoever has them at a fixed beat
   until their time is over. Getting the same one again sets its time back to
   full, never shortens it and never adds up.
-- **STATUS-2** WHILE an enemy or boss burns it shall be red, WHILE poisoned a
-  figure shall be green, in its light and dark shades. The strength of the
+- **STATUS-2** WHILE a figure burns it shall be red, WHILE poisoned it
+  shall be green, in its light and dark shades. The strength of the
   colour swells and fades softly, quicker in red than in green, and never goes
   back to the figure's own colours. Whoever has both is red. Each colour is one
   sprite palette for all figures.
@@ -862,15 +862,17 @@ fire, status icons, sparks, bubbles and any other effect beside the colour.
   of it as of a shot. WHILE a boss is in the air it keeps its colour, but burning and
   poison wait, as no shot hurts it there. The original's boss goes on losing hit points and dies
   as it lands.
-- **STATUS-4** WHILE the player is poisoned, each beat shall cost half a heart,
+- **STATUS-4** WHILE the player is poisoned or burns, each beat shall cost half a heart,
   make the player invulnerable as a hit does, and can kill. A beat that falls
-  into invulnerability waits until that ends. In the well the poison rests.
-- **STATUS-5** Poison shall stay with the player through doors. Whatever heals
-  or adds a heart ends it, as in the original.
+  into invulnerability waits until that ends. In the well both rest.
+- **STATUS-5** Both shall stay with the player through doors. Whatever heals
+  or adds a heart ends the poison, as in the original, but not the burning.
 - **STATUS-6** Staffs shall be neither poisoned nor burnt.
 - **STATUS-7** Every shot that poisons shall be green, and no other: the drops of
   the player's and the rat's bags, the spider's spit and the shots of a green
   mage. Nothing else of a boss poisons.
+- **STATUS-8** The shots of the troll's ring and burst shall set the player on
+  fire, as in the original. Its bones do not burn.
 
 ### 5b: Green enemies
 
@@ -922,6 +924,7 @@ fire, status icons, sparks, bubbles and any other effect beside the colour.
 | Lantern's circle: radius | 44 px | new; the original's cone reaches 96 px |
 | Poison on enemies and bosses: beat, damage | 3 s, 7 | original |
 | Poison on the player: beat | 3 s | original |
+| Burning of the player by a troll's shot: time, beat | 1.5 s, 1.5 s, so half a heart | original |
 | Poison by touching the player with the Faules Ei | 12 s | original |
 | Poison of the Faules Ei on the player, of a green enemy, of the rat's bags, of the spider's spit | 6 s, a whole heart | original |
 

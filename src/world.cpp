@@ -632,7 +632,7 @@ void World::_revive()
 {
     items &= ~bit(Item::ferry_coin);
     player.dead = 0;
-    player.poisoned = {};
+    player.burning = player.poisoned = {};
     player.half_hearts = stats.half_hearts;
     _enter_first_room();
     _transition = fade_frames;
@@ -1107,7 +1107,7 @@ void World::step(const Input& input)
     _step_bag();
     _step_shots();
     _step_enemy_shots();
-    _step_poison();
+    _step_status();
     _step_chest();
     _step_pickups();
     _step_doors();
@@ -2590,7 +2590,7 @@ bool World::_touch(const Rect& body, int damage, bool poisons)
     return hit;
 }
 
-void World::_hurt_player(int damage, const Vec& push, bool poisons)
+void World::_hurt_player(int damage, const Vec& push, bool poisons, bool burns)
 {
     if(player.invulnerable || player.dead || invincible)
     {
@@ -2602,6 +2602,7 @@ void World::_hurt_player(int damage, const Vec& push, bool poisons)
     player.hurt = hurt_frames;
     events |= event_player_hurt;
     inflict(player.poisoned, poisons, _poison_frames());
+    inflict(player.burning, burns, shot_burn_frames);
 
     if(push.x || push.y)
     {
@@ -2628,13 +2629,19 @@ int World::_poison_frames() const
     return items & bit(Item::ham) ? poison_frames / 2 : poison_frames;
 }
 
-void World::_step_poison()
+void World::_step_status()
 {
-    // A beat that is due waits for the end of the invulnerability
-    if(! (player.invulnerable && player.poisoned.beat == poison_beat - 1) && hurts(player.poisoned, poison_beat))
+    const auto step = [&](Status& status, int beat)
     {
-        _hurt_player(1, {});
-    }
+        // A beat that is due waits for the end of the invulnerability
+        if(! (player.invulnerable && status.beat == beat - 1) && hurts(status, beat))
+        {
+            _hurt_player(1, {});
+        }
+    };
+
+    step(player.burning, burn_beat);
+    step(player.poisoned, poison_beat);
 }
 
 void World::_hurt_staff(Staff& staff, int damage)
@@ -3087,7 +3094,7 @@ void World::_boss_attack()
             const int percent = 80 + _random.draw(41);
             const Vec velocity = turned(aim, angle);
             _shoot_enemy(boss.position, { velocity.x * percent / 100, velocity.y * percent / 100 }, boss_shot_range,
-                         1, boss.kind == BossKind::spider);
+                         1, boss.kind == BossKind::spider, boss.kind == BossKind::troll);
         }
         break;
     }
@@ -3097,7 +3104,8 @@ void World::_boss_attack()
         for(int i = 0; i < ring_shots; ++i)
         {
             const Vec velocity = turned(aim, i * full_turn / ring_shots);
-            _shoot_enemy(boss.position, { velocity.x * 3 / 4, velocity.y * 3 / 4 }, boss_shot_range);
+            _shoot_enemy(boss.position, { velocity.x * 3 / 4, velocity.y * 3 / 4 }, boss_shot_range,
+                         1, false, boss.kind == BossKind::troll);
         }
         break;
 
@@ -3145,10 +3153,10 @@ void World::_boss_attack()
     events |= event_boss_shot;
 }
 
-void World::_shoot_enemy(const Vec& from, const Vec& velocity, int range, int damage, bool poisons)
+void World::_shoot_enemy(const Vec& from, const Vec& velocity, int range, int damage, bool poisons, bool burns)
 {
     const int frames = range / square_root(velocity.x * velocity.x + velocity.y * velocity.y);
-    _add({ true, false, from, velocity, frames, frames, damage, false, 0, poisons });
+    _add({ true, false, from, velocity, frames, frames, damage, false, 0, poisons, burns });
 }
 
 void World::_throw_glob(const Vec& from, const Vec& to)
@@ -3369,7 +3377,7 @@ void World::_step_enemy_shots()
             }
 
             shot.alive = false;
-            _hurt_player(shot.damage, towards({}, shot.velocity, player_knockback_speed), shot.poisons);
+            _hurt_player(shot.damage, towards({}, shot.velocity, player_knockback_speed), shot.poisons, shot.burns);
         }
     }
 }
