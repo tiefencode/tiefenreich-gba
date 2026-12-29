@@ -45,6 +45,10 @@ namespace
         {},
         {},
         { -10, 0, 0, 0, 0 },
+        {},
+        {},
+        { 15, 0, 0, 0, 0 },
+        {},
     };
 }
 
@@ -82,6 +86,8 @@ Stats stats_of(unsigned items, const Books& books, bool hurries)
         (items & bit(Item::chestnut)) != 0,
         (items & bit(Item::frog)) != 0,
         (items & bit(Item::bean)) != 0,
+        (items & bit(Item::eel)) != 0,
+        (items & bit(Item::ring)) != 0,
     };
 }
 

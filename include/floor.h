@@ -50,12 +50,12 @@ struct Find
 constexpr Find finds_by_name[] = {
     { PickupKind::item, Item::frog }, { PickupKind::item, Item::needle }, { PickupKind::item, Item::evil_spell },
     { PickupKind::item, Item::package }, { PickupKind::item, Item::dried_meat }, { PickupKind::item, Item::snake },
-    { PickupKind::item, Item::stew },
+    { PickupKind::item, Item::map }, { PickupKind::item, Item::stew },
     { PickupKind::item, Item::feather }, { PickupKind::item, Item::arrow }, { PickupKind::glass_ball }, { PickupKind::herbs },
-    { PickupKind::item, Item::ball }, { PickupKind::item, Item::chestnut }, { PickupKind::item, Item::goblin_juice },
+    { PickupKind::item, Item::ball }, { PickupKind::item, Item::evergreen }, { PickupKind::item, Item::chestnut }, { PickupKind::item, Item::goblin_juice },
     { PickupKind::item, Item::ferry_coin }, { PickupKind::item, Item::music_box }, { PickupKind::item, Item::bread },
-    { PickupKind::item, Item::key_ring }, { PickupKind::item, Item::sneakers },
-    { PickupKind::item, Item::bean }, { PickupKind::range_book }, { PickupKind::speed_book }, { PickupKind::rate_book }, { PickupKind::damage_book },
+    { PickupKind::item, Item::key_ring }, { PickupKind::item, Item::ring }, { PickupKind::item, Item::sneakers },
+    { PickupKind::item, Item::eel }, { PickupKind::item, Item::bean }, { PickupKind::range_book }, { PickupKind::speed_book }, { PickupKind::rate_book }, { PickupKind::damage_book },
     { PickupKind::item, Item::box },
 };
 constexpr int find_count = item_count + use_count;

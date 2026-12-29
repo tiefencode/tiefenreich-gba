@@ -558,6 +558,33 @@ def orb(core, ring, rim):
     return result
 
 
+MOONLIGHT, MOONSHINE = (115, 164, 255), (222, 246, 255)
+
+
+def outline(frame, step):
+    """The moonstone ring's line around a figure. From step 1 to 8 a gleam crosses it, as in the original."""
+    def drawn(x, y):
+        return 0 <= x < 32 and 0 <= y < 32 and frame[y][x]
+
+    middle = step * 7 - 1
+    return [[None if frame[y][x] or not (drawn(x - 1, y) or drawn(x + 1, y) or drawn(x, y - 1) or drawn(x, y + 1)) else
+             MOONSHINE if step and abs(x + y - middle) < 6 else MOONLIGHT for x in range(32)] for y in range(32)]
+
+
+def ward(step):
+    """A shot going out at the ring: it turns pale, opens to a circle and breaks up."""
+    result = [[None] * 16 for _ in range(16)]
+    radius = (0, 4.6, 6.2, 7.4)[step]
+    for y in range(16):
+        for x in range(16):
+            r = math.hypot(x - 7.5, y - 7.5)
+            if not step:
+                result[y][x] = (255, 255, 255) if r < 1.6 else MOONSHINE if r < 2.8 else MOONLIGHT if r < 4 else None
+            elif abs(r - radius) < 0.6 and (step < 2 or abs(math.sin(math.atan2(y - 7.5, x - 7.5) * 4)) < (0.85, 0.45)[step - 2]):
+                result[y][x] = MOONSHINE if step == 1 else MOONLIGHT
+    return result
+
+
 def shine(picture, foot_x, foot_y):
     """A slanted strip of sunlight from the upper edge down to a brighter patch on the floor."""
     for y in range(len(picture)):
@@ -916,6 +943,10 @@ def main():
     write_sprite("spark", spark(), (8, 8), palette)
     write_sprite("slash", slashes, (32, 32), palette)
     write_sprite("shot", purple, (8, 8), palette)
+    write_sprite("ward", [ward(step) for step in range(4)], (16, 16), palette)
+    # The rows of a living, unhurt figure: first with the plain line, then with each step of the gleam
+    for name, sheet in (("player_outline", staff_sheet), ("player_sword_outline", sword_sheet)):
+        write_sprite(name, [outline(frame, step) for step in range(9) for frame in sheet[:36]], (32, 32), palette)
     write_sprite("enemy_shot", slime + red + white + fire, (8, 8), palette)
     write_sprite("health_bar", health, (8, 8), palette)
     write_sprite("shadow", [ellipse(17, 6, 32, 16), ellipse(23, 8, 32, 16)], (32, 16))
@@ -958,10 +989,11 @@ def main():
              "bean": "magic_bean", "needle": "needle", "box": "tv", "music_box": "radio",
              "snake": "three_tounged_snake", "ball": "bouncy_ball_2", "arrow": "ghost_arrow", "chestnut": "chestnut",
              "frog": "inflated_frog", "package": "package", "goblin_juice": "mate", "ferry_coin": "coin_ferryman", "key_ring": "keys",
-             "evil_spell": "evil_spell"}
+             "evil_spell": "evil_spell", "eel": "wavy_eel", "evergreen": "evergreen_heart", "map": "map", "ring": "ring_moon"}
     pictures = {name: halve_figure(read_png(assets / f"items/{file}.png")) for name, file in items.items()}
     # The pause shows all items at once, and their palettes nearly fill the hardware's 16
-    alike = [("box", "music_box", "package", "goblin_juice", "key_ring"), ("chestnut", "ferry_coin", "frog", "evil_spell")]
+    alike = [("box", "music_box", "package", "goblin_juice", "key_ring"), ("chestnut", "ferry_coin", "frog", "evil_spell"),
+             ("feather", "eel"), ("stew", "evergreen"), ("snake", "map"), ("arrow", "ring")]
     palettes = {name: shared_palette([[pictures[other] for other in group]]) for group in alike for name in group}
     for name, picture in pictures.items():
         write_sprite(f"item_{name}", [picture], (16, 16), palettes.get(name))
@@ -984,8 +1016,8 @@ def main():
                       {"k": (16, 12, 20), "r": (208, 56, 48), "w": (255, 255, 255)})
     write_sprite("map", [map_cell((56, 52, 70), (92, 88, 108)), map_cell((96, 104, 84), (150, 160, 130)),
                          map_cell((214, 214, 190), (255, 255, 255)), mark, boss_mark], (32, 16))
-    write_background("menu", menu(((4, 4, 136, 88), (144, 4, 92, 88), (4, 96, 232, 58)),
-                                  [(11 + 22 * x, 102 + 24 * y) for y in range(2) for x in range(10)]), 256)
+    write_background("menu", menu(((4, 4, 136, 70), (144, 4, 92, 70), (4, 78, 232, 78)),
+                                  [(11 + 22 * x, 83 + 24 * y) for y in range(3) for x in range(10)]), 256)
     write_background("menu_debug", menu(((4, 4, 232, 150),), ()), 256)
     font(OUT.parent / "third_party/butano/common/graphics/common_variable_8x16_font.bmp")
 

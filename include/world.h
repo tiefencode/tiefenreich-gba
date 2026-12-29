@@ -31,6 +31,11 @@ constexpr int harder_chance = 6;                   // one shot in so many
 constexpr int harder_factor = 2;
 constexpr int package_most = 3;                    // things in it
 constexpr int juice_length = 10;                   // rooms
+constexpr int wave_height = 8;                     // px to either side
+constexpr int wave_length = 32;
+constexpr int regrowth_frames = 3600;              // to half a heart
+constexpr int ward_chance = 3;                     // one shot in so many
+constexpr int ward_frames = 36;                    // for which it goes out
 constexpr int ring_keys = 10;
 constexpr int swing_interval = 90;
 constexpr int swing_frames = 6;
@@ -227,7 +232,9 @@ struct Shot
     bool alive;
     Vec position;                                  // on the ground, the orb flies shot_height above it
     Vec velocity;
-    int travelled;
+    int travelled;                                 // straight ahead, whatever the wave adds
+    bool turned_over;                              // its wave, by a bounce
+    int swing;                                     // the wave's sine where it is now
     int lift;                                      // px drawn higher, sinking after a staff's shot
     int damage;
     bool harder;                                   // a chestnut
@@ -247,6 +254,7 @@ struct EnemyShot
     int duration;
     int damage = 1;                                // in half hearts
     bool falls = false;                            // from above: a bag bursts at once, a pile of bones lies until something sets it off
+    int warded = 0;                                // frames for which it still goes out at the ring, harmless
 };
 
 enum class EnemyKind : unsigned char { zombie, warrior, mage, slimelet, ratling, spiderling };
@@ -409,6 +417,7 @@ public:
     PickupKind found_kind;                         // an item or a one-use item
     int found_left;
     bool climbs;                                   // to the next floor, until its room is seen clearly
+    int regrowth;                                  // frames since the evergreen heart last healed
     int juice_rooms;                               // still to be discovered in a hurry
     int light;                                     // frames the herbs still shine on the player
     PickupKind carried;                            // the one-use item, or none

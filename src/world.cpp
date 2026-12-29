@@ -80,6 +80,37 @@ namespace
         return { (vector.x * cos - vector.y * sin) / unit, (vector.x * sin + vector.y * cos) / unit };
     }
 
+    // How far a waving shot gets ahead in a frame, in 1/256 of its way along the curve, by where in the wave it is
+    struct Paces
+    {
+        short values[32];
+    };
+
+    [[nodiscard]] constexpr Paces make_paces()
+    {
+        Paces result = {};
+
+        for(int i = 0; i < 32; ++i)
+        {
+            const int step = i % 16;
+            const int sine = quarter_sine[step <= 8 ? 2 * (8 - step) : 2 * (step - 8)];
+            // The steepest rise is 2 pi times the height by the length
+            const int rise = sine * 6283 / 1000 * wave_height / wave_length;
+            int root = 256;
+
+            while((root + 1) * (root + 1) <= unit * unit + rise * rise)
+            {
+                ++root;
+            }
+
+            result.values[i] = short(unit * unit / root);
+        }
+
+        return result;
+    }
+
+    constexpr Paces paces = make_paces();
+
     [[nodiscard]] int absolute(int value)
     {
         return value < 0 ? -value : value;
@@ -501,6 +532,7 @@ void World::start(unsigned seed)
     found_left = 0;
     light = 0;
     juice_rooms = 0;
+    regrowth = 0;
     _unpacking = 0;
     found_kind = PickupKind::item;
     carried = PickupKind::none;
@@ -846,7 +878,7 @@ bool World::armed() const
 
 bool World::on_map(int index) const
 {
-    bool shown = floor.rooms[index].visited;
+    bool shown = floor.rooms[index].visited || items & bit(Item::map);
 
     for(int next : floor.rooms[index].next)
     {
@@ -950,6 +982,13 @@ void World::step(const Input& input)
     {
         _transition = player.position.y < well_door * unit ? 2 * fade_frames : 0;
         return;
+    }
+
+    if(items & bit(Item::evergreen) && ++regrowth >= regrowth_frames)
+    {
+        regrowth = 0;
+        events |= player.half_hearts < stats.half_hearts ? event_heal : 0u;
+        player.half_hearts += player.half_hearts < stats.half_hearts;
     }
 
     if(use)
@@ -1480,7 +1519,22 @@ void World::_step_shots()
             continue;
         }
 
-        Vec moved = { shot.position.x + shot.velocity.x, shot.position.y + shot.velocity.y };
+        Vec step = shot.velocity;
+        int ahead = shot_speed;
+
+        if(stats.waves)
+        {
+            const int phase = shot.travelled * (full_turn / wave_length) / unit;
+            ahead = shot_speed * paces.values[(phase + 30) / 32 % 32] / unit;
+            const int next = (shot.travelled + ahead) * (full_turn / wave_length) / unit;
+            const int swing = sine(next);
+            const int aside = (swing - shot.swing) * (shot.turned_over ? -wave_height : wave_height);
+            shot.swing = swing;
+            step = { (shot.velocity.x * ahead - shot.velocity.y * aside) / shot_speed,
+                     (shot.velocity.y * ahead + shot.velocity.x * aside) / shot_speed };
+        }
+
+        Vec moved = { shot.position.x + step.x, shot.position.y + step.y };
 
         if(stats.bounces && _stops_shot(moved))
         {
@@ -1490,6 +1544,7 @@ void World::_step_shots()
             const bool turns_y = along || ! across;
             shot.velocity.x = turns_x ? -shot.velocity.x : shot.velocity.x;
             shot.velocity.y = turns_y ? -shot.velocity.y : shot.velocity.y;
+            shot.turned_over ^= turns_x != turns_y;
             const Vec aside = turned(shot.velocity, _random.draw(full_turn / 4 + 1) - full_turn / 8);
 
             // Never back into the wall
@@ -1508,7 +1563,7 @@ void World::_step_shots()
         }
 
         shot.position = moved;
-        shot.travelled += shot_speed;
+        shot.travelled += ahead;
 
         if(shot.lift)
         {
@@ -2718,6 +2773,12 @@ void World::_step_enemy_shots()
             continue;
         }
 
+        if(shot.warded)
+        {
+            shot.alive = --shot.warded;
+            continue;
+        }
+
         shot.position.x += shot.velocity.x;
         shot.position.y += shot.velocity.y;
         --shot.left;
@@ -2764,6 +2825,12 @@ void World::_step_enemy_shots()
 
         if(shot.alive && ! player.invulnerable && overlaps(orb, hurtbox))
         {
+            if(stats.wards && ! _random.draw(ward_chance))
+            {
+                shot.warded = ward_frames;
+                continue;
+            }
+
             shot.alive = false;
             _hurt_player(shot.damage, towards({}, shot.velocity, player_knockback_speed));
         }

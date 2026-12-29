@@ -104,6 +104,13 @@
 #include "bn_sprite_items_item_bean.h"
 #include "bn_sprite_items_item_damage_book.h"
 #include "bn_sprite_items_item_evil_spell.h"
+#include "bn_sprite_items_item_eel.h"
+#include "bn_sprite_items_item_evergreen.h"
+#include "bn_sprite_items_item_map.h"
+#include "bn_sprite_items_item_ring.h"
+#include "bn_sprite_items_player_outline.h"
+#include "bn_sprite_items_player_sword_outline.h"
+#include "bn_sprite_items_ward.h"
 #include "bn_sprite_items_item_ferry_coin.h"
 #include "bn_sprite_items_item_frog.h"
 #include "bn_sprite_items_item_glass_ball.h"
@@ -289,6 +296,14 @@ namespace
           { "Zehn Schlüssel mehr", "Ten more keys" } },
         { bn::sprite_items::item_evil_spell, { "Böser Spruch", "Wicked Spell" },
           { "Etwas langsamer", "A bit slower" } },
+        { bn::sprite_items::item_eel, { "Welliger Aal", "Wavy Eel" },
+          { "Schüsse fliegen in Wellen", "Shots fly in waves" } },
+        { bn::sprite_items::item_evergreen, { "Immergrünes Herz", "Evergreen Heart" },
+          { "Heilt dich mit der Zeit", "Heals you over time" } },
+        { bn::sprite_items::item_map, { "Dungeon Karte", "Dungeon Map" },
+          { "Zeigt alle Räume der Etage", "Shows every room of the floor" } },
+        { bn::sprite_items::item_ring, { "Schutzring mit Mondstein", "Moonstone Ward Ring" },
+          { "Wehrt manche Geschosse ab", "Fends off some projectiles" } },
         { bn::sprite_items::item_speed_book, { "Zauberbuch: Kunst des Laufens", "Spellbook: The Art of Running" },
           { "R: Etwas schneller", "R: A bit faster" } },
         { bn::sprite_items::item_range_book, { "Zauberbuch: Auf Distanz schießen", "Spellbook: Shooting from Afar" },
@@ -550,6 +565,7 @@ namespace
 View::Stage::Stage(const bn::camera_ptr& camera) :
     player(placed(bn::sprite_items::player, camera)),
     player_shadow(shadow(bn::sprite_items::shadow, camera)),
+    outline(shadow(bn::sprite_items::player_outline, camera)),
     slash(placed(bn::sprite_items::slash, camera)),
     take_bar(placed(bn::sprite_items::take_bar, camera, status_order)),
     button(placed(bn::sprite_items::button_a, camera, status_order)),
@@ -930,8 +946,8 @@ void View::_write_menu(const game::Game& game)
     {
         _draw_map(game.world);
         constexpr int columns = 10;
-        static_assert(game::item_count <= columns * 2);
-        _draw_items(game.world.items, columns, -99, 32, 24);
+        static_assert(game::item_count <= columns * 3);
+        _draw_items(game.world.items, columns, -99, 13, 24);
     }
 
     bn::string<16> floor("Etage ");
@@ -949,7 +965,7 @@ void View::_write_menu(const game::Game& game)
     const bn::string_view* lines = debug ? debug_lines : asks ? restart_lines : pause_lines;
     const int count = debug ? 6 : asks || ! game::debug_menu ? 3 : 4;
     const int chosen = debug ? game.choice - game::choice_boss : asks ? game.choice - game::choice_no + 1 : game.choice;
-    const int middle = debug ? 10 : -32;
+    const int middle = debug ? 10 : -41;
     constexpr int gap = 6;
     constexpr int mark_width = 6;
     _text.set_left_alignment();
@@ -1012,7 +1028,7 @@ void View::_draw_map(const game::World& world)
     constexpr int wide = 21;
     constexpr int high = 15;
     constexpr int middle_x = -48;
-    constexpr int middle_y = -32;
+    constexpr int middle_y = -41;
     enum MapFrame { unknown, visited, current, left_behind, boss };
     int left = 0;
     int right = 0;
@@ -1478,6 +1494,35 @@ void View::_draw_player(const game::World& world)
     stage.player_shadow.set_position(screen(player.position));
     stage.player_shadow.set_visible(! flooded);
 
+    // The moonstone ring's line. A gleam crosses it every 3 s and whenever it wards a shot off
+    const bool lined = world.stats.wards && ! player.dead && ! player.hurt && ! _in_well;
+    stage.outline.set_visible(lined && stage.player.visible());
+
+    if(lined)
+    {
+        constexpr int gleam_steps = 8;
+        constexpr int gleam_pace = 4;
+        constexpr int gleam_period = 180;
+
+        const int step = stage.gleam / gleam_pace;
+        const bn::sprite_item& line = armed ? bn::sprite_items::player_outline : bn::sprite_items::player_sword_outline;
+        show_frame(stage.outline, line, player_frame(player, armed, _clock) + (step < gleam_steps ? step + 1 : 0) * 36);
+        stage.gleam = (stage.gleam + 1) % gleam_period;
+
+        if(const bn::optional<bn::sprite_affine_mat_ptr>& grown = stage.player.affine_mat())
+        {
+            stage.outline.set_affine_mat(*grown);
+        }
+        else if(stage.outline.affine_mat())
+        {
+            stage.outline.remove_affine_mat();
+        }
+
+        stage.outline.set_position(stage.player.position());
+        stage.outline.set_horizontal_flip(stage.player.horizontal_flip());
+        stage.outline.set_z_order(stage.player.z_order() + 1);
+    }
+
     const bool swinging = ! armed && ! player.dead && player.since_swing < game::swing_frames;
     stage.slash.set_visible(swinging);
 
@@ -1633,12 +1678,16 @@ void View::_draw_shots(const game::World& world)
             continue;
         }
 
-        const int thrown = shot.falls ? 2 : shot.glob;
+        const int thrown = shot.warded ? 3 : shot.falls ? 2 : shot.glob;
 
         if(thrown != stage.thrown[i])
         {
             stage.thrown[i] = thrown;
-            if(thrown)
+            if(shot.warded)
+            {
+                sprite.set_item(bn::sprite_items::ward);
+            }
+            else if(thrown)
             {
                 const bn::sprite_item& item = level_looks[world.level].thrown;
                 sprite.set_item(item, bn::min(thrown, item.tiles_item().graphics_count()) - 1);
@@ -1647,6 +1696,12 @@ void View::_draw_shots(const game::World& world)
             {
                 sprite.set_item(bn::sprite_items::enemy_shot, shot_frame(world));
             }
+        }
+
+        if(shot.warded)
+        {
+            stage.gleam = shot.warded == game::ward_frames ? 0 : stage.gleam;
+            show_frame(sprite, bn::sprite_items::ward, 3 - (shot.warded - 1) * 4 / game::ward_frames);
         }
 
         int height = game::shot_height + 1;
@@ -1663,7 +1718,8 @@ void View::_draw_shots(const game::World& world)
         }
 
         sprite.set_position(screen(shot.position, height));
-        sprite.set_z_order(depth_order(shot.position, 0));
+        // One going out shows in front of the player it met
+        sprite.set_z_order(depth_order(shot.position, shot.warded ? 24 : 0));
     }
 }
 
@@ -1673,6 +1729,7 @@ void View::_draw_light(const game::World& world)
     Stage& stage = *_stage;
     const int age = game::light_frames - world.light;
     stage.player.set_bg_priority(world.light ? light_priority : room_priority);
+    stage.outline.set_bg_priority(stage.player.bg_priority());
 
     for(int i = 0; i < max_sparks; ++i)
     {

@@ -15,9 +15,8 @@ their bosses, played in one go. Built in stages, each playable on its own.
   lantern, its cone of light without setting anything on fire.
 - **Dropped for now (2026-12-26):** items charged by staffs or crystals, as they
   add too much complexity. The one-use items stay.
-- **Out for good:** saving, puddles, all other shot
-  items, powder barrel, endless mode, madness, daily challenge, two players,
-  3D view.
+- **Out for good:** saving, puddles, the shot items not listed below, powder
+  barrel, endless mode, madness, daily challenge, two players, 3D view.
 
 ## Target
 
@@ -220,7 +219,7 @@ not used.
   begins a new run in the well; "Nein" and B lead back to the menu.
 - **MENU-3** The map shall have room for a floor of 6 x 4 rooms.
 - **MENU-4** The items shall show as icons in the order of the item list, in a
-  grid of 20 places. One-use items and spell books read are no part of them.
+  grid of 30 places. One-use items and spell books read are no part of them.
   They are only looked at: no cursor, no descriptions.
 - **MENU-5** The debug menu shall show in one large panel of the same style.
 - **MENU-6** The room shall come back as it was left.
@@ -312,8 +311,8 @@ effects; enemy sizes.
 ### 2a: Floor map
 
 - **MAP-1** The pause screen shall show the map in a panel of its own (MENU-3).
-- **MAP-2** The map shall show visited rooms, rooms next to them as unknown,
-  and where the player is.
+- **MAP-2** The map shall show visited rooms, as unknown the rooms next to them,
+  or with the Dungeon Karte all others, and where the player is.
 - **MAP-3** A visited room with a pickup, item or closed chest left in it
   shall be marked.
 - **MAP-4** The boss room shall be marked as soon as it shows on the map.
@@ -336,6 +335,12 @@ effects; enemy sizes.
   speed whatever the fire rate; the original's fly faster with it.
 - **ITEM-7** A death shall take all items, unless the Münze für den Fährmann
   prevents the new run.
+- **RING-1** WHILE the player has the Schutzring mit Mondstein, a pale blue, half
+  transparent line shall run around the figure, and a gleam shall cross it every
+  3 s, as in the original. It does not show in the well, on a hurt or a dying
+  figure. The gleam also crosses it when a shot is warded off.
+- **RING-2** A shot warded off shall stay where it met the player, turn pale blue,
+  open to a circle and break up within 0.6 s. It hurts nobody meanwhile.
 
 ### 2a: Chests and keys
 
@@ -502,6 +507,10 @@ comes filled.
 | Münze für den Fährmann | WHEN the player dies, the coin is spent and the player wakes with full hearts in the floor's first room, with all else kept | original |
 | Schlüsselbund | ten more keys | original, without Luck |
 | Böser Spruch | speed -10 % | original, without its relief from Madness, so it does nothing but harm on purpose |
+| Welliger Aal | shots fly in waves, 8 px to either side and 32 px long, at the pace of any other shot along the curve; so they reach as far and take longer | original; with the Hüpfball a wave turns over at each bounce |
+| Immergrünes Herz | half a heart back for every minute of play | original; it sounds as a heart does instead of flashing |
+| Dungeon Karte | the map shows every room of each floor, speed +15 % | original |
+| Schutzring mit Mondstein | one enemy shot in three goes out at the player instead of hurting; see RING | original |
 
 | Value | Stage 2 | Source |
 |---|---|---|

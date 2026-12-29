@@ -802,7 +802,7 @@ static void test_bouncing_shots_stay_out_of_walls_and_high_obstacles()
         World world = around(layout);
         world.floor.rooms[0].cleared = true;
         world.enter(0, Side::down);
-        world.items = bit(Item::ball) | bit(Item::snake) | bit(Item::box);
+        world.items = bit(Item::ball) | bit(Item::snake) | bit(Item::box) | (layout % 2 ? bit(Item::eel) : 0);
         world.stats = stats_of(world.items);
         for(int i = 0; i < 1200; ++i)
         {
@@ -969,6 +969,127 @@ static void test_the_coin_buys_one_life()
     CHECK(world.player.position.x > x);
     die();
     CHECK(! world.items && world.keys == World(1).keys);
+}
+
+// Lets one shot fly to the right through an empty room and hands over its position in every frame
+template<class See>
+static int fly(unsigned items, const Vec& from, const See& see)
+{
+    World world = with(items);
+    world.shots[0].alive = true;
+    world.shots[0].position = from;
+    world.shots[0].velocity = { shot_speed, 0 };
+    int frames = 0;
+    for(; frames < 400 && world.shots[0].alive; ++frames)
+    {
+        see(world.shots[0]);
+        run(world, 1);
+    }
+    return frames;
+}
+
+static void test_the_eel_lets_shots_fly_in_waves()
+{
+    const Vec from = at(100, 90);
+    int lowest = 0, highest = 0, far = 0, plain_far = 0, turns = 0, side = 0;
+    Vec last = from;
+    const int waved = fly(bit(Item::eel), from, [&](const Shot& shot)
+    {
+        const int aside = shot.position.y - from.y;
+        lowest = std::min(lowest, aside);
+        highest = std::max(highest, aside);
+        if(aside && (aside > 0) != (side > 0)) { ++turns; side = aside; }
+        // It flies the curve at the pace of any other shot
+        const double step = std::hypot(shot.position.x - last.x, shot.position.y - last.y);
+        CHECK((shot.position.x == from.x) || (step > shot_speed * 0.85 && step < shot_speed * 1.1));
+        last = shot.position;
+        far = shot.position.x - from.x;
+    });
+    const int plain = fly(0, from, [&](const Shot& shot)
+    {
+        CHECK(shot.position.y == from.y);
+        plain_far = shot.position.x - from.x;
+    });
+    CHECK(std::abs(highest - wave_height * unit) < unit && std::abs(lowest + wave_height * unit) < unit);
+    // Half a wave to each side
+    CHECK(std::abs(turns - 2 * 100 / wave_length) <= 1);
+    CHECK(std::abs(far - plain_far) < 3 * unit);
+    CHECK(waved > plain * 5 / 4);
+}
+
+static void test_a_waving_shot_bounces_along_a_wall()
+{
+    // Along the lower wall the wave alone meets it; the shot turns there and does not stick to it
+    const Vec from = at(60, playfield.y + playfield.h + orb_height - orb_radius - 5);
+    int far = 0, still = 0, longest = 0;
+    fly(bit(Item::eel) | bit(Item::ball), from, [&](const Shot& shot)
+    {
+        still = shot.position.x - from.x == far ? still + 1 : 0;
+        longest = std::max(longest, still);
+        far = shot.position.x - from.x;
+    });
+    CHECK(far > 80 * unit && longest <= 1);
+}
+
+static void test_the_evergreen_heart_heals_half_a_heart_a_minute()
+{
+    World world = arena();
+    lay(world, PickupKind::item, Item::evergreen);
+    run(world, 1);
+    world.player.half_hearts = 2;
+    run(world, regrowth_frames - 2);
+    CHECK(world.player.half_hearts == 2);
+    run(world, 2);
+    CHECK(world.player.half_hearts == 3);
+    run(world, regrowth_frames);
+    CHECK(world.player.half_hearts == 4);
+    world.player.half_hearts = world.stats.half_hearts;
+    run(world, regrowth_frames + 1);
+    CHECK(world.player.half_hearts == world.stats.half_hearts);
+
+    World plain = arena();
+    plain.player.half_hearts = 2;
+    run(plain, regrowth_frames + 2);
+    CHECK(plain.player.half_hearts == 2);
+}
+
+static void test_the_map_item_shows_every_room_and_makes_a_bit_faster()
+{
+    World world(3);
+    world.items = bit(Item::map);
+    for(int i = 0; i < room_count; ++i) CHECK(world.on_map(i) && ! world.has_loot(i));
+    CHECK(stats_of(bit(Item::map)).speed == base.speed * 115 / 100);
+}
+
+static void test_the_ring_wards_off_a_third_of_the_shots()
+{
+    for(unsigned items : { 0u, bit(Item::ring) })
+    {
+        World world = with(items);
+        int warded = 0;
+        constexpr int tries = 900;
+        for(int i = 0; i < tries; ++i)
+        {
+            world.player.half_hearts = 6;
+            world.player.invulnerable = world.player.hurt = world.player.knockback = 0;
+            world.player.position = at(160, 100);
+            world.enemy_shots[0] = { true, false, at(160, 100), {}, 20, 20 };
+            run(world, 1);
+            const bool hurt = world.player.half_hearts < 6;
+            CHECK(hurt != (world.enemy_shots[0].warded > 0) && hurt != world.enemy_shots[0].alive);
+            if(! hurt)
+            {
+                ++warded;
+                // It goes out where it was and no longer hurts
+                const Vec stopped = world.enemy_shots[0].position;
+                run(world, ward_frames - 1);
+                CHECK(world.enemy_shots[0].alive && world.enemy_shots[0].position.x == stopped.x);
+                run(world, 1);
+                CHECK(! world.enemy_shots[0].alive && world.player.half_hearts == 6);
+            }
+        }
+        CHECK(items ? std::abs(warded - tries / ward_chance) < 60 : ! warded);
+    }
 }
 
 static void test_the_staff_and_the_sword_use_the_found_values()
@@ -1358,6 +1479,11 @@ int main()
     test_the_box_holds_one_to_three_things();
     test_the_juice_makes_fast_for_ten_new_rooms();
     test_the_coin_buys_one_life();
+    test_the_eel_lets_shots_fly_in_waves();
+    test_a_waving_shot_bounces_along_a_wall();
+    test_the_evergreen_heart_heals_half_a_heart_a_minute();
+    test_the_map_item_shows_every_room_and_makes_a_bit_faster();
+    test_the_ring_wards_off_a_third_of_the_shots();
     test_the_staff_and_the_sword_use_the_found_values();
     test_a_crystal_adds_a_staff_up_to_three();
     test_a_crystal_ends_the_recharge_and_adds_its_own_staff();

@@ -24,9 +24,13 @@ enum class Item : unsigned char
     ferry_coin,
     key_ring,
     evil_spell,
+    eel,
+    evergreen,
+    map,
+    ring,
 };
 
-constexpr int item_count = int(Item::evil_spell) + 1;
+constexpr int item_count = int(Item::ring) + 1;
 
 // What the items found in a run make of the player and the staffs
 struct Stats
@@ -42,6 +46,8 @@ struct Stats
     bool hits_harder;
     bool swells;                                   // the shots, and hit a larger area
     bool grown;                                    // needs as much room as an enemy
+    bool waves;
+    bool wards;                                    // off some of the enemies' shots
 };
 
 [[nodiscard]] constexpr unsigned bit(Item item)

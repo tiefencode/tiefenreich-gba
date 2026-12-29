@@ -33,6 +33,7 @@ private:
 
         bn::sprite_ptr player;
         bn::sprite_ptr player_shadow;
+        bn::sprite_ptr outline;                    // of the player with the moonstone ring
         bn::sprite_ptr slash;
         bn::sprite_ptr take_bar;
         bn::sprite_ptr button;                     // over the first staff, until it is taken up
@@ -62,9 +63,10 @@ private:
         bn::sprite_affine_mat_ptr swollen;         // shared by all shots with the frog
         bn::sprite_affine_mat_ptr pressed_beside;  // shared by all shots that have just bounced
         bn::sprite_affine_mat_ptr pressed_above;
-        int thrown[game::max_enemy_shots] = {};        // 0 for a shot, 1 for a glob, 2 for a pile of bones
+        int thrown[game::max_enemy_shots] = {};        // 0 for a shot, 1 for a glob, 2 for a pile of bones, 3 for one going out
         bool chestnuts[game::max_shots] = {};
         int lying[game::max_loot] = { -1, -1, -1, -1 }; // what each sprite of loot shows
+        int gleam = 0;                             // frames since it last began to cross the player's outline
         int room = -1;
         int level = -1;
         game::Vec drop_spot;
