@@ -866,7 +866,7 @@ and any other effect beside the flashing.
 
 | Item | Effect | Source |
 |---|---|---|
-| Glutkäfer | shots, also those of the staffs, and the sword set enemies and bosses on fire; friends do not | original |
+| Glutkäfer | shots, also those of the staffs, and the sword set enemies and bosses on fire; friends do not. The shots glow orange instead of violet, chestnuts stay as they are | original |
 | Kruzefix | one-use item: every enemy in the room and the boss burn | original, there charged by crystals |
 | Faules Ei | one more heart; poisons the player once; whoever touches the player is poisoned | original |
 | Magischer Schinken | one more heart; poison on the player lasts half as long | original |

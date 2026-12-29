@@ -975,7 +975,7 @@ void View::_draw_ending(const game::Game& game)
 
         if(shot.alive)
         {
-            show_frame(sprite, bn::sprite_items::shot, 0);
+            show_frame(sprite, bn::sprite_items::shot, world.stats.ignites);
             sprite.set_position((screen(shot.position, game::orb_height + shot.lift) - screen(world.player.position)) * 2 +
                                 bn::fixed_point(ending_figure_x, feet));
             sprite.set_z_order(-1);
@@ -1767,6 +1767,11 @@ void View::_draw_shots(const game::World& world)
             {
                 stage.chestnuts[i] = shot.harder;
                 stage.shots[i].set_item(shot.harder ? bn::sprite_items::chestnut : bn::sprite_items::shot);
+            }
+
+            if(! shot.harder)
+            {
+                show_frame(stage.shots[i], bn::sprite_items::shot, world.stats.ignites);
             }
 
             if(shot.pressed)

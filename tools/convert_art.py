@@ -975,6 +975,8 @@ def main():
 
     staff = [place(half("player/staff.png"), 16, 32)]
     purple = [orb((255, 255, 255), (250, 200, 255), (222, 110, 255))]
+    # The original tints them (1, 0.8, 0.55) with the ember beetle; in colours the chestnut and the red ones have
+    warm = [orb((255, 255, 255), (246, 205, 98), (255, 120, 100))]
     slime = [orb((255, 255, 255), (240, 240, 120), (200, 190, 40))]
     red = [orb((255, 255, 255), (255, 120, 100), (200, 20, 24))]
     # In colours the others have, as the palette is full
@@ -998,7 +1000,7 @@ def main():
     write_sprite("drop", drops_of_water, (8, 8), palette)
     write_sprite("spark", spark(), (8, 8), palette)
     write_sprite("slash", slashes, (32, 32), palette)
-    write_sprite("shot", purple, (8, 8), palette)
+    write_sprite("shot", purple + warm, (8, 8), palette)
     write_sprite("ward", [ward(step) for step in range(4)], (16, 16), palette)
     # The rows of a living, unhurt figure: first with the plain line, then with each step of the gleam
     for name, sheet in (("player_outline", staff_sheet), ("player_sword_outline", sword_sheet)):
