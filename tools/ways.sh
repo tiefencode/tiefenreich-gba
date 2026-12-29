@@ -10,7 +10,7 @@ probe="0x$(/opt/devkitpro/devkitARM/bin/arm-none-eabi-nm tiefenreich-gba-probe.e
 { echo "local dir, probe, seed = \"$out\", $probe, ${2:-1}"; cat tools/ways.lua; } > "$out/run.lua"
 trap 'pkill -f "$rom" || true; rm -f "${rom%.gba}".*' EXIT
 trap 'exit 1' INT TERM
-open -g -j -n build/tests/tiefenreich-probe.app --args -C mute=1 -C volume=0 -C videoSync=0 -C audioSync=0 --script "$out/run.lua" "$rom"
+open -g -j -n build/tests/tiefenreich-hidden.app --args -C mute=1 -C volume=0 -C videoSync=0 -C audioSync=0 --script "$out/run.lua" "$rom"
 i=0
 while [ ! -f "$out/done" ] && [ $i -lt 90 ]; do sleep 1; i=$((i + 1)); done
 cat "$out/log.txt"

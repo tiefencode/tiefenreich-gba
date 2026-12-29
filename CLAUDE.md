@@ -63,9 +63,11 @@ unless the developer has reworked a file by hand; the script then skips it.
   red is deleted.
 - Before claiming something done: `./tools/test.sh`, a warning-free `make -j8`
   and, for anything visible, a scripted run in mGBA.
-- An own mGBA run starts in the background (`open -g -n`) without sound and
-  closes only the process it started, also when it is broken off, so it neither
-  disturbs the developer nor ends their run.
+- A test run or emulator that Claude starts never takes the focus, as that
+  moves the developer's screen away while they work. `open -g` is not enough,
+  since mGBA comes to the front by itself: run the copy `tools/play.sh` makes,
+  which macOS keeps in the background. It runs without sound, and only the
+  process it started is closed, also when it is broken off.
 
 ## Git
 

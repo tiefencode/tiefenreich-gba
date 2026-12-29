@@ -12,10 +12,12 @@ address() { /opt/devkitpro/devkitARM/bin/arm-none-eabi-nm effects-probe.elf | aw
     cat "${1:-measure.lua}"
 } > "$out/run.lua"
 # An emulator of its own: macOS would open the developer's ROM in a running mGBA of the same identity
-player="$PWD/build-probe/effects-probe.app"
+player="$PWD/build-probe/effects-hidden.app"
 if [ ! -d "$player" ]; then
     cp -Rc /Applications/mGBA.app "$player"
-    plutil -replace CFBundleIdentifier -string local.tiefenreich.effects "$player/Contents/Info.plist"
+    plutil -replace CFBundleIdentifier -string local.tiefenreich.effects-hidden "$player/Contents/Info.plist"
+    # mGBA comes to the front by itself even after open -g; macOS refuses that to a background app
+    plutil -replace LSBackgroundOnly -bool true "$player/Contents/Info.plist"
     plutil -remove CFBundleDocumentTypes "$player/Contents/Info.plist" || true
     codesign --force --deep --sign - "$player" 2> /dev/null
 fi

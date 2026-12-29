@@ -27,11 +27,13 @@ clang++ -std=c++20 -Iinclude tools/offsets.cpp -o build/tests/offsets
     cat tools/play.lua
 } > "$out/run.lua"
 # An emulator of its own: macOS would open the developer's ROM in a running mGBA of the same identity, this one
-player=build/tests/tiefenreich-probe.app
+player=build/tests/tiefenreich-hidden.app
 if [ ! -d $player ]; then
     cp -Rc /Applications/mGBA.app $player
-    plutil -replace CFBundleIdentifier -string local.tiefenreich.probe $player/Contents/Info.plist
-    plutil -replace CFBundleName -string tiefenreich-probe $player/Contents/Info.plist
+    plutil -replace CFBundleIdentifier -string local.tiefenreich.hidden $player/Contents/Info.plist
+    plutil -replace CFBundleName -string tiefenreich-hidden $player/Contents/Info.plist
+    # mGBA comes to the front by itself even after open -g; macOS refuses that to a background app
+    plutil -replace LSBackgroundOnly -bool true $player/Contents/Info.plist
     plutil -remove CFBundleDocumentTypes $player/Contents/Info.plist || true
     codesign --force --deep --sign - $player 2> /dev/null
 fi
