@@ -9,6 +9,7 @@
 #include "bn_sprite_palette_ptr.h"
 #include "bn_sprite_ptr.h"
 #include "bn_sprite_text_generator.h"
+#include "bn_string_view.h"
 #include "bn_vector.h"
 
 #include "world.h"
@@ -83,7 +84,7 @@ private:
         bn::sprite_affine_mat_ptr pressed_beside;  // shared by all shots that have just bounced
         bn::sprite_affine_mat_ptr pressed_above;
         int thrown[game::max_enemy_shots] = {};        // 0 for a shot, 1 for a glob, 2 for a pile of bones, 3 for one that poisons, 4 for one going out
-        int shot_looks[game::max_shots] = {};      // 0 for an orb, 1 for a chestnut, 2 for a barrel
+        int shot_looks[game::max_shots] = {};      // 0 for an orb, 1 for a chestnut, 2 for a barrel, 3 for one that ignites, 4 for one that poisons
         int lying[game::max_loot] = { -1, -1, -1, -1 }; // what each sprite of loot shows
         bool eye_winged = false;                   // whether its sprite shows the flying one
         int gleam = 0;                             // frames since it last began to cross the player's outline
@@ -92,10 +93,12 @@ private:
         game::Vec drop_spot;
         int drop_age = 0;                          // frames since it began to fall, below 0 until the next one
         int named = -1;                            // the item or floor whose text shows
-        bool effect_due = false;                   // the item's second line, a frame later
+        int lines_left = 0;                        // of the text, still to be written
+        bn::string_view words;                     // of the line being written
+        int words_x = 0;
         int waited = 0;                            // frames a text has been put off
         int counts = -1;                           // the keys, hearts and one-use item that show
-        bn::vector<bn::sprite_ptr, 24> name;
+        bn::vector<bn::sprite_ptr, 32> name;
         bn::vector<bn::sprite_ptr, 2> keys;
     };
 
@@ -151,5 +154,6 @@ private:
     void _draw_circles(const game::World& world);
     void _draw_opening(const game::World& world);
     void _draw_status(const game::World& world);
+    void _write_words();
     void _play(unsigned events, int level);
 };

@@ -8,11 +8,10 @@ P1 crash or run cannot be finished, P2 wrong behaviour, P3 cosmetic.
   runs):** the picture can still stand still for one frame in the slime's fight
   as several globs land at once among more than 30 enemy shots: 108 to 114 %
   load.
-- **P3 (2026-12-29, up to once in a scripted run with every shot item):**
-  the picture stands still for one frame just as the name of a find appears,
-  with no enemy shot in the room: 110 to 125 % load.
-- **P3 (2026-12-29, one of five scripted runs):** the picture stands still for
-  one frame as a staff is set in room 03 of the run: 108 % load.
-- **P3 (2026-12-29, most scripted runs with every item forced):** the picture
-  stands still for one frame as a burning boss dies while the plague sack is
-  carried: 110 to 129 % load, rules and picture share it evenly.
+- **P3 (2026-12-29, 0 to 5 times in a scripted run with every item forced):**
+  the picture stands still for one frame at different moments of a full fight,
+  when the search for the enemies' way, which takes a fifth of a frame, meets
+  another peak: 100 to 110 % load.
+- **P3 (2026-12-29, twice in one scripted run):** the picture stands still for
+  one frame right after the countdown when several crates were moved, as the
+  enemies' plan takes half a frame per row.

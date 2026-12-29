@@ -269,6 +269,7 @@ static void test_a_run_starts_with_one_key_and_rooms_leave_some_by_chance()
         World world = around(3, seed);
         world.enter(0, Side::down);
         kill_all(world);
+        run(world, 2);
         first += count_loot(world, PickupKind::key);
     }
     CHECK(first > 20 && first < 60);
@@ -282,10 +283,12 @@ static void test_rewards_vary_and_stay_where_they_lie()
         World world = around(3, seed);
         world.enter(0, Side::right);
         kill_all(world);
+        run(world, 2);
         world.floor.rooms[1].layout = 1;
         world.floor.rooms[1].cleared = false;
         world.enter(1, Side::down);
         kill_all(world);
+        run(world, 2);
         PickupKind kind = PickupKind::none;
         for(const Pickup& pickup : world.floor.rooms[1].loot) kind = pickup.kind != PickupKind::none ? pickup.kind : kind;
         ++seen[int(kind)];

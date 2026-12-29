@@ -328,7 +328,7 @@ effects (green ones came with stage 5); enemy sizes.
   would come all the time.
 - **ITEM-3** WHEN the player touches an item, it shall take effect until the
   end of the run, and its name and effect shall show at the lower edge for 3 s.
-  In a very full fight they may come up to 2 s late.
+  They may come a few frames late, in a very full fight up to 2 s.
 - **ITEM-4** Damage, fire rate, range and shot items shall also apply to the
   standing staff.
 - **ITEM-5** Shot items shall work together: a fan of bouncing, piercing shots

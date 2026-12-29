@@ -1730,6 +1730,9 @@ static void test_a_drop_the_exit_and_the_charged_staff_are_heard()
     World world = around(3);
     world.enter(0, Side::down);
     kill_all(world);
+    // Two frames later, as death and drop together take longer than one
+    CHECK(! (world.events & event_item_drops));
+    run(world, 2);
     CHECK(world.events & event_item_drops);
     World fight = boss_fight();
     fight.step(Input());
@@ -1822,6 +1825,15 @@ static void test_the_way_into_the_well_is_shut_in_a_fight_and_only_in_the_first_
         CHECK((elsewhere.door(Side::down) != DoorState::none) ==
               (elsewhere.floor.rooms[i].next[int(Side::down)] >= 0 || (i == elsewhere.floor.boss && elsewhere.floor.exit == Side::down)));
     }
+}
+
+static void test_a_due_reward_stays_out_of_the_next_room()
+{
+    World world = around(3);
+    world.enter(0, Side::down);
+    kill_all(world);
+    world.start_in_well(1);
+    CHECK(heard(world, 10, event_item_drops) == 0);
 }
 
 static void test_the_well_keeps_the_run_after_a_jump_of_the_debug_menu()
@@ -1931,6 +1943,7 @@ int main()
     test_the_boss_and_the_returning_staff_are_heard_on_the_way_in();
     test_the_first_room_leads_back_into_the_well();
     test_the_way_into_the_well_is_shut_in_a_fight_and_only_in_the_first_room();
+    test_a_due_reward_stays_out_of_the_next_room();
     test_the_well_keeps_the_run_after_a_jump_of_the_debug_menu();
     return report();
 }

@@ -553,6 +553,7 @@ private:
     bool _held[4] = {};
     unsigned char _order[4];
     int _order_size = 0;
+    int _reward_wait = 0;                          // frames until the reward of the room just cleared is laid down, 0 for none
     int _unpacking;                                // things still in the box just found
     bool _staff_held = false;
     bool _staff_used;
@@ -648,6 +649,7 @@ private:
     [[nodiscard]] bool _catches_egg(const Rect& body) const;
     bool _touch(const Rect& body, int damage, bool poisons = false);
     void _check_cleared();
+    void _drop_reward();
     void _update_field(Field& field, const Vec& goal, bool staff = false);
     GAME_FAST void _search(Field& field, int goal_cell, bool first);
     [[nodiscard]] const Cell* _map(bool first) const;

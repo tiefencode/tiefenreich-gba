@@ -127,6 +127,7 @@ static void test_every_boss_leaves_an_item()
             // Where the item would lie
             world.player.position = at(160, 90);
             world.kill_all();
+            run(world, 2);
             CHECK(world.floor.rooms[0].cleared && (world.events & event_item_drops));
             const Pickup* item = nullptr;
             for(const Pickup& pickup : world.floor.rooms[0].loot)
@@ -185,7 +186,7 @@ static void test_crystals_are_rarer_on_the_later_floors()
             world.wave_left = 0;
             put_zombie(world, at(100, 90));
             put_deadly_shot(world, at(100, 90));
-            run(world, 2);
+            run(world, 4);
             CHECK(! world.combat());
             for(const Pickup& pickup : world.floor.rooms[0].loot) crystals[level] += pickup.kind == PickupKind::crystal;
         }

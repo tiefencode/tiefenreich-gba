@@ -1,5 +1,7 @@
 #include "view.h"
 
+#include <algorithm>
+
 #include "bn_array.h"
 #include "bn_bg_palette_ptr.h"
 #include "bn_bg_palettes.h"
@@ -739,16 +741,19 @@ View::Stage::Stage(const bn::camera_ptr& camera) :
     for(int i = 0; i < game::max_shots; ++i)
     {
         shots.push_back(placed(bn::sprite_items::shot, camera));
+        shots.back().remove_camera();              // which moves hidden ones too, at a twentieth of a frame for all shots
     }
 
     for(int i = 0; i < game::max_enemy_shots; ++i)
     {
         enemy_shots.push_back(placed(bn::sprite_items::enemy_shot, camera));
+        enemy_shots.back().remove_camera();
     }
 
     for(int i = 0; i < flying.max_size(); ++i)
     {
         flying.push_back(placed(bn::sprite_items::enemy_shot, camera));
+        flying.back().remove_camera();
     }
 }
 
@@ -1203,6 +1208,10 @@ void View::_draw_world(const game::World& world)
         _stage->slash.set_bg_priority(3);
     }
 
+    const bn::fixed_point focus = screen(world.player.position, 8);
+    _camera.set_position(bn::clamp(focus.x(), bn::fixed(-camera_limit_x), bn::fixed(camera_limit_x)),
+                         bn::clamp(focus.y(), bn::fixed(-camera_limit_y), bn::fixed(camera_limit_y)));
+
     if(_in_courtyard)
     {
         // Shut behind the player
@@ -1235,10 +1244,6 @@ void View::_draw_world(const game::World& world)
     _draw_shots(world);
     _draw_light(world);
     _draw_status(world);
-
-    const bn::fixed_point focus = screen(world.player.position, 8);
-    _camera.set_position(bn::clamp(focus.x(), bn::fixed(-camera_limit_x), bn::fixed(camera_limit_x)),
-                         bn::clamp(focus.y(), bn::fixed(-camera_limit_y), bn::fixed(camera_limit_y)));
 
     _draw_circles(world);
     _draw_opening(world);
@@ -1626,12 +1631,20 @@ void View::_wave_floor()
 
     uint16_t* const table = tables[_clock % 2];    // the other one is on screen
     const int x = (512 - bn::display::width()) / 2 + _camera.x().shift_integer();
-    const int y = (256 - lines) / 2 + _camera.y().shift_integer();
+    const unsigned y = unsigned((256 - lines) / 2 + _camera.y().shift_integer() + _clock / 12 * 4);
+    uint16_t offsets[16];
 
-    for(int i = 0; i < lines; ++i)
+    for(int i = 0; i < 16; ++i)
     {
-        const int line = (i + 1) % lines;          // copied after line i, the last one before the first line
-        table[i] = uint16_t(x + shifts[((y + line) / 4 + _clock / 12) % 16]);
+        offsets[i] = uint16_t(x + shifts[i]);
+    }
+
+    // Copied after the line before, the first one after the last
+    table[lines - 1] = offsets[y / 4 % 16];
+
+    for(int line = 1; line < lines; ++line)
+    {
+        table[line - 1] = offsets[(y + line) / 4 % 16];
     }
 
     // Butano gives the background behind all others the last registers
@@ -1914,6 +1927,7 @@ void View::_draw_boss(const game::World& world)
 void View::_draw_shots(const game::World& world)
 {
     Stage& stage = *_stage;
+    const bn::fixed_point view(_camera.x().shift_integer(), _camera.y().shift_integer());
     const bn::fixed size = world.stats.swells ? swelling : bn::fixed(1);
     stage.pressed_beside.set_scale(size * bn::fixed(0.6), size * bn::fixed(1.4));
     stage.pressed_above.set_scale(size * bn::fixed(1.4), size * bn::fixed(0.6));
@@ -1931,22 +1945,30 @@ void View::_draw_shots(const game::World& world)
 
         if(shot.alive)
         {
-            stage.shots[i].set_position(screen(shot.position, game::orb_height + shot.lift));
+            stage.shots[i].set_position(screen(shot.position, game::orb_height + shot.lift) - view);
             stage.shots[i].set_z_order(shot_order(shot.position, 6));
             stage.shots[i].set_blending_enabled(world.stats.pierces);
 
-            const int look = shot.barrel ? 2 : shot.harder;
+            const int look = shot.barrel ? 2 : shot.harder ? 1 : shot.poisons ? 4 : world.stats.ignites ? 3 : 0;
 
             if(look != stage.shot_looks[i])
             {
+                // Another one that shows it has it at hand, as finding it is costly
+                const int* same = std::find(stage.shot_looks, stage.shot_looks + game::max_shots, look);
                 stage.shot_looks[i] = look;
-                stage.shots[i].set_item(look == 2 ? bn::sprite_items::wine_barrel :
-                                        look ? bn::sprite_items::chestnut : bn::sprite_items::shot);
-            }
 
-            if(! look)
-            {
-                show_frame(stage.shots[i], bn::sprite_items::shot, shot.poisons ? 2 : world.stats.ignites);
+                if(same != stage.shot_looks + game::max_shots)
+                {
+                    take_look(stage.shots[i], stage.shots[same - stage.shot_looks]);
+                }
+                else if(look == 1 || look == 2)
+                {
+                    stage.shots[i].set_item(look == 2 ? bn::sprite_items::wine_barrel : bn::sprite_items::chestnut);
+                }
+                else
+                {
+                    stage.shots[i].set_item(bn::sprite_items::shot, bn::max(look - 2, 0));
+                }
             }
 
             if(shot.pressed)
@@ -2034,7 +2056,7 @@ void View::_draw_shots(const game::World& world)
             height = 5 + bn::max(shot.left, 0) * 20 / 9;
         }
 
-        sprite.set_position(screen(shot.position, height));
+        sprite.set_position(screen(shot.position, height) - view);
         // One going out shows in front of the player it met
         sprite.set_z_order(shot_order(shot.position, shot.warded ? 24 : 0));
     }
@@ -2106,7 +2128,15 @@ void View::_draw_circles(const game::World& world)
         bn::sprite_ptr& quarter = _stage->circle[i];
         quarter.set_visible(darkens);
         quarter.set_position(screen(world.player.position, 8) + bn::fixed_point(i % 2 ? 32 : -32, i / 2 ? 32 : -32));
-        show_frame(quarter, bn::sprite_items::lantern_mask, _clock / 6 % 5 == 0);
+
+        if(! i)
+        {
+            show_frame(quarter, bn::sprite_items::lantern_mask, _clock / 6 % 5 == 0);
+        }
+        else if(quarter.tiles() != _stage->circle[0].tiles())
+        {
+            quarter.set_tiles(_stage->circle[0].tiles());
+        }
     }
 
     for(int i = 0; i < game::max_staffs; ++i)
@@ -2232,13 +2262,11 @@ void View::_draw_status(const game::World& world)
 
     const int named = world.found_left ? look_of(world.found_kind, world.found) : world.level_left ? game::find_count + world.level : -1;
 
-    // One text per frame and for up to 2 s none in or right after a costly one: a line takes a quarter of a frame
-    if((bn::core::last_cpu_usage() > bn::fixed(0.6) || world.events & game::event_item_drops) && ++stage.waited < 120)
+    // A word or two or a number per frame and for up to 2 s none in or right after a costly one
+    if((bn::core::last_cpu_usage() > bn::fixed(0.75) || world.events & game::event_item_drops) && ++stage.waited < 120)
     {
         return;
     }
-
-    stage.waited = 0;
 
     if(counts != stage.counts)
     {
@@ -2259,22 +2287,56 @@ void View::_draw_status(const game::World& world)
     else if(named != stage.named)
     {
         stage.named = named;
-        stage.effect_due = named >= 0 && named < game::find_count;
         stage.name.clear();
-
-        if(named >= game::find_count)
-        {
-            _text.generate(0, 62, level_looks[world.level].name[_english], stage.name);
-        }
-        else if(named >= 0)
-        {
-            _text.generate(0, 54, item_looks[named].name[_english], stage.name);
-        }
+        stage.lines_left = named >= game::find_count ? 1 : named >= 0 ? 2 : 0;
+        stage.words = bn::string_view();
     }
-    else if(stage.effect_due && named >= 0)
+    else if(stage.lines_left)
     {
-        stage.effect_due = false;
-        _text.generate(0, 70, item_looks[named].effect[_english], stage.name);
+        _write_words();
+    }
+    else
+    {
+        stage.waited = 0;
+    }
+}
+
+// A word or two per frame, as a line at once takes a quarter of one; all show with the last
+void View::_write_words()
+{
+    Stage& stage = *_stage;
+    const bool floor = stage.named >= game::find_count;
+
+    if(stage.words.empty())
+    {
+        stage.words = floor ? level_looks[stage.named - game::find_count].name[_english] :
+                      stage.lines_left == 2 ? item_looks[stage.named].name[_english] : item_looks[stage.named].effect[_english];
+        stage.words_x = -_text.width(stage.words) / 2;
+        return;
+    }
+
+    int length = 1;
+
+    while(length < stage.words.size() && (length < 8 || stage.words[length - 1] != ' '))
+    {
+        ++length;
+    }
+
+    const bn::string_view part = stage.words.substr(0, length);
+    _text.set_left_alignment();
+    _text.set_visible(false);
+    _text.generate(stage.words_x, floor ? 62 : stage.lines_left == 2 ? 54 : 70, part, stage.name);
+    _text.set_visible(true);
+    _text.set_center_alignment();
+    stage.words_x += _text.width(part);
+    stage.words = stage.words.substr(length);
+
+    if(stage.words.empty() && ! --stage.lines_left)
+    {
+        for(bn::sprite_ptr& sprite : stage.name)
+        {
+            sprite.set_visible(true);
+        }
     }
 }
 

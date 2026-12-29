@@ -704,6 +704,7 @@ void World::_leave_well()
 void World::enter(int new_room, Side side)
 {
     room = new_room;
+    _reward_wait = 0;
 
     if(juice_rooms && ! floor.rooms[room].visited && ! --juice_rooms)
     {
@@ -999,6 +1000,17 @@ void World::step(const Input& input)
     const bool use = input.use && ! _use_held;
     _use_held = input.use;
     opening -= opening > 0;
+
+    // The way to it is searched in one frame and its place in the next, as each is costly, and so is a boss's death
+    if(_reward_wait == 2)
+    {
+        _update_field(_player_field, player.position);
+    }
+
+    if(_reward_wait && ! --_reward_wait)
+    {
+        _drop_reward();
+    }
 
     if(opening >= well_open_frames)
     {
@@ -2080,10 +2092,14 @@ void World::_check_cleared()
         shot.alive = false;
     }
 
+    events |= floor.rooms[room].layout == boss_layout ? event_exit_appears : 0u;
+    _reward_wait = 2;
+}
+
+void World::_drop_reward()
+{
     if(floor.rooms[room].layout == boss_layout)
     {
-        events |= event_exit_appears;
-
         if(_drawn != every_item)
         {
             _put_item(_drop(PickupKind::item, door_x, door_y));

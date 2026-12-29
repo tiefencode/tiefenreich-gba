@@ -260,7 +260,7 @@ local lingered, near_x, near_y = 0, 0, 0           -- on a few pixels, also when
 local last_missed, last_events = 0, 0
 -- The worst cases of the acceptance, forced or waited for: a blue wave of three with a mage, four slimelets with a ring, four
 -- ratlings with bags, four spiderlings with web balls, two warriors with piles of bones, the fullest pause
-local FORCED = 1 << 5 | 1 << 7 | 1 << 8 | 1 << 9 | 1 << 10 | 1 << 11 | 1 << 12 | 1 << 13 | 1 << 19 | 1 << 22 | 1 << 23 | 1 << 24 | 1 << 26 | 1 << 27 | 1 << 28 | 1 << 29 | 1 << 30 | 1 << 32
+local FORCED = 1 << 5 | 1 << 7 | 1 << 8 | 1 << 9 | 1 << 10 | 1 << 11 | 1 << 12 | 1 << 13 | 1 << 19 | 1 << 22 | 1 << 23 | 1 << 24 | 1 << 27 | 1 << 28 | 1 << 29 | 1 << 30 | 1 << 32
 local real_items, real_visited = 0, {}
 local quick, quick_done, quick_count = 0, {}, 0
 local most_enemies, seen_ring, seen_thrown, burst_at, leapt, pause_frame = 0, false, {}, nil, false, 0
@@ -436,7 +436,9 @@ local function on_frame()
         local fights_boss = room == boss_room()
         -- The worst case of the acceptance: three staffs with a fan of far shots that wave, bounce and pierce, some of them chestnuts and all swollen
         emu:write32(game + at.staffs_owned, 3)
-        write_items(read_items() | FORCED)
+        -- Barrels on every second floor, by the item too, or reading a book would bring them for a frame
+        local barrel = 1 << 26
+        write_items(read_items() & ~barrel | FORCED | (level % 2 == 1 and barrel or 0))
         -- and with every book read to the original's limits
         emu:write32(game + at.stats + at.fire_interval, 20)
         emu:write32(game + at.stats + at.range, 240 * 256)
