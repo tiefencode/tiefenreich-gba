@@ -56,6 +56,7 @@ private:
         bn::vector<bn::sprite_ptr, game::max_enemies> enemy_shadows;
         bn::vector<bn::sprite_ptr, game::max_shots> shots;
         bn::vector<bn::sprite_ptr, game::max_enemy_shots> enemy_shots;
+        bn::vector<bn::sprite_ptr, 3> flying;      // never seen: they hold the looks of enemy shots, as finding one is costly
         bn::vector<bn::sprite_ptr, game::max_obstacles> obstacles;
         bn::vector<bn::sprite_ptr, max_bursts> dust;
         bn::vector<bn::sprite_ptr, max_bursts * burst_splinters> splinters;

@@ -491,8 +491,8 @@ private:
     void _step_player(const Input& input);
     void _step_staffs(const Input& input);
     void _set_staff();
-    void _step_shots();
-    void _step_enemy_shots();
+    GAME_FAST void _step_shots();
+    GAME_FAST void _step_enemy_shots();
     [[nodiscard]] Vec _player_size() const;
     [[nodiscard]] bool _push(int x, int y, const Vec& size);
     [[nodiscard]] Vec _around_corner(int x, int y, const Vec& size) const;
@@ -521,7 +521,7 @@ private:
     [[nodiscard]] bool _strikes(const Rect& hurtbox) const;
     void _hurt_enemy(Enemy& enemy, const Vec& push, int damage);
     void _hurt_boss(int damage);
-    void _shoot_enemy(const Vec& from, const Vec& velocity, int range, int damage = 1);
+    GAME_FAST void _shoot_enemy(const Vec& from, const Vec& velocity, int range, int damage = 1);
     void _throw_glob(const Vec& from, const Vec& to);
     void _add(const EnemyShot& added);
     void _spawn(EnemyKind kind, const Vec& position, EnemyColour colour = EnemyColour::none);
