@@ -265,6 +265,12 @@ static void test_everything_movable_has_room_around_it()
                 free = free && (j == i || wide.x >= other.x + other.w || other.x >= wide.x + wide.w ||
                                 wide.y >= other.y + other.h || other.y >= wide.y + wide.h);
             }
+            for(const Rect& door : { Rect{ 151, 22, 18, 14 }, Rect{ 151, 144, 18, 14 }, Rect{ 20, 81, 14, 18 }, Rect{ 286, 81, 14, 18 } })
+            {
+                free = free && ! overlaps(wide, door);
+            }
+            // The item lies in the middle
+            free = free && ! (room.item && overlaps(wide, { 154, 87, 12, 14 }));
             if(! free) std::printf("layout %d: no room around %d %d\n", layout, box.x, box.y);
             CHECK(free);
         }

@@ -19,8 +19,8 @@ PLAYFIELD = (20, 22, 280, 136)
 # The room left around everything movable: what enemies and a grown player need and 2 px more (spec.md, PUSH-13)
 GAP_X, GAP_Y = 16, 12
 DOORS = [(151, 22, 18, 14), (151, 144, 18, 14), (20, 81, 14, 18), (286, 81, 14, 18)]
-# Where a floor starts, in its first room
-START = (154, 87, 12, 14)
+# Where a floor starts in its first room, and where the item lies in an item room
+MIDDLE = (154, 87, 12, 14)
 STEPS = sorted(((x, y) for x in range(-280, 281, 2) for y in range(-136, 137, 2)),
                key=lambda s: (abs(s[0]) + abs(s[1]), abs(s[1]), s))
 CHEST = (20, 14)
@@ -87,7 +87,7 @@ def main():
             x, y = (round(float(v)) // 2 for v in spawn.groups())
             x, y = MOVED.get((theme, room, "chest", x, y), (x, y))
             placed.append(("chest", x - CHEST[0] // 2, max(y - CHEST[1] // 2, 22), *CHEST, True))
-        placed = spread(placed, DOORS + [START] * (room == "room_01"))
+        placed = spread(placed, DOORS + [MIDDLE] * (item or room == "room_01"))
         count = re.search(r"^enemy_count = (\d+)", text, re.M)
         rooms.append((f"{theme}_{room}", ENEMIES[int(count[1])] if count else START_ENEMIES, placed, item, level))
     rooms.append(("room_boss", 0, [], False, len(LEVELS)))

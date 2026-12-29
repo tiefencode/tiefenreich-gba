@@ -433,10 +433,10 @@ The rules are the original's. They extend the rules for the staff in stage 1.
   stay as they are.
 - **PUSH-13** WHEN the player enters a room, every crate and barrel shall have
   at least 16 px beside it and 12 px above and below it to walls, doors and
-  everything else that stands there, so it can be pushed from each side. Where
-  the original leaves less, it stands at the nearest place that has the room;
-  four crates in room 01 and a barrel in room 07 of the Schwelle find none and
-  are left out.
+  everything else that stands or lies there at first, so it can be pushed from
+  each side. Where the original leaves less, it stands at the nearest place that
+  has the room; four crates in room 01 of the Depths and a barrel in room 07 of
+  the Schwelle find none and are left out.
 
 ### Stage 2 values
 
