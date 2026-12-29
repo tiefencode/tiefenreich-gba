@@ -781,6 +781,8 @@ void View::_change_screen(const game::Game& game)
     _stage.reset();
     _falling.reset();
     _wader.reset();
+    _opening.reset();
+    bn::window::outside().set_show_all();
     _figure.clear();
     _drop_background();
 
@@ -1180,6 +1182,7 @@ void View::_draw_world(const game::World& world)
                          bn::clamp(focus.y(), bn::fixed(-camera_limit_y), bn::fixed(camera_limit_y)));
 
     _draw_circles(world);
+    _draw_opening(world);
 
     if(_water)
     {
@@ -1910,6 +1913,60 @@ void View::_draw_circles(const game::World& world)
         const int x = _camera.x().shift_integer();
         const int shift = (x + _clock / 8) & 15;
         _light->set_position(x - bn::display::width() / 2 - shift, (_clock / 6) & 31);
+    }
+}
+
+// The window shows a circle around the player and nothing outside it
+void View::_draw_opening(const game::World& world)
+{
+    constexpr int lines = bn::display::height();
+    constexpr int growth = 2;                      // px per frame, to beyond the corners
+    BN_DATA_EWRAM_BSS static bn::pair<bn::fixed, bn::fixed> ends[lines];
+
+    if(! world.opening)
+    {
+        if(_opening)
+        {
+            _opening.reset();
+            bn::window::outside().set_show_all();
+            bn::window::outside().set_show_bg(*_light, false);
+        }
+
+        return;
+    }
+
+    const bn::fixed_point centre = screen(world.player.position, 8);
+    const int row = (centre.y() - _camera.y()).round_integer() + lines / 2;
+    const int radius = bn::max(game::well_open_frames - world.opening, 0) * growth;
+    int half = radius;
+
+    for(int away = 0; away < lines; ++away)
+    {
+        while(half && half * half + away * away > radius * radius)
+        {
+            --half;
+        }
+
+        for(int line : { row - away, row + away })
+        {
+            if(line >= 0 && line < lines)
+            {
+                ends[line] = { -half, half };
+            }
+        }
+    }
+
+    bn::rect_window window = bn::rect_window::internal();
+    window.set_boundaries(-room_centre_y, centre.x(), room_centre_y, centre.x());
+    bn::window::outside().set_show_nothing();
+
+    if(_opening)
+    {
+        _opening->reload_deltas_ref();
+    }
+    else
+    {
+        _opening = bn::rect_window_boundaries_hbe_ptr::create_horizontal(window, ends);
     }
 }
 

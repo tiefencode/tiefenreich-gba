@@ -3,6 +3,7 @@
 #include "bn_camera_ptr.h"
 #include "bn_optional.h"
 #include "bn_random.h"
+#include "bn_rect_window_boundaries_hbe_ptr.h"
 #include "bn_regular_bg_ptr.h"
 #include "bn_sprite_affine_mat_ptr.h"
 #include "bn_sprite_ptr.h"
@@ -94,6 +95,7 @@ private:
     bn::optional<bn::regular_bg_ptr> _walls;       // of a flooded room, over the water
     bn::optional<bn::sprite_ptr> _wader;           // what shows of the player above the water
     bn::optional<bn::regular_bg_ptr> _light;       // over everything but the status, seen only through a window
+    bn::optional<bn::rect_window_boundaries_hbe_ptr> _opening;  // the circle a run starts in, black around it
     bool _in_well = false;
     bool _in_courtyard = false;
     bn::optional<Stage> _stage;
@@ -129,6 +131,7 @@ private:
     void _draw_shots(const game::World& world);
     void _draw_light(const game::World& world);
     void _draw_circles(const game::World& world);
+    void _draw_opening(const game::World& world);
     void _draw_status(const game::World& world);
     void _play(unsigned events, int level);
 };
