@@ -1106,7 +1106,7 @@ void View::_draw_world(const game::World& world)
 
     if(_water)
     {
-        _wave_water();
+        _wave_floor();
     }
 
     const bn::fixed black = bn::fixed(world.fade()) / game::fade_frames;
@@ -1433,13 +1433,12 @@ void View::_move_water()
     }
 }
 
-// Shifts every line of the water and of the floor below it. The hardware copies the shifts line by line
-void View::_wave_water()
+// Shifts every line of the floor below the water. The hardware copies the shifts line by line
+void View::_wave_floor()
 {
     constexpr int lines = bn::display::height();
-    constexpr int values = 3;                      // x and y of the water, x of the floor
-    constexpr int8_t shifts[] = { 0, 1, 1, 2, 2, 2, 1, 1, 0, -1, -1, -2, -2, -2, -1, -1 };
-    BN_DATA_EWRAM_BSS static uint16_t tables[2][lines * values];
+    constexpr int8_t shifts[] = { 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, -1, -1, -1, -1, -1, 0 };
+    BN_DATA_EWRAM_BSS static uint16_t tables[2][lines];
 
     uint16_t* const table = tables[_clock % 2];    // the other one is on screen
     const int x = (512 - bn::display::width()) / 2 + _camera.x().shift_integer();
@@ -1447,16 +1446,13 @@ void View::_wave_water()
 
     for(int i = 0; i < lines; ++i)
     {
-        const int line = (i + 1) % lines;          // copied after line i, the last ones before the first line
-        const int shifted = x + shifts[((y + line) / 4 + _clock / 6) % 16];
-        table[i * values] = uint16_t(shifted);
-        table[i * values + 1] = uint16_t(y);
-        table[i * values + 2] = uint16_t(shifted);
+        const int line = (i + 1) % lines;          // copied after line i, the last one before the first line
+        table[i] = uint16_t(x + shifts[((y + line) / 4 + _clock / 12) % 16]);
     }
 
-    // Butano gives the backgrounds behind all others the last two sets of registers
-    uint16_t& water_offset = *reinterpret_cast<uint16_t*>(0x04000018);
-    bn::hdma::start(bn::span<const uint16_t>(table, lines * values), water_offset);
+    // Butano gives the background behind all others the last registers
+    uint16_t& floor_offset = *reinterpret_cast<uint16_t*>(0x0400001C);
+    bn::hdma::start(bn::span<const uint16_t>(table, lines), floor_offset);
 }
 
 void View::_draw_player(const game::World& world)

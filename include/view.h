@@ -113,7 +113,7 @@ private:
     void _draw_bursts(const game::World& world);
     void _draw_wader(const game::World& world);
     void _move_water();
-    void _wave_water();
+    void _wave_floor();
     void _draw_player(const game::World& world);
     void _draw_enemies(const game::World& world);
     void _draw_boss(const game::World& world);

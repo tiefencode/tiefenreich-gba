@@ -592,11 +592,11 @@ items charged by staffs.
   stand in its middle again.
 - **WELL-6** Water shall stand in the well: half transparent, a little up its
   walls and over the lowest step, and up to the hips of the player, who is
-  drawn above it from there on. On the stairs the player is dry. It wavers
-  with the floor below it, each line of the screen shifted by up to 2 px, while
-  walls and figures stand still. The hardware copies the shifts, so it costs
-  about 2 % of a frame; its light moves by the palette. Leaving the well drops
-  its picture and the water from memory.
+  drawn above it from there on. On the stairs the player is dry. The
+  floor wavers below it, each line of the screen shifted by up to 1 px, while
+  its light, walls and figures are not distorted. The hardware copies the
+  shifts; the light moves by the palette. Leaving the well drops its picture and
+  the water from memory.
 
 ### 3b: One-use items
 

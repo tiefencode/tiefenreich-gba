@@ -496,10 +496,7 @@ def write_water(name, covers, colours):
 
 def write_flooded(room, place, picture, covers, colours, line=None):
     """A room in three layers: what stands out of the water where covers(x, y) says so, the water, and the floor. The
-    game shifts the lines of the lower two by up to 2 px, so these reach as far below the first."""
-    def near(x, y, reach):
-        return any(covers(x + d, y) for d in (-reach, 0, reach))
-
+    game shifts the lines of the floor by up to 1 px, so it reaches as far below the first."""
     def dry(x, y):
         if not covers(x, y):
             return picture[y][x]
@@ -508,8 +505,9 @@ def write_flooded(room, place, picture, covers, colours, line=None):
 
     cells = [[(x, y) for x in range(320)] for y in range(180)]
     write_background(f"{place}_walls", [[dry(*c) for c in row] for row in cells], 512)
-    write_background(room, [[picture[y][x] if near(x, y, 2) else None for x, y in row] for row in cells], 512, most_palettes=4)
-    write_water(f"{place}_water", lambda x, y: near(x, y, 2), colours)
+    floor = [[picture[y][x] if any(covers(x + d, y) for d in (-1, 0, 1)) else None for x, y in row] for row in cells]
+    write_background(room, floor, 512, most_palettes=4)
+    write_water(f"{place}_water", covers, colours)
 
 
 def write_light(name):
