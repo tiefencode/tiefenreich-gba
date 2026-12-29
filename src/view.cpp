@@ -8,6 +8,7 @@
 #include "bn_window.h"
 #include "bn_color.h"
 #include "bn_core.h"
+#include "bn_hdma.h"
 #include "bn_math.h"
 #include "bn_display.h"
 #include "bn_music.h"
@@ -24,6 +25,7 @@
 #include "common_variable_8x16_sprite_font.h"
 
 #include "bn_regular_bg_items_ending.h"
+#include "bn_regular_bg_items_cistern_walls.h"
 #include "bn_regular_bg_items_cistern_water.h"
 #include "bn_regular_bg_items_room_cistern.h"
 #include "bn_regular_bg_items_room_crypt.h"
@@ -38,6 +40,7 @@
 #include "bn_regular_bg_items_story_ruins.h"
 #include "bn_regular_bg_items_story_shaft.h"
 #include "bn_regular_bg_items_well.h"
+#include "bn_regular_bg_items_well_walls.h"
 #include "bn_regular_bg_items_well_water.h"
 #include "bn_sprite_items_arch.h"
 #include "bn_sprite_items_arch_wet.h"
@@ -306,18 +309,19 @@ namespace
     {
         const bn::regular_bg_item& room;
         const bn::regular_bg_item* water;          // over its floor, null where it is dry
+        const bn::regular_bg_item* walls;          // over the water
         const bn::sprite_item& boss;
         const bn::sprite_item& thrown;
         const char* name[2];                       // German, English
     };
 
     constexpr LevelLook level_looks[] = {
-        { bn::regular_bg_items::room_depths, nullptr, bn::sprite_items::boss, bn::sprite_items::glob,
+        { bn::regular_bg_items::room_depths, nullptr, nullptr, bn::sprite_items::boss, bn::sprite_items::glob,
           { "Die Tiefen", "The Depths" } },
-        { bn::regular_bg_items::room_cistern, &bn::regular_bg_items::cistern_water, bn::sprite_items::rat,
-          bn::sprite_items::bag, { "Zisterne", "Cistern" } },
-        { bn::regular_bg_items::room_crypt, nullptr, bn::sprite_items::spider, bn::sprite_items::web, { "Krypta", "Crypt" } },
-        { bn::regular_bg_items::room_threshold, nullptr, bn::sprite_items::troll, bn::sprite_items::bones,
+        { bn::regular_bg_items::room_cistern, &bn::regular_bg_items::cistern_water, &bn::regular_bg_items::cistern_walls,
+          bn::sprite_items::rat, bn::sprite_items::bag, { "Zisterne", "Cistern" } },
+        { bn::regular_bg_items::room_crypt, nullptr, nullptr, bn::sprite_items::spider, bn::sprite_items::web, { "Krypta", "Crypt" } },
+        { bn::regular_bg_items::room_threshold, nullptr, nullptr, bn::sprite_items::troll, bn::sprite_items::bones,
           { "Schwelle", "Threshold" } },
     };
     static_assert(sizeof(level_looks) / sizeof(level_looks[0]) == game::level_count);
@@ -727,7 +731,13 @@ void View::_change_screen(const game::Game& game)
 // Before every change of the picture: all go at once, as the next one needs half of the video memory in one piece
 void View::_drop_background()
 {
+    if(_water)
+    {
+        bn::hdma::stop();
+    }
+
     _water.reset();
+    _walls.reset();
     _light.reset();
     _background.reset();
     bn::core::update();                            // only this frees the memory
@@ -740,23 +750,25 @@ void View::_make_background(const game::World& world)
     _background->set_camera(_camera);
     _background->set_mosaic_enabled(true);
 
-    if(_in_well)
+    if(const bn::regular_bg_item* water = _in_well ? &bn::regular_bg_items::well_water : level_looks[world.level].water)
     {
-        _water = bn::regular_bg_items::well_water.create_bg(0, 0);
-        _water->set_camera(_camera);
-        _water->set_priority(water_priority);
-        _water->set_blending_enabled(true);
-        _wader = placed(bn::sprite_items::player_wading, _camera);
-        _wader->set_bg_priority(wading_priority);
-    }
-    else if(const bn::regular_bg_item* water = level_looks[world.level].water)
-    {
-        // Between the picture and all sprites
         _water = water->create_bg(0, 0);
         _water->set_camera(_camera);
         _water->set_z_order(-1);
         _water->set_mosaic_enabled(true);
         _water->set_blending_enabled(true);
+        _walls = (_in_well ? bn::regular_bg_items::well_walls : *level_looks[world.level].walls).create_bg(0, 0);
+        _walls->set_camera(_camera);
+        _walls->set_z_order(-2);
+        _walls->set_mosaic_enabled(true);
+    }
+
+    if(_in_well)
+    {
+        _water->set_priority(water_priority);
+        _walls->set_priority(water_priority);
+        _wader = placed(bn::sprite_items::player_wading, _camera);
+        _wader->set_bg_priority(wading_priority);
     }
 
     _light = bn::regular_bg_items::light.create_bg(0, 0);
@@ -1012,6 +1024,11 @@ void View::_draw_world(const game::World& world)
     const bn::fixed_point focus = screen(world.player.position, 8);
     _camera.set_position(bn::clamp(focus.x(), bn::fixed(-camera_limit_x), bn::fixed(camera_limit_x)),
                          bn::clamp(focus.y(), bn::fixed(-camera_limit_y), bn::fixed(camera_limit_y)));
+
+    if(_water)
+    {
+        _wave_water();
+    }
 
     const bn::fixed black = bn::fixed(world.fade()) / game::fade_frames;
     bn::bgs_mosaic::set_stretch(world.climbs ? black : bn::fixed(0));
@@ -1331,6 +1348,31 @@ void View::_move_water()
 
         palette.set_colors(colors);
     }
+}
+
+// Shifts every line of the water and of the floor below it. The hardware copies the shifts line by line
+void View::_wave_water()
+{
+    constexpr int lines = bn::display::height();
+    constexpr int values = 3;                      // x and y of the water, x of the floor
+    constexpr int8_t shifts[] = { 0, 1, 1, 2, 2, 2, 1, 1, 0, -1, -1, -2, -2, -2, -1, -1 };
+    BN_DATA_EWRAM_BSS static uint16_t tables[2][lines * values];
+
+    uint16_t* const table = tables[_clock % 2];    // the other one is on screen
+    const int x = (512 - bn::display::width()) / 2 + _camera.x().shift_integer();
+    const int y = (256 - lines) / 2 + _camera.y().shift_integer();
+
+    for(int i = 0; i < lines; ++i)
+    {
+        const int shifted = x + shifts[((y + i) / 4 + _clock / 6) % 16];
+        table[i * values] = uint16_t(shifted);
+        table[i * values + 1] = uint16_t(y);
+        table[i * values + 2] = uint16_t(shifted);
+    }
+
+    // Butano gives the backgrounds behind all others the last two sets of registers
+    uint16_t& water_offset = *reinterpret_cast<uint16_t*>(0x04000018);
+    bn::hdma::start(bn::span<const uint16_t>(table, lines * values), water_offset);
 }
 
 void View::_draw_player(const game::World& world)

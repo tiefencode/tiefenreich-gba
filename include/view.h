@@ -78,7 +78,8 @@ private:
     bn::vector<bn::sprite_ptr, 40> _text_sprites;
     bn::vector<bn::sprite_ptr, 64> _menu_icons;    // the map and the items
     bn::optional<bn::regular_bg_ptr> _background;
-    bn::optional<bn::regular_bg_ptr> _water;       // over the room's picture, under the figures
+    bn::optional<bn::regular_bg_ptr> _water;       // over the floor, under the figures
+    bn::optional<bn::regular_bg_ptr> _walls;       // of a flooded room, over the water
     bn::optional<bn::sprite_ptr> _wader;           // what shows of the player above the water
     bn::optional<bn::regular_bg_ptr> _light;       // over everything but the status, seen only through a window
     bool _in_well = false;
@@ -104,6 +105,7 @@ private:
     void _draw_bursts(const game::World& world);
     void _draw_wader(const game::World& world);
     void _move_water();
+    void _wave_water();
     void _draw_player(const game::World& world);
     void _draw_enemies(const game::World& world);
     void _draw_boss(const game::World& world);

@@ -567,9 +567,11 @@ items charged by staffs.
   stand in its middle again.
 - **WELL-6** Water shall stand in the well: half transparent, a little up its
   walls and over the lowest step, and up to the hips of the player, who is
-  drawn above it from there on. On the stairs the player is dry. It is a second
-  background moved only by its palette. Leaving the well drops its picture and
-  the water from memory.
+  drawn above it from there on. On the stairs the player is dry. It wavers
+  with the floor below it, each line of the screen shifted by up to 2 px, while
+  walls and figures stand still. The hardware copies the shifts, so it costs
+  about 2 % of a frame; its light moves by the palette. Leaving the well drops
+  its picture and the water from memory.
 
 ### 3b: One-use items
 
@@ -671,8 +673,7 @@ troll's cauldron, coloured bosses, the blocked door on arrival.
   1 to 3 s after the last one and end in a small splash, without a sound.
 - **MOOD-2** In the Zisterne, shallow water shall cover the floor, half
   transparent, 6 px up every wall and door, still with a few wandering streaks
-  of light, wider than the well's and fading behind. It
-  is clearly bluer than the stone, with a bright line along the walls, and runs
+  of light. It is clearly bluer than the stone, with a bright line along the walls, and runs
   into the doorways. Figures and obstacles stand in it with their lowest
   8 px, a third of small ones, below a bright line, and cast no shadow; shots and
   pickups are dry. It moves as the well's (WELL-6).

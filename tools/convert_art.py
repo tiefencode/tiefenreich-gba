@@ -313,7 +313,8 @@ def seen(colour):
 def centre(picture, map_width, map_height):
     left, top = (map_width - len(picture[0])) // 2, (map_height - len(picture)) // 2
     full = [[(0, 0, 0)] * map_width for _ in range(map_height)]
-    paste(full, picture, left, top)
+    for y, row in enumerate(picture):
+        full[top + y][left:left + len(row)] = row
     return full
 
 
@@ -327,14 +328,14 @@ def write_still(name, picture, map_height=256):
     (OUT / f"{name}.json").write_text(json.dumps({"type": "regular_bg", "bpp_mode": "bpp_8"}, indent=4) + "\n")
 
 
-def write_background(name, picture, map_width, map_height=256):
-    """Centre a picture in a map of the given size, 15 colours per tile from 8 palettes."""
+def write_background(name, picture, map_width, map_height=256, most_palettes=8):
+    """Centre a picture in a map of the given size, 15 colours per tile. None in it is transparent."""
     full = centre(picture, map_width, map_height)
     tiles = {}
     for ty in range(map_height // 8):
         for tx in range(map_width // 8):
             tiles[tx, ty] = histogram(full[ty * 8 + y][tx * 8 + x] for y in range(8) for x in range(8))
-    used = [t for t in tiles if len(tiles[t]) > 1 or (0, 0, 0) not in tiles[t]]
+    used = [t for t in tiles if set(tiles[t]) - {(0, 0, 0)}]
     looks = {c: seen(c) for t in used for c in tiles[t]}
 
     def mean(counts):
@@ -365,7 +366,7 @@ def write_background(name, picture, map_width, map_height=256):
                 palette.append(shade(max(gains, key=gains.get)))
         return palette
 
-    centres = quantise(histogram(tuple(round(v) for v in mean(tiles[t])) for t in used), 8, shade=tuple)
+    centres = quantise(histogram(tuple(round(v) for v in mean(tiles[t])) for t in used), most_palettes, shade=tuple)
     groups = {t: min(range(len(centres)), key=lambda i: distance(mean(tiles[t]), centres[i])) for t in used}
     palettes = [[(0, 0, 0)] for _ in centres]
     # The hardware's shades come last, as they are too coarse to move in small steps
@@ -383,7 +384,8 @@ def write_background(name, picture, map_width, map_height=256):
     for (tx, ty), g in groups.items():
         for y in range(ty * 8, ty * 8 + 8):
             for x in range(tx * 8, tx * 8 + 8):
-                indices[y][x] = g * 16 + 1 + places[g][full[y][x]][0]
+                if full[y][x]:
+                    indices[y][x] = g * 16 + 1 + places[g][full[y][x]][0]
     table = []
     for p in palettes:
         table += ([(0, 0, 0)] + p + [(0, 0, 0)] * 16)[:16]
@@ -438,11 +440,10 @@ def wet(frames, depth=8, follow=False):
     return soaked
 
 
-def write_water(name, covers, colours, light, line=None):
-    """Water over a room picture where covers(x, y) says so: still, with a few streaks of light. The streaks are
-    phases of slow waves in the first 13 colours, which the game rotates, lit as light says; then come the still water
-    and its edge."""
-    steps, still, edge = 13, 14, 15
+def write_water(name, covers, colours):
+    """Water where covers(x, y) says so: still, with a few streaks of light. The streaks are phases of slow waves in
+    the first 13 colours, which the game rotates; then comes the still water."""
+    steps, still = 13, 14
     generator = random.Random(4)
     bend, shines = noise(generator, 4), noise(generator, 8)
     indices = [[0] * 512 for _ in range(256)]
@@ -450,11 +451,29 @@ def write_water(name, covers, colours, light, line=None):
         for x in range(320):
             if covers(x, y):
                 phase = 1 + int(((x + 4 * y) / 64 + bend(x, y)) * steps) % steps
-                ends = line and not all(covers(x + dx, y + dy) for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1)))
-                indices[y + 38][x + 96] = edge if ends else still if shines(x, y) < 0.6 else phase
+                indices[y + 38][x + 96] = still if shines(x, y) < 0.6 else phase
+    light = {0: 1, 1: 0.45, 12: 0.45}
     palette = [tuple(round(a + (b - a) * light.get(i, 0)) for a, b in zip(*colours)) for i in range(still)]
-    write_bmp(OUT / f"{name}.bmp", indices, [(0, 0, 0)] + palette + [line or colours[0]])
+    write_bmp(OUT / f"{name}.bmp", indices, [(0, 0, 0)] + palette + [(0, 0, 0)])
     (OUT / f"{name}.json").write_text(json.dumps({"type": "regular_bg", "bpp_mode": "bpp_4"}, indent=4) + "\n")
+
+
+def write_flooded(room, place, picture, covers, colours, line=None):
+    """A room in three layers: what stands out of the water where covers(x, y) says so, the water, and the floor. The
+    game shifts the lines of the lower two by up to 2 px, so these reach as far below the first."""
+    def near(x, y, reach):
+        return any(covers(x + d, y) for d in (-reach, 0, reach))
+
+    def dry(x, y):
+        if not covers(x, y):
+            return picture[y][x]
+        ends = not all(covers(x + a, y + b) for a, b in ((-1, 0), (1, 0), (0, -1), (0, 1)))
+        return line if ends else None
+
+    cells = [[(x, y) for x in range(320)] for y in range(180)]
+    write_background(f"{place}_walls", [[dry(*c) for c in row] for row in cells], 512)
+    write_background(room, [[picture[y][x] if near(x, y, 2) else None for x, y in row] for row in cells], 512, most_palettes=4)
+    write_water(f"{place}_water", lambda x, y: near(x, y, 2), colours)
 
 
 def write_light(name, colour):
@@ -873,7 +892,11 @@ def main():
         if theme == "threshold":
             for x, y in ((92, 128), (120, 128), (236, 96)):
                 shine(picture, x, y)
-        write_background(f"room_{theme}", picture, 512)
+        if theme == "cistern":
+            # 6 px up every wall, over a floor from (22, 22) to (297, 157)
+            write_flooded("room_cistern", "cistern", picture, lambda x, y: 16 <= x < 304 and 16 <= y < 164, CISTERN_WATER, WATER_LINE)
+        else:
+            write_background(f"room_{theme}", picture, 512)
     title = solid(resize(read_png(assets / "ui/title_background.png"), 284, 160))
     title = [row[22:262] for row in title]
     paste(title, resize(read_png(assets / "ui/title.png"), 216, 72), 12, 2)
@@ -884,13 +907,9 @@ def main():
     # Larger than the screen, so its shaking shows no edge
     picture = solid(resize(read_png(assets / "ui/story/collapse.png"), 302, 170))
     write_still("story_collapse", [row[23:279] for row in picture])
-    write_background("well", solid(halve(read_png(assets / "rooms/well/background.png"))), 512)
-    # 6 px up every wall, over a floor from (22, 22) to (297, 157)
-    write_water("cistern_water", lambda x, y: 16 <= x < 304 and 16 <= y < 164, CISTERN_WATER,
-                {12: 0.45, 0: 1, 1: 0.8, 2: 0.55, 3: 0.35, 4: 0.15}, (170, 200, 206))
     write_light("light", (160, 248, 112))
-    write_water("well_water", lambda x, y: (x - 160) ** 2 + (y - 90) ** 2 < 71 ** 2 and not (143 <= x < 178 and y < 47), WELL_WATER,
-                {12: 0.45, 0: 1, 1: 0.45})
+    write_flooded("well", "well", solid(halve(read_png(assets / "rooms/well/background.png"))),
+                  lambda x, y: (x - 160) ** 2 + (y - 90) ** 2 < 71 ** 2 and not (143 <= x < 178 and y < 47), WELL_WATER)
     # The shaft falls on as long as wanted: below row 304 it repeats the 96 rows above, where its stones fit best
     shaft = solid(resize(read_png(assets / "ui/story/shaft.png"), 192, 576))[:304]
     while len(shaft) < 464:
