@@ -3,6 +3,7 @@
 #include "bn_camera_ptr.h"
 #include "bn_optional.h"
 #include "bn_random.h"
+#include "bn_rect_window_boundaries_hbe_ptr.h"
 #include "bn_regular_bg_ptr.h"
 #include "bn_sprite_affine_mat_ptr.h"
 #include "bn_sprite_palette_ptr.h"
@@ -21,7 +22,6 @@ public:
     void update(const game::Game& game);
 
 private:
-    static constexpr int max_hearts = 9;           // with every item that adds one
     static constexpr int health_cells = 8;
     static constexpr int max_sparks = 7;
     static constexpr int max_bursts = 3;           // crates seen breaking at once
@@ -59,7 +59,7 @@ private:
         bn::sprite_ptr carried;                    // the one-use item
         bn::sprite_ptr number;                     // of the countdown before a wave
         bn::sprite_ptr drop;                       // of water, falling now and then
-        bn::vector<bn::sprite_ptr, max_hearts> hearts;
+        bn::vector<bn::sprite_ptr, game::max_hearts> hearts;
         bn::vector<bn::sprite_ptr, game::max_staffs> staffs;
         bn::vector<bn::sprite_ptr, game::max_staffs> masks;     // of the light under them
         Tint tints[2];                             // red and green
@@ -109,6 +109,7 @@ private:
     bn::optional<bn::sprite_ptr> _wader;           // what shows of the player above the water
     bn::optional<bn::regular_bg_ptr> _light;       // over everything but the status, seen only through a window
     bool _darkens = false;                         // the light, with the lantern
+    bn::optional<bn::rect_window_boundaries_hbe_ptr> _opening;  // the circle a run starts in, black around it
     bool _in_well = false;
     bool _in_courtyard = false;
     bn::optional<Stage> _stage;
@@ -148,6 +149,7 @@ private:
     void _draw_shots(const game::World& world);
     void _draw_light(const game::World& world);
     void _draw_circles(const game::World& world);
+    void _draw_opening(const game::World& world);
     void _draw_status(const game::World& world);
     void _play(unsigned events, int level);
 };

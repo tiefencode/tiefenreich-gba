@@ -1910,7 +1910,7 @@ static void test_the_boss_burns_and_can_die_of_it()
     CHECK(world.boss.state == BossState::dying);
 }
 
-static void test_a_boss_does_not_burn_to_death_in_the_air()
+static void test_a_boss_does_not_die_of_a_beat_in_the_air(bool burns)
 {
     World world = arena();
     Boss& boss = world.boss;
@@ -1921,9 +1921,9 @@ static void test_a_boss_does_not_burn_to_death_in_the_air()
     boss.clock = 1000;
     boss.attack = BossAttack::leap;
     boss.attacking = leap_frames;
-    boss.burning = { burn_frames, burn_beat - 40 };
+    (burns ? boss.burning : boss.poisoned) = { 2 * poison_beat, (burns ? burn_beat : poison_beat) - 40 };
     bool flew = false;
-    for(int i = 0; i < leap_frames + burn_beat && boss.state == BossState::fighting; ++i)
+    for(int i = 0; i < leap_frames + poison_beat && boss.state == BossState::fighting; ++i)
     {
         world.player.half_hearts = 6;
         flew |= boss.height() > 0;
@@ -1978,6 +1978,26 @@ static void test_the_fire_beetle_makes_shots_and_the_sword_ignite()
         CHECK(run_until(staff, 120, "", [&] { return staff.enemies[0].hit_points < 1000; }));
         CHECK((staff.enemies[0].burning.left > 0) == (items != 0));
     }
+}
+
+static void test_every_heart_the_items_can_add_has_its_place_on_the_screen()
+{
+    CHECK(stats_of(every_item).half_hearts == 2 * max_hearts);
+}
+
+static void test_poison_stays_through_doors_and_rests_in_the_well()
+{
+    World world = around(chest_layout);
+    world.player.poisoned = { poison_frames, 0 };
+    world.enter(1, Side::left);
+    CHECK(world.player.poisoned.left == poison_frames);
+
+    World well;
+    well.start_in_well(1);
+    run(well, well.opening + fade_frames);
+    well.player.poisoned = { poison_frames, 0 };
+    run(well, 10);
+    CHECK(well.player.poisoned.left == poison_frames);
 }
 
 static void test_the_lantern_burns_who_stands_in_its_circle()
@@ -2410,8 +2430,11 @@ int main()
     test_an_enemy_can_burn_to_death();
     test_the_one_after_a_blue_enemy_does_not_burn();
     test_the_boss_burns_and_can_die_of_it();
-    test_a_boss_does_not_burn_to_death_in_the_air();
+    test_a_boss_does_not_die_of_a_beat_in_the_air(true);
+    test_a_boss_does_not_die_of_a_beat_in_the_air(false);
     test_the_fire_beetle_makes_shots_and_the_sword_ignite();
+    test_every_heart_the_items_can_add_has_its_place_on_the_screen();
+    test_poison_stays_through_doors_and_rests_in_the_well();
     test_the_lantern_burns_who_stands_in_its_circle();
     test_the_lantern_hurts_at_the_beat_and_lingers_for_half_a_second();
     test_the_lantern_does_not_shorten_a_longer_fire();

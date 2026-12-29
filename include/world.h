@@ -144,6 +144,8 @@ constexpr int leap_height = 200;                   // out of sight
 constexpr int leap_speed = 213;                    // of the shadow
 
 constexpr int fade_frames = 10;
+constexpr int well_dark_frames = 2 * 60;          // black as a run starts there
+constexpr int well_open_frames = 90;               // the circle grows over the whole screen
 constexpr int climb_slowness = 3;                  // the fade between floors, against that between rooms
 constexpr int title_idle_frames = 8 * 60;
 constexpr int story_picture_frames = 5 * 60;
@@ -521,6 +523,7 @@ public:
     int circle_radius = circle_start * unit;     // of the shots around the player, in 1/256 px
     int circle_turn = 0;                           // in 1/256 of the units of an angle
     bool in_well = false;
+    int opening = 0;                               // frames until all of the well shows at the start of a run
     bool in_courtyard = false;
     int outside = 0;                               // frames since the player came there, going on in the ending
     int room;

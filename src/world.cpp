@@ -538,6 +538,7 @@ void World::start(unsigned seed)
     _drawn = 0;
     _frame = 0;
     _transition = 0;
+    opening = 0;
     in_well = false;
     in_courtyard = false;
     _laid_out = true;
@@ -642,6 +643,7 @@ void World::start_in_well(unsigned seed)
 {
     start(seed);
     in_well = true;
+    opening = well_dark_frames + well_open_frames;
     level_left = 0;
     _laid_out = false;
     _transition = fade_frames;
@@ -996,6 +998,12 @@ void World::step(const Input& input)
     _track_direction(Side::down, input.down);
     const bool use = input.use && ! _use_held;
     _use_held = input.use;
+    opening -= opening > 0;
+
+    if(opening >= well_open_frames)
+    {
+        return;
+    }
 
     if(_transition)
     {

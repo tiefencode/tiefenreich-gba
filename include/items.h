@@ -69,6 +69,7 @@ struct Stats
 // Found or drawn items, a bit each
 using Items = std::uint64_t;
 constexpr Items every_item = (Items(1) << item_count) - 1;
+constexpr int max_hearts = 11;                     // with every item that adds one
 
 [[nodiscard]] constexpr Items bit(Item item)
 {

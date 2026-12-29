@@ -632,6 +632,9 @@ items charged by staffs.
 - **WELL-1** WHEN a run starts from the title or the story, the player shall
   stand in the well, a round room without enemies, with the sword and a splash.
   After a death the new run starts in room 01, as SCREEN-3 says.
+- **WELL-8** WHEN a run starts in the well, the screen shall stay black for 2 s,
+  the player standing still, then a circle around the player shall grow
+  from nothing over the whole screen, black outside it.
 - **WELL-2** The player shall walk only on the well's round floor and its
   stairs.
 - **WELL-3** WHEN the player goes up the stairs through the door, room 01 shall
@@ -695,6 +698,7 @@ Madness, which the port does not have.
 |---|---|---|
 | Title before the story, one picture, the fall | 8 s, 5 s, 7 s | original |
 | Well: middle and radius of its floor | (160, 90), 62 px | original |
+| Well: black, growing circle | 2 s, 1.5 s | new |
 | Well: height of its water on the walls, on the player | 9 px, 6 px | original, about |
 | Spell books: speed, range, damage, fire rate | 10 %, 20 px, 0.75, half a shot per s | original |
 | Limits for speed, fire rate | twice, 6 shots per s | original |
@@ -723,7 +727,7 @@ each playable and accepted on its own:
 
 Left out on purpose: the original's spider, bone thrower and alchemist as
 regular enemies, trickles and puddles, swinging cages, the rat's cheese and
-scratch, the spider's thread, slowing and poison, eggs that can be shot, the
+scratch, the spider's thread, slowing, eggs that can be shot, the
 troll's cauldron, coloured bosses, the blocked door on arrival.
 
 ### Floors
@@ -848,16 +852,16 @@ and any other effect beside the colour.
 
 - **STATUS-1** Burning and poison shall hurt whoever has them at a fixed beat
   until their time is over. Getting the same one again sets its time back to
-  full and never adds up.
+  full, never shortens it and never adds up.
 - **STATUS-2** WHILE an enemy or boss burns it shall be red, WHILE poisoned a
   figure shall be green, in its light and dark shades. The strength of the
   colour swells and fades softly, quicker in red than in green, and never goes
   back to the figure's own colours. Whoever has both is red. Each colour is one
   sprite palette for all figures.
 - **STATUS-3** The damage of a beat shall push nobody. An enemy or boss can die
-  of it as of a shot. WHILE a boss is in the air it keeps its colour, but its burning
-  waits, as no shot hurts it there. The original's boss burns on and dies as it
-  lands.
+  of it as of a shot. WHILE a boss is in the air it keeps its colour, but burning and
+  poison wait, as no shot hurts it there. The original's boss goes on losing hit points and dies
+  as it lands.
 - **STATUS-4** WHILE the player is poisoned, each beat shall cost half a heart,
   make the player invulnerable as a hit does, and can kill. A beat that falls
   into invulnerability waits until that ends. In the well the poison rests.
@@ -877,11 +881,14 @@ and any other effect beside the colour.
 
 - **LANTERN-1** A circle around the player shall stay as bright as ever, its
   edge flickering by a pixel, while all else in the room but the status is
-  three tenths as bright, not in the well and the courtyard. Sprites as the hardware's window
+  three tenths as bright, not in the well and the courtyard. As the hardware
+  has one strength for all that is half transparent, water, shadows and piercing
+  shots are denser meanwhile, and in the dark the floor under water is hidden. Sprites as the hardware's window
   give the circle, the layer of the pillar of light the dark. So the circles
   under the staffs (STAFF-18) are bright instead of violet, and the dark is
   gone while the pillar stands (USE-4).
-- **LANTERN-2** Every enemy and boss standing in the circle shall burn, and for
+- **LANTERN-2** Every enemy and boss whose feet are within the circle's radius of the
+  player's shall burn, and for
   0.5 s after leaving it. The original's cone, which turns with the player, and
   its secrets are left out.
 - **BAG-1** WHEN the player or a standing staff shoots and 10 s have passed
@@ -893,6 +900,8 @@ and any other effect beside the colour.
   of the rat's bag. Bag and drops do the damage of a plain shot (3.5) and poison
   for 3 s. The drops fly as the player's shots, are green (STATUS-7) and spare whom the bag hit.
   Fewer fly while there are many other shots, as those share the twelve sprites.
+  Shot items act on the drops, which stay green with the Glutkäfer. In the
+  original the bag itself does no damage, and 8 to 12 drops fly 28 px.
 
 ### Stage 5 values
 
@@ -901,7 +910,7 @@ and any other effect beside the colour.
 | Glutkäfer | shots, also those of the staffs, and the sword set enemies and bosses on fire; friends do not. The shots glow orange instead of violet, chestnuts stay as they are | original |
 | Kruzefix | one-use item: every enemy in the room and the boss burn | original, there charged by crystals |
 | Höllenlaterne | a circle of light around the player burns whoever stands in it; see LANTERN | original, there a cone |
-| Pestsack | the player throws bags that poison; see BAG | original |
+| Pestsack | the player throws bags that poison; see BAG | original, simplified |
 | Faules Ei | one more heart; poisons the player once; whoever touches the player is poisoned | original |
 | Magischer Schinken | one more heart; poison on the player lasts half as long | original |
 
