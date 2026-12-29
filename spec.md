@@ -10,8 +10,10 @@ their bosses, played in one go. Built in stages, each playable on its own.
   texts, built in three parts, below.
 - **Stage 4** (approved 2026-12-26): the other three floors, each with its mood
   and boss, built in four steps, below.
-- **Later, in no stage yet:** light and lantern, Belladonna, status effects, coins
-  and shop, hell and water temple. The well gets the light of the original's
+- **Stage 5** (approved 2026-12-29): burning and poison with their items, built
+  in three steps, below.
+- **Later, in no stage yet:** Belladonna, coins and shop, hell and water
+  temple. The well gets the light of the original's
   lantern, its cone of light without setting anything on fire.
 - **Dropped for now (2026-12-26):** items charged by staffs or crystals, as they
   add too much complexity. The one-use items stay.
@@ -647,7 +649,7 @@ Madness, which the port does not have.
 - **USE-2** WHEN the player presses R, the carried item shall take effect once
   and be gone, also when it changes nothing, so it never keeps the player from
   taking another. The original keeps herbs at full health.
-- **USE-3** Chests and room rewards can hold one, each of the six with equal
+- **USE-3** Chests and room rewards can hold one, all with equal
   chance. They are not among the items drawn (ITEM-2) and can come again.
 - **USE-4** Heilkräuter shall fill all hearts, and a green pillar of light shall
   stand around the player for 1 s: bright in the middle, soft at its edges, with
@@ -805,3 +807,83 @@ of every enemy, the spider's white, the troll's like fire.
   eight most demanding items and three standing staffs.
 - Sprite tiles and palettes stay within the hardware's limits on every floor.
 - The developer plays a run after each step.
+
+## Stage 5
+
+Burning and poison, with the items that cause them. Earlier stages stay valid
+unless a line here changes them. Built in three steps, each playable and
+accepted on its own:
+
+- **5a, burning:** burning on enemies and bosses, Glutkäfer, Kruzefix.
+- **5b, poison:** green enemies, poison on the player, Faules Ei, Magischer
+  Schinken.
+- **5c, lantern and bag:** Höllenlaterne, Pestsack.
+
+Left out on purpose: slowing and stunning, burning on the player, poison from
+the rat's bags and the spider, the troll's fire, status icons, sparks, bubbles
+and any other effect beside the flashing.
+
+### Burning and poison
+
+- **STATUS-1** Burning and poison shall hurt whoever has them at a fixed beat
+  until their time is over. Getting the same one again sets its time back to
+  full and never adds up.
+- **STATUS-2** WHILE an enemy or boss burns, it shall flash red quickly; WHILE
+  poisoned, a figure shall flash green slowly. The whole figure takes the one
+  colour for a moment, in its light and dark shades. Red and green never show in
+  the same frame, so both together need one sprite palette.
+- **STATUS-3** The damage of a beat shall push nobody. An enemy or boss can die
+  of it as of a shot.
+- **STATUS-4** WHILE the player is poisoned, each beat shall cost half a heart,
+  make the player invulnerable as a hit does, and can kill. A beat that falls
+  into invulnerability waits until that ends.
+- **STATUS-5** Poison shall stay with the player through doors. Picking up a
+  heart or half heart ends it, as in the original.
+- **STATUS-6** Staffs shall be neither poisoned nor burnt.
+
+### 5b: Green enemies
+
+- **GREEN-1** A coloured wave (ENEMY-5) can also be green: a touch or a mage's
+  shot that hurts the player shall also poison. All four colours are equally
+  likely, and half of all waves stay coloured.
+
+### 5c: Lantern and bag
+
+- **LANTERN-1** One round, warm, half transparent spot of light shall lie on
+  the floor ahead of the player and turn with the facing. It is a sprite, so the
+  room gets no darker and the light under the staffs stays as it is.
+- **LANTERN-2** Every enemy and boss standing in the spot shall burn, and for
+  0.5 s after leaving it. The original's cone, its weaker lights to the sides
+  and its secrets are left out.
+- **BAG-1** WHEN the player shoots and 10 s have passed since the last bag, one
+  shall fall on the nearest enemy or the boss, with the picture, fall and sound
+  of the rat's bag, in colours that are always loaded. The original's bag
+  follows the player and is thrown from the hand.
+- **BAG-2** It shall burst into six drops, which fly as the player's shots, do
+  the damage of a plain shot (3.5) and poison for 3 s.
+
+### Stage 5 values
+
+| Item | Effect | Source |
+|---|---|---|
+| Glutkäfer | shots, also those of the staffs, and the sword set enemies and bosses on fire; friends do not | original |
+| Kruzefix | one-use item: every enemy in the room and the boss burn | original, there charged by crystals |
+| Faules Ei | one more heart; poisons the player once; whoever touches the player is poisoned | original |
+| Magischer Schinken | one more heart; poison on the player lasts half as long | original |
+
+| Value | Stage 5 | Source |
+|---|---|---|
+| Burning: time, beat, damage | 4.5 s, 1.5 s, 3.5 | original, there 3.375 |
+| Poison on enemies and bosses: beat, damage | 3 s, 7 | original |
+| Poison on the player: beat | 3 s | original |
+| Poison by touching the player with the Faules Ei | 12 s | original |
+| Poison of the Faules Ei on the player, of a green enemy | 6 s, a whole heart | original |
+
+### Stage 5 acceptance
+
+- Every rule has a host test that was red first.
+- The number of sprite palettes is measured in the fullest fights with burning
+  and poisoned figures and never exceeds 16.
+- No frame is dropped in the fullest wave with every enemy burning and poisoned.
+- The developer plays a round after each step and judges the flashing on the
+  small picture.
