@@ -11,3 +11,5 @@ P1 crash or run cannot be finished, P2 wrong behaviour, P3 cosmetic.
 - **P3 (2026-12-29, once in one of three scripted runs with every shot item):**
   the picture stands still for one frame just as the name of a find appears,
   with no enemy shot in the room: 110 % load.
+- **P3 (2026-12-29, one of five scripted runs):** the picture stands still for
+  one frame as a staff is set in room 03 of the run: 108 % load.
