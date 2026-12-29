@@ -132,6 +132,11 @@ the floor is said in stage 2, Random floor.
 - **STAFF-9** Below the hearts, one crystal for each owned staff shall show side
   by side: bright while held, dim while standing. While the last staff
   recharges, one crystal shall blink.
+- **STAFF-17** WHILE the staff that stands in room 01 at the start of a run
+  (WELL-3) has not been taken up, a violet ellipse with a bright outline shall
+  blink under it, about twice a second, and a dark grey button with a white A
+  shall show above it, also during the take-back, whose bar then stands over
+  the button. Leaving the room ends this, too.
 
 ### Sword
 

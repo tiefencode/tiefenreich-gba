@@ -639,6 +639,28 @@ def dust(age):
     return result
 
 
+def staff_ring():
+    """The ellipse a standing staff stands on, in the violet of its crystal with a bright outline."""
+    result = [[None] * 32 for _ in range(16)]
+    for y in range(16):
+        for x in range(32):
+            if ((x - 15.5) / 11.5) ** 2 + ((y - 7.5) / 5.5) ** 2 <= 1:
+                inside = ((x - 15.5) / 10.2) ** 2 + ((y - 7.5) / 4.4) ** 2 <= 1
+                result[y][x] = (123, 57, 139) if inside else (197, 123, 255)
+    return result
+
+
+BUTTON_A = ("    oooooo    |  ooggggggoo  | oggggggggggo | ogggwwwwgggo |"
+            "ogggwwggwwgggo|ogggwwggwwgggo|ogggwwwwwwgggo|ogggwwggwwgggo|"
+            "ogggwwggwwgggo|ogggwwggwwgggo| oggggggggggo | oddggggggddo |"
+            "  ooddddddoo  |    oooooo    ")
+
+
+def button_a():
+    colours = {"o": (16, 8, 8), "w": (246, 238, 238), "g": (90, 82, 82), "d": (65, 49, 65)}
+    return place([[colours.get(c) for c in row] for row in BUTTON_A.split("|")], 16, 16, bottom=False)
+
+
 def bar(width, share, colour, left=1, right=1):
     """One cell of a bar: dark frame, filled up to share pixels."""
     result = [[None] * width for _ in range(8)]
@@ -859,6 +881,8 @@ def main():
     write_sprite("crystal", [crystal, dim], (16, 16), palette)
     write_sprite("take_bar", takes, (16, 8), palette)
     write_sprite("slot", slot(22, 4), (32, 32), palette)
+    write_sprite("staff_ring", [staff_ring()], (32, 16), palette)
+    write_sprite("button_a", [button_a()], (16, 16), palette)
 
     staff = [place(half("player/staff.png"), 16, 32)]
     purple = [orb((255, 255, 255), (250, 200, 255), (222, 110, 255))]

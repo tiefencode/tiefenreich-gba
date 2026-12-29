@@ -1552,6 +1552,33 @@ static void test_a_death_starts_in_the_first_room()
     CHECK(! world.in_well && world.room == start_room && world.armed());
 }
 
+static void test_the_staff_of_the_first_room_is_marked_until_it_is_taken()
+{
+    static World world;
+    world.start_in_well(3);
+    CHECK(! world.staff_marked);
+    for(int i = 0; i < 300 && (world.in_well || world.fade()); ++i) run(world, 1, "u");
+    CHECK(! world.in_well && world.staff_marked);
+    world.player.position = world.staffs[0].position;
+    run(world, take_frames - 1, "a");
+    CHECK(world.staff_marked);
+    run(world, 1, "a");
+    CHECK(world.armed() && ! world.staff_marked);
+    run(world, 1);
+    run(world, 1, "a");
+    CHECK(! world.staffs_held() && ! world.staff_marked);
+}
+
+static void test_leaving_the_first_room_ends_the_mark()
+{
+    static World world;
+    world.start_in_well(3);
+    for(int i = 0; i < 300 && (world.in_well || world.fade()); ++i) run(world, 1, "u");
+    CHECK(world.staff_marked);
+    world.enter(1, Side::down);
+    CHECK(! world.staff_marked);
+}
+
 static void test_the_fall_darkens_after_two_seconds()
 {
     CHECK(story_fall_frames - story_dusk_frames == 2 * 60);
@@ -1869,6 +1896,8 @@ int main()
     test_start_skips_the_story();
     test_the_well_holds_the_player_until_the_door();
     test_the_time_in_the_well_draws_the_floor();
+    test_the_staff_of_the_first_room_is_marked_until_it_is_taken();
+    test_leaving_the_first_room_ends_the_mark();
     test_a_death_starts_in_the_first_room();
     test_confirming_the_pause_does_not_set_the_staff();
     test_the_screens_follow_the_start_button();

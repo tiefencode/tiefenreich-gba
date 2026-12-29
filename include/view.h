@@ -35,6 +35,8 @@ private:
         bn::sprite_ptr player_shadow;
         bn::sprite_ptr slash;
         bn::sprite_ptr take_bar;
+        bn::sprite_ptr ring;                       // under the first staff, until it is taken up
+        bn::sprite_ptr button;                     // over it
         bn::sprite_ptr boss;
         bn::sprite_ptr boss_shadow;
         bn::sprite_ptr key;

@@ -624,6 +624,7 @@ void World::_leave_well()
     player.facing = Side::up;
     staffs[0] = { true, { door_x * unit, (door_y - 8) * unit }, staff_half_hearts, 0, 0, 0 };
     _staff_fields[0].goal = -1;
+    staff_marked = true;
     _transition = fade_frames;
 }
 
@@ -637,6 +638,7 @@ void World::enter(int new_room, Side side)
     }
 
     floor.rooms[room].visited = true;
+    staff_marked = false;
     _arrived = side;
     _arrival = inside_door(side);
     player.position = _arrival;
@@ -1370,6 +1372,7 @@ void World::_step_staffs(const Input& input)
         if(staff.take >= take_frames)
         {
             staff.standing = false;
+            staff_marked = false;
             events |= event_pickup;
             continue;
         }

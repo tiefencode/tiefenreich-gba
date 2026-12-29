@@ -88,6 +88,7 @@
 #include "bn_sprite_items_column_base.h"
 #include "bn_sprite_items_column_stump.h"
 #include "bn_sprite_items_crate.h"
+#include "bn_sprite_items_button_a.h"
 #include "bn_sprite_items_crystal.h"
 #include "bn_sprite_items_door.h"
 #include "bn_sprite_items_door_side.h"
@@ -154,6 +155,7 @@
 #include "bn_sprite_items_web.h"
 #include "bn_sprite_items_slimelet.h"
 #include "bn_sprite_items_staff.h"
+#include "bn_sprite_items_staff_ring.h"
 #include "bn_sprite_items_statue_niche.h"
 #include "bn_sprite_items_tablet.h"
 #include "bn_sprite_items_take_bar.h"
@@ -550,6 +552,8 @@ View::Stage::Stage(const bn::camera_ptr& camera) :
     player_shadow(shadow(bn::sprite_items::shadow, camera)),
     slash(placed(bn::sprite_items::slash, camera)),
     take_bar(placed(bn::sprite_items::take_bar, camera, status_order)),
+    ring(placed(bn::sprite_items::staff_ring, camera, shadow_order)),
+    button(placed(bn::sprite_items::button_a, camera, status_order)),
     boss(placed(bn::sprite_items::boss, camera)),
     boss_shadow(shadow(bn::sprite_items::boss_shadow, camera)),
     key(fixed_icon(bn::sprite_items::key, -68, -71)),
@@ -1492,6 +1496,11 @@ void View::_draw_player(const game::World& world)
     }
 
     stage.take_bar.set_visible(false);
+    const game::Vec& first = world.staffs[0].position;
+    stage.ring.set_visible(world.staff_marked && (_clock / 16) % 2 == 0);
+    stage.ring.set_position(screen(first));
+    stage.button.set_visible(world.staff_marked);
+    stage.button.set_position(screen(first, 32));
 
     for(int i = 0; i < game::max_staffs; ++i)
     {
@@ -1509,7 +1518,7 @@ void View::_draw_player(const game::World& world)
         if(staff.take > 8)
         {
             stage.take_bar.set_visible(true);
-            stage.take_bar.set_position(screen(staff.position, 36));
+            stage.take_bar.set_position(screen(staff.position, world.staff_marked ? 44 : 36));
             show_frame(stage.take_bar, bn::sprite_items::take_bar, staff.take * 8 / game::take_frames);
         }
     }

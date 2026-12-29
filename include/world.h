@@ -400,6 +400,7 @@ public:
     Player player;
     Staff staffs[max_staffs];
     int staffs_owned;                              // held and standing
+    bool staff_marked = false;                     // the one in the first room, until it is taken up
     int recharge;                                  // frames until the last staff is back, 0 while one is left
     Stats stats;
     unsigned items;                                // found in this run, as bits
