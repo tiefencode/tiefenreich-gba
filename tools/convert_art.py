@@ -642,17 +642,6 @@ def dust(age):
     return result
 
 
-def staff_ring():
-    """The ellipse a standing staff stands on, in the violet of its crystal with a bright outline."""
-    result = [[None] * 32 for _ in range(16)]
-    for y in range(16):
-        for x in range(32):
-            if ((x - 15.5) / 11.5) ** 2 + ((y - 7.5) / 5.5) ** 2 <= 1:
-                inside = ((x - 15.5) / 10.2) ** 2 + ((y - 7.5) / 4.4) ** 2 <= 1
-                result[y][x] = (123, 57, 139) if inside else (197, 123, 255)
-    return result
-
-
 def staff_masks():
     """The mask through which light falls on the floor under a standing staff: segments that turn around a ring, in eight
     steps, as the segmented circle of the original's crystal items. The hardware shows the light where it is not empty."""
@@ -898,7 +887,6 @@ def main():
     write_sprite("crystal", [crystal, dim], (16, 16), palette)
     write_sprite("take_bar", takes, (16, 8), palette)
     write_sprite("slot", slot(22, 4), (32, 32), palette)
-    write_sprite("staff_ring", [staff_ring()], (32, 16), palette)
     write_sprite("staff_mask", staff_masks(), (32, 16), palette)
     write_sprite("button_a", [button_a()], (16, 16), palette)
 

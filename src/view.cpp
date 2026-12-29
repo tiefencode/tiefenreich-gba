@@ -156,7 +156,6 @@
 #include "bn_sprite_items_slimelet.h"
 #include "bn_sprite_items_staff.h"
 #include "bn_sprite_items_staff_mask.h"
-#include "bn_sprite_items_staff_ring.h"
 #include "bn_sprite_items_statue_niche.h"
 #include "bn_sprite_items_tablet.h"
 #include "bn_sprite_items_take_bar.h"
@@ -553,7 +552,6 @@ View::Stage::Stage(const bn::camera_ptr& camera) :
     player_shadow(shadow(bn::sprite_items::shadow, camera)),
     slash(placed(bn::sprite_items::slash, camera)),
     take_bar(placed(bn::sprite_items::take_bar, camera, status_order)),
-    ring(placed(bn::sprite_items::staff_ring, camera, shadow_order)),
     button(placed(bn::sprite_items::button_a, camera, status_order)),
     boss(placed(bn::sprite_items::boss, camera)),
     boss_shadow(shadow(bn::sprite_items::boss_shadow, camera)),
@@ -1497,11 +1495,8 @@ void View::_draw_player(const game::World& world)
     }
 
     stage.take_bar.set_visible(false);
-    const game::Vec& first = world.staffs[0].position;
-    stage.ring.set_visible(world.staff_marked && (_clock / 16) % 2 == 0);
-    stage.ring.set_position(screen(first));
     stage.button.set_visible(world.staff_marked);
-    stage.button.set_position(screen(first, 32));
+    stage.button.set_position(screen(world.staffs[0].position, 32));
 
     for(int i = 0; i < game::max_staffs; ++i)
     {
@@ -1716,7 +1711,7 @@ void View::_draw_circles(const game::World& world)
     {
         const game::Staff& staff = world.staffs[i];
         bn::sprite_ptr& mask = _stage->masks[i];
-        const bool visible = staff.standing && ! world.staff_marked && ! world.light;
+        const bool visible = staff.standing && ! world.light;
         mask.set_visible(visible);
         shown |= visible;
 

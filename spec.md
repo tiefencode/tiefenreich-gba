@@ -133,11 +133,10 @@ the floor is said in stage 2, Random floor.
   by side: bright while held, dim while standing. While the last staff
   recharges, one crystal shall blink.
 - **STAFF-17** WHILE the staff that stands in room 01 at the start of a run
-  (WELL-3) has not been taken up, a violet ellipse with a bright outline shall
-  blink under it, about twice a second, and a dark grey button with a white A
-  shall show above it, also during the take-back, whose bar then stands over
-  the button. Leaving the room ends this, too.
-- **STAFF-18** Under every other standing staff, violet light shall show on the
+  (WELL-3) has not been taken up, a dark grey button with a white A shall show
+  above it, also during the take-back, whose bar then stands over the button.
+  Leaving the room ends this, too.
+- **STAFF-18** Under every standing staff, violet light shall show on the
   floor, half transparent and below all figures: a ring with four segments
   turning around it. A sprite as the hardware's window gives the shape, the
   layer of the pillar of light the colour, so the circles are gone while the
