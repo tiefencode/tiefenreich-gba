@@ -1592,11 +1592,13 @@ void View::_draw_status(const game::World& world)
 
     const int named = world.found_left ? look_of(world.found_kind, world.found) : world.level_left ? game::find_count + world.level : -1;
 
-    // One text per frame and none right after a costly one: a line takes a fifth of a frame
-    if(bn::core::last_cpu_usage() > bn::fixed(0.6))
+    // One text per frame and for up to 2 s none right after a costly one: a line takes a fifth of a frame
+    if(bn::core::last_cpu_usage() > bn::fixed(0.6) && ++stage.waited < 120)
     {
         return;
     }
+
+    stage.waited = 0;
 
     if(counts != stage.counts)
     {
