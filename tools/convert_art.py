@@ -855,8 +855,8 @@ def menu(panels, places):
         panel(picture, *box)
     for left, top in places:
         for y in range(20):
-            for x in range(20):
-                side, end = x in (0, 19), y in (0, 19)
+            for x in range(19):
+                side, end = x in (0, 18), y in (0, 19)
                 if not (side and end):
                     picture[top + y][left + x] = (74, 70, 92) if side or end else (56, 53, 72)
     return picture
@@ -1028,6 +1028,8 @@ def main():
             write_sprite("chest", chests, (32, 32), palette)
             write_sprite("chest_wet", wet(chests, follow=True), (32, 32), palette)
             write_sprite("splinter", splinters(), (8, 8), palette)
+            # Thrown, its pieces are the same
+            write_sprite("wine_barrel", [halve_figure(read_png(assets / "items/wine_barrel.png"))], (16, 16), palette)
             write_sprite("dust", [dust(age) for age in range(4)], (32, 32), palette)
         for name, picture in pictures.items():
             # A picture with nothing above its lowest 32 rows takes half the video memory
@@ -1050,13 +1052,14 @@ def main():
              "snake": "three_tounged_snake", "ball": "bouncy_ball_2", "arrow": "ghost_arrow", "chestnut": "chestnut",
              "frog": "inflated_frog", "package": "package", "goblin_juice": "mate", "ferry_coin": "coin_ferryman", "key_ring": "keys",
              "evil_spell": "evil_spell", "eel": "wavy_eel", "evergreen": "evergreen_heart", "map": "map", "ring": "ring_moon",
-             "eye": "eye", "skunk": "skunk", "fire_beetle": "fire_beetle"}
+             "eye": "eye", "skunk": "skunk", "fire_beetle": "fire_beetle",
+             "wine_barrel": "wine_barrel", "wasp_nest": "wasp_nest", "dartboard": "false_wine"}
     pictures = {name: halve_figure(read_png(assets / f"items/{file}.png")) for name, file in items.items()}
     pictures["eye"] = halve_figure(red_iris(read_png(assets / "items/eye.png")))
     # The pause shows all items at once, and their palettes nearly fill the hardware's 16
     alike = [("box", "music_box", "package", "goblin_juice", "key_ring"), ("chestnut", "ferry_coin", "frog", "evil_spell"),
-             ("feather", "eel"), ("ball", "fire_beetle"), ("stew", "evergreen"), ("snake", "map"), ("arrow", "ring"),
-             ("sneakers", "eye"), ("needle", "skunk")]
+             ("feather", "eel"), ("ball", "fire_beetle"), ("stew", "evergreen"), ("snake", "map", "wasp_nest"), ("arrow", "ring"),
+             ("sneakers", "eye"), ("needle", "skunk", "dartboard"), ("dried_meat", "wine_barrel")]
     palettes = {name: shared_palette([[pictures[other] for other in group]]) for group in alike for name in group}
     for name, picture in pictures.items():
         write_sprite(f"item_{name}", [picture], (16, 16), palettes.get(name))
@@ -1080,7 +1083,7 @@ def main():
     write_sprite("map", [map_cell((56, 52, 70), (92, 88, 108)), map_cell((96, 104, 84), (150, 160, 130)),
                          map_cell((214, 214, 190), (255, 255, 255)), mark, boss_mark], (32, 16))
     write_background("menu", menu(((4, 4, 136, 70), (144, 4, 92, 70), (4, 78, 232, 78)),
-                                  [(11 + 22 * x, 83 + 24 * y) for y in range(3) for x in range(10)]), 256)
+                                  [(11 + 18 * x, 83 + 24 * y) for y in range(3) for x in range(12)]), 256)
     write_background("menu_debug", menu(((4, 4, 232, 150),), ()), 256)
     font(OUT.parent / "third_party/butano/common/graphics/common_variable_8x16_font.bmp")
 

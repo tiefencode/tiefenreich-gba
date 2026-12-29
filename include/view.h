@@ -25,7 +25,7 @@ private:
     static constexpr int health_cells = 8;
     static constexpr int max_sparks = 7;
     static constexpr int max_bursts = 3;           // crates seen breaking at once
-    static constexpr int burst_splinters = 5;
+    static constexpr int burst_splinters = 3;
 
     // The sprites of a running game, made when it starts and dropped with it
     struct Stage
@@ -66,11 +66,13 @@ private:
         bn::vector<bn::sprite_ptr, game::max_obstacles> obstacles;
         bn::vector<bn::sprite_ptr, max_bursts> dust;
         bn::vector<bn::sprite_ptr, max_bursts * burst_splinters> splinters;
+        bn::vector<bn::sprite_ptr, game::max_shards * burst_splinters> shards; // of thrown barrels
+        bn::sprite_affine_mat_ptr tumbling;        // shared by all thrown barrels
         bn::sprite_affine_mat_ptr swollen;         // shared by all shots with the frog
         bn::sprite_affine_mat_ptr pressed_beside;  // shared by all shots that have just bounced
         bn::sprite_affine_mat_ptr pressed_above;
         int thrown[game::max_enemy_shots] = {};        // 0 for a shot, 1 for a glob, 2 for a pile of bones, 3 for one going out
-        bool chestnuts[game::max_shots] = {};
+        int shot_looks[game::max_shots] = {};      // 0 for an orb, 1 for a chestnut, 2 for a barrel
         int lying[game::max_loot] = { -1, -1, -1, -1 }; // what each sprite of loot shows
         bool eye_winged = false;                   // whether its sprite shows the flying one
         int gleam = 0;                             // frames since it last began to cross the player's outline
@@ -89,7 +91,7 @@ private:
     bn::camera_ptr _camera;
     bn::sprite_text_generator _text;
     bn::vector<bn::sprite_ptr, 40> _text_sprites;
-    bn::vector<bn::sprite_ptr, 64> _menu_icons;    // the map and the items
+    bn::vector<bn::sprite_ptr, 72> _menu_icons;    // the map and the items
     bn::optional<bn::regular_bg_ptr> _background;
     bn::optional<bn::regular_bg_ptr> _water;       // over the floor, under the figures
     bn::optional<bn::regular_bg_ptr> _walls;       // of a flooded room, over the water
@@ -113,7 +115,7 @@ private:
     void _draw_story(const game::Game& game);
     void _write(const game::Game& game);
     void _write_menu(const game::Game& game);
-    void _draw_items(unsigned items, int columns, int left, int top, int step);
+    void _draw_items(game::Items items, int columns, int left, int top, int across, int down);
     void _make_ending(const game::World& world);
     void _draw_ending(const game::Game& game);
     void _draw_map(const game::World& world);
@@ -121,6 +123,7 @@ private:
     void _draw_room(const game::World& world);
     void _draw_drop(const game::World& world);
     void _draw_bursts(const game::World& world);
+    void _draw_shards(const game::World& world);
     void _draw_wader(const game::World& world);
     void _move_water();
     void _wave_floor();

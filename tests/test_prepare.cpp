@@ -813,12 +813,12 @@ static void test_the_debug_menu_leads_to_every_floor()
     // Often enough to run out of items if those left behind counted as found
     for(int i = 0; i < 20 * level_count; ++i)
     {
-        world.items = i % 2 ? (1u << item_count) - 1 : bit(Item::feather);
+        world.items = i % 2 ? every_item : bit(Item::feather);
         world.keys = 2;
         world.player.half_hearts = 3;
         world.staffs_owned = 2;
         world.floor.rooms[start_room].cleared = true;
-        const unsigned items = world.items;
+        const Items items = world.items;
         const int level = i % level_count;
         const int before = world.level;
         run(game, 1);
