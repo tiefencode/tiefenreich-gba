@@ -1029,7 +1029,8 @@ def main():
             write_sprite("chest_wet", wet(chests, follow=True), (32, 32), palette)
             write_sprite("splinter", splinters(), (8, 8), palette)
             # Thrown, its pieces are the same
-            write_sprite("wine_barrel", [halve_figure(read_png(assets / "items/wine_barrel.png"))], (16, 16), palette)
+            barrel = resize(read_png(assets / "items/wine_barrel.png"), 24, 24)
+            write_sprite("wine_barrel", [place(barrel, 32, 32, bottom=False)], (32, 32), palette)
             write_sprite("dust", [dust(age) for age in range(4)], (32, 32), palette)
         for name, picture in pictures.items():
             # A picture with nothing above its lowest 32 rows takes half the video memory

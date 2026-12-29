@@ -66,7 +66,7 @@ private:
         bn::vector<bn::sprite_ptr, max_bursts> dust;
         bn::vector<bn::sprite_ptr, max_bursts * burst_splinters> splinters;
         bn::vector<bn::sprite_ptr, game::max_shards * burst_splinters> shards; // of thrown barrels
-        bn::sprite_affine_mat_ptr tumbling;        // shared by all thrown barrels
+        bn::vector<bn::sprite_affine_mat_ptr, game::max_shots> tilts;          // of the barrels in flight
         bn::sprite_affine_mat_ptr swollen;         // shared by all shots with the frog
         bn::sprite_affine_mat_ptr pressed_beside;  // shared by all shots that have just bounced
         bn::sprite_affine_mat_ptr pressed_above;
