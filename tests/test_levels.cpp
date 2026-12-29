@@ -95,7 +95,7 @@ static void test_a_run_offers_two_different_items_on_every_floor()
     for(unsigned seed = 1; seed <= 100; ++seed)
     {
         World world(seed);
-        unsigned seen = 0;
+        Items seen = 0;
         for(int level = 0; level < level_count; ++level)
         {
             if(level) leave_floor(world);
@@ -119,7 +119,7 @@ static void test_every_boss_leaves_an_item()
 {
     for(int kind = 0; kind < level_count; ++kind)
     {
-        unsigned seen = 0;
+        Items seen = 0;
         for(unsigned seed = 1; seed <= 200; ++seed)
         {
             World world = fight(BossKind(kind), seed);
@@ -146,7 +146,7 @@ static void test_every_boss_leaves_an_item()
             run(world, 1);
             CHECK(world.items == bit(world.found) && world.found_left);
         }
-        CHECK(seen == (1u << item_count) - 1);
+        CHECK(seen == every_item);
     }
 }
 

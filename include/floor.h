@@ -49,14 +49,16 @@ struct Find
 // In the order of their German names, for the debug menu
 constexpr Find finds_by_name[] = {
     { PickupKind::item, Item::frog }, { PickupKind::item, Item::needle }, { PickupKind::item, Item::evil_spell },
-    { PickupKind::item, Item::package }, { PickupKind::item, Item::dried_meat }, { PickupKind::item, Item::snake },
+    { PickupKind::item, Item::package }, { PickupKind::item, Item::dartboard },
+    { PickupKind::item, Item::dried_meat }, { PickupKind::item, Item::snake },
     { PickupKind::item, Item::map }, { PickupKind::item, Item::stew },
     { PickupKind::item, Item::feather }, { PickupKind::item, Item::arrow }, { PickupKind::glass_ball },
     { PickupKind::item, Item::eye }, { PickupKind::item, Item::fire_beetle }, { PickupKind::herbs },
     { PickupKind::item, Item::ball }, { PickupKind::item, Item::evergreen }, { PickupKind::item, Item::chestnut }, { PickupKind::item, Item::goblin_juice }, { PickupKind::cross },
     { PickupKind::item, Item::ferry_coin }, { PickupKind::item, Item::music_box }, { PickupKind::item, Item::bread },
     { PickupKind::item, Item::key_ring }, { PickupKind::item, Item::ring }, { PickupKind::item, Item::sneakers },
-    { PickupKind::item, Item::skunk }, { PickupKind::item, Item::eel }, { PickupKind::item, Item::bean }, { PickupKind::range_book }, { PickupKind::speed_book }, { PickupKind::rate_book }, { PickupKind::damage_book },
+    { PickupKind::item, Item::skunk }, { PickupKind::item, Item::wine_barrel }, { PickupKind::item, Item::eel },
+    { PickupKind::item, Item::wasp_nest }, { PickupKind::item, Item::bean }, { PickupKind::range_book }, { PickupKind::speed_book }, { PickupKind::rate_book }, { PickupKind::damage_book },
     { PickupKind::item, Item::box },
 };
 constexpr int find_count = item_count + use_count;
@@ -105,7 +107,7 @@ struct Floor
 };
 
 // Evenly one of the items whose bits are not set, of which there must be one
-[[nodiscard]] Item draw_item(unsigned drawn, Random& random);
+[[nodiscard]] Item draw_item(Items drawn, Random& random);
 
 // Lays out the floor of a level by the original's rules
 void lay_out(Floor& floor, int level, Random& random);

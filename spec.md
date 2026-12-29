@@ -221,7 +221,7 @@ not used.
   begins a new run in the well; "Nein" and B lead back to the menu.
 - **MENU-3** The map shall have room for a floor of 6 x 4 rooms.
 - **MENU-4** The items shall show as icons in the order of the item list, in a
-  grid of 30 places. One-use items and spell books read are no part of them.
+  grid of 36 places. One-use items and spell books read are no part of them.
   They are only looked at: no cursor, no descriptions.
 - **MENU-5** The debug menu shall show in one large panel of the same style.
 - **MENU-6** The room shall come back as it was left.
@@ -337,6 +337,23 @@ effects; enemy sizes.
   speed whatever the fire rate; the original's fly faster with it.
 - **ITEM-7** A death shall take all items, unless the Münze für den Fährmann
   prevents the new run.
+- **NEST-1** WHILE the player shoots with a staff in hand and has the Wespennest,
+  the shots shall circle the player, at most five at once, and hurt whom they
+  touch: gone then as any shot, or passing through with the Geisterpfeil, hitting
+  each once. Letting go sends them outwards.
+- **NEST-2** The circle shall have a radius of 12 px with one shot and 2 px more for
+  each further one. It passes over obstacles, and its shots lose no range.
+- **NEST-3** Circling shots shall neither wave nor seek; let go, they fly as any other.
+- **NEST-4** The shots of standing staffs shall not circle. Setting a staff lets the
+  circle go, as the player then holds the sword.
+- **DART-1** With the Dartscheibe a shot shall turn by up to 60° per second towards
+  the nearest enemy or boss that is less than 90° off its way and that it has not
+  hit yet.
+- **BARREL-1** With the Weinfass every shot shall be a barrel that tumbles and breaks
+  into three splinters where it ends, with the sound of a breaking crate. It hits
+  in an area 1.5 times as wide, on top of the Frosch's and the Kastanie's.
+- **BARREL-2** A barrel that is a chestnut (Kastanie) shall look as any barrel and do
+  double damage. The Glutkäfer changes no barrel's look.
 - **RING-1** WHILE the player has the Schutzring mit Mondstein, a pale blue, half
   transparent line shall run around the figure, and a gleam shall cross it every
   3 s, as in the original. It does not show in the well, on a hurt or a dying
@@ -485,7 +502,7 @@ The rules are the original's. They extend the rules for the staff in stage 1.
 - **PUSH-8** Players who wall themselves in shall have to push their way out;
   the player breaks nothing. Whoever jams the crates for good resets the room.
 - **PUSH-9** A breaking crate or barrel shall burst into a puff of dust and
-  five splinters that fly, bounce once and vanish within 0.6 s, with the
+  three splinters that fly, bounce once and vanish within 0.6 s, with the
   original's sound.
 - **PUSH-10** WHEN the player enters a room, all its crates and barrels shall
   stand in their first places, broken ones too. The original keeps them moved
@@ -534,6 +551,9 @@ comes filled.
 | Dungeon Karte | the map shows every room of each floor, speed +15 % | original |
 | Glotzi | on the floor it was found on an eye circles the player and keeps shots off, from the next floor on it flies and fights; see FRIEND | original, without its shooting stage; there it grows with every further one found, here none comes twice |
 | Stinki | comes along to one new room in four and fights; see FRIEND | original |
+| Weinfass | shots are barrels with six times the damage at a quarter of the fire rate; see BARREL | original, there thrown in an arc over 30 % of the range, with 0.75 of the damage and bursting into drops |
+| Wespennest | shots circle the player while shooting; see NEST | original, there about ten shots, with Madness |
+| Dartscheibe | shots seek enemies; see DART | original |
 | Schutzring mit Mondstein | one enemy shot in three goes out at the player instead of hurting; see RING | original |
 
 | Value | Stage 2 | Source |

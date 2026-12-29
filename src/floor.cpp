@@ -240,9 +240,9 @@ Vec outwards(Side side)
     return directions[int(side)];
 }
 
-Item draw_item(unsigned drawn, Random& random)
+Item draw_item(Items drawn, Random& random)
 {
-    unsigned left = ((1u << item_count) - 1) & ~drawn;
+    Items left = every_item & ~drawn;
 
     for(int skip = random.draw(std::popcount(left)); skip; --skip)
     {
