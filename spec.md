@@ -37,6 +37,10 @@ A native GBA demake for a physical small run of 10 to 25 cartridges.
   camera follows the player and stops at the room's edge.
 - The player walks in eight directions and faces four. B shoots; holding it
   fixes facing and shot direction.
+- Diagonally the figure moves on both axes in the same frames, never in stairs.
+- WHEN less than half the player's body is stopped by a wall or an obstacle
+  while walking straight, the player shall glide around its corner, as the
+  original's round footprint does. Crates and barrels are pushed instead.
 - A shot starts in the player's figure and its range counts from there. The
   original's starts 28 px ahead.
 - Three hearts, counted in halves. A hit costs half a heart and makes the

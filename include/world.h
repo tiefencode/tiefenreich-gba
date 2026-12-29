@@ -474,6 +474,7 @@ private:
     void _step_enemy_shots();
     [[nodiscard]] Vec _player_size() const;
     [[nodiscard]] bool _push(int x, int y, const Vec& size);
+    [[nodiscard]] Vec _around_corner(int x, int y, const Vec& size) const;
     [[nodiscard]] bool _calm() const;
     void _step_waiting();
     void _count_down();

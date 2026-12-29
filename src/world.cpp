@@ -1200,6 +1200,27 @@ bool World::_push(int x, int y, const Vec& size)
     return against;
 }
 
+// The step aside of a player who is stopped by less than half the body
+Vec World::_around_corner(int x, int y, const Vec& size) const
+{
+    for(int aside = 1; aside <= (y ? size.x : size.y); ++aside)
+    {
+        for(int side : { -1, 1 })
+        {
+            const Vec beside = { player.position.x + (y ? side * aside * unit : 0), player.position.y + (x ? side * aside * unit : 0) };
+
+            if(is_free(body_at(beside, size.x, size.y)) &&
+                    is_free(body_at({ beside.x + x * stats.speed, beside.y + y * stats.speed }, size.x, size.y)))
+            {
+                const int step = side * std::min(stats.speed, aside * unit);
+                return { y ? step : 0, x ? step : 0 };
+            }
+        }
+    }
+
+    return {};
+}
+
 void World::_step_player(const Input& input)
 {
     const bool armed = this->armed();
@@ -1216,7 +1237,20 @@ void World::_step_player(const Input& input)
     const Vec size = _player_size();
     const bool pushes = ! x != ! y && _push(x, y, size);
     const int speed = pushes ? stats.speed / 2 : x && y ? stats.speed * diagonal / unit : stats.speed;
-    _slide(player.position, { x * speed, y * speed }, size.x, size.y);
+    Vec movement = { x * speed, y * speed };
+
+    if(x && y)
+    {
+        // Both axes cross into the next pixel in the same frame, or the figure would walk in stairs
+        const int part = player.position.x & (unit - 1);
+        player.position.y = (player.position.y & ~(unit - 1)) | (x == y ? part : unit - 1 - part);
+    }
+    else if(! pushes && (x || y) && ! is_free(body_at({ player.position.x + movement.x, player.position.y + movement.y }, size.x, size.y)))
+    {
+        movement = _around_corner(x, y, size);
+    }
+
+    _slide(player.position, movement, size.x, size.y);
     player.walking = x || y;
     player.shooting = shooting;
 

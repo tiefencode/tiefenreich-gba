@@ -18,6 +18,37 @@ static void test_player_walks_and_faces_the_last_pressed_direction()
     CHECK(world.player.position.x == before.x);
 }
 
+static void test_a_diagonal_walk_moves_both_axes_in_the_same_frames()
+{
+    for(const char* keys : { "ru", "rd", "lu", "ld" })
+    {
+        World world = arena();
+        world.player.position = { 160 * unit + 77, 90 * unit + 130 };
+        world.step(pad(keys));
+        for(int i = 0; i < 20; ++i)
+        {
+            const Vec before = world.player.position;
+            world.step(pad(keys));
+            const Vec after = world.player.position;
+            CHECK((before.x / unit != after.x / unit) == (before.y / unit != after.y / unit));
+        }
+    }
+}
+
+static void test_the_player_glides_around_a_corner_it_hardly_touches()
+{
+    // The way through the upper door is 9 px to each side, the player 6
+    for(int aside : { -9, -5, 5, 9, -10, 10 })
+    {
+        World world = around(start_layout);
+        world.enter(0, Side::down);
+        world.floor.rooms[0].cleared = true;
+        world.player.position = at(160 + aside, 40);
+        const bool through = run_until(world, 60, "u", [&]{ return world.room != 0 || world.fade(); });
+        CHECK(through == (std::abs(aside) < 10));
+    }
+}
+
 static void test_player_stays_inside_every_room()
 {
     for(int layout = 0; layout < layout_count; ++layout)
@@ -1601,6 +1632,8 @@ static void test_the_well_keeps_the_run_after_a_jump_of_the_debug_menu()
 int main()
 {
     test_player_walks_and_faces_the_last_pressed_direction();
+    test_a_diagonal_walk_moves_both_axes_in_the_same_frames();
+    test_the_player_glides_around_a_corner_it_hardly_touches();
     test_player_stays_inside_every_room();
     test_holding_shoot_fixes_the_direction_and_keeps_the_rate();
     test_shots_fly_along_a_wall_the_player_stands_at();
