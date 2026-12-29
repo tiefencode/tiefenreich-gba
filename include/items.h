@@ -28,9 +28,11 @@ enum class Item : unsigned char
     evergreen,
     map,
     ring,
+    eye,
+    skunk,
 };
 
-constexpr int item_count = int(Item::ring) + 1;
+constexpr int item_count = int(Item::skunk) + 1;
 
 // What the items found in a run make of the player and the staffs
 struct Stats

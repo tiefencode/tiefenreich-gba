@@ -1092,6 +1092,175 @@ static void test_the_ring_wards_off_a_third_of_the_shots()
     }
 }
 
+static World with_flying_eye()
+{
+    World world = with(bit(Item::eye));
+    world.eye_flies = true;
+    world.eye = Friend();
+    world.eye.here = true;
+    world.eye.target = -1;
+    world.eye.position = at(100, 60);
+    return world;
+}
+
+static void test_the_eye_keeps_shots_off_on_its_way_around_the_player()
+{
+    World world = with(bit(Item::eye));
+    int left = 0, right = 0, up = 0, down = 0;
+    for(int i = 0; i < orbit_frames; ++i)
+    {
+        world.player.half_hearts = 6;
+        world.player.invulnerable = world.player.hurt = world.player.knockback = 0;
+        world.player.position = at(160, 100);
+        const Vec eye = world.orbiting();
+        const int x = eye.x - at(160, 0).x, y = eye.y - at(0, 100 - orbit_middle).y;
+        CHECK(std::abs(std::hypot(x, y) - orbit_radius * unit) < unit);
+        left += x < -5 * unit; right += x > 5 * unit; up += y < -5 * unit; down += y > 5 * unit;
+        world.enemy_shots[0] = { true, false, { eye.x, eye.y + shot_height * unit }, {}, 20, 20 };
+        world.enemy_shots[1] = { true, true, { eye.x, eye.y + shot_height * unit }, {}, 20, 20 };
+        run(world, 1);
+        CHECK(world.enemy_shots[0].warded && world.player.half_hearts == 6);
+        CHECK(world.enemy_shots[1].alive && ! world.enemy_shots[1].warded);
+        world.enemy_shots[0] = world.enemy_shots[1] = EnemyShot();
+    }
+    CHECK(left > 50 && right > 50 && up > 50 && down > 50);
+
+    // Away from the eye the player is hit as ever, and without it there is none
+    for(unsigned items : { 0u, bit(Item::eye) })
+    {
+        World other = with(items);
+        const Vec eye = other.orbiting();
+        const Vec from = items ? Vec{ 2 * other.player.position.x - eye.x, other.player.position.y } : Vec{ eye.x, eye.y + shot_height * unit };
+        other.enemy_shots[0] = { true, false, from, {}, 20, 20 };
+        run(other, 1);
+        CHECK(! other.enemy_shots[0].warded);
+    }
+}
+
+static void test_the_eye_flies_from_the_next_floor_on()
+{
+    World world(3);
+    world.items = bit(Item::eye);
+    CHECK(! world.eye_flies && ! world.eye.here);
+    world.go_to_floor(1);
+    CHECK(world.eye_flies && world.eye.here);
+    run(world, 2 * fade_frames);
+    const Vec eye = world.orbiting();
+    world.enemy_shots[0] = { true, false, { eye.x, eye.y + shot_height * unit }, {}, 20, 20 };
+    run(world, 1);
+    CHECK(! world.enemy_shots[0].warded);
+    world.start(4);
+    CHECK(! world.eye_flies && ! world.eye.here);
+    world.go_to_floor(1);
+    CHECK(! world.eye_flies && ! world.eye.here);
+}
+
+static void test_the_flying_eye_strikes_an_enemy_twice_a_second()
+{
+    World world = with_flying_eye();
+    put_zombie(world, at(220, 120));
+    world.enemies[0].hit_points = 1000;
+    int hits = 0, last = -1, before = 1000;
+    for(int i = 0; i < 600; ++i)
+    {
+        world.player.half_hearts = 6;
+        run(world, 1);
+        const int points = world.enemies[0].hit_points;
+        if(points == before) continue;
+        CHECK(before - points == eye_damage && (last < 0 || i - last >= friend_hit_interval));
+        last = i;
+        before = points;
+        ++hits;
+    }
+    CHECK(hits > 8);
+}
+
+static void test_friends_strike_the_boss()
+{
+    World world = with_flying_eye();
+    world.boss.state = BossState::fighting;
+    world.boss.position = at(160, 86);
+    world.boss.hit_points = 1000;
+    world.boss.clock = 1000;
+    run(world, 200);
+    CHECK(world.boss.hit_points < 1000);
+}
+
+static void test_friends_stay_near_the_player_when_there_is_nobody_to_fight()
+{
+    World world = with_flying_eye();
+    world.player.position = at(260, 140);
+    run(world, 900);
+    CHECK(std::hypot(world.eye.position.x - world.player.position.x, world.eye.position.y - world.player.position.y) <= (friend_distance + 2) * unit);
+    const Vec rests = world.eye.position;
+    run(world, 30);
+    CHECK(world.eye.position.x == rests.x && ! world.eye.moves);
+}
+
+static void test_the_skunk_comes_along_to_a_quarter_of_the_new_rooms()
+{
+    int came = 0, rooms = 0;
+    for(unsigned seed = 1; seed <= 300; ++seed)
+    {
+        World world(seed);
+        world.items = bit(Item::skunk);
+        for(int i = 1; i < 5; ++i)
+        {
+            world.enter(i, Side::down);
+            ++rooms;
+            came += world.skunk.here;
+            world.enter(i, Side::down);
+            CHECK(! world.skunk.here);
+        }
+        World plain(seed);
+        plain.enter(1, Side::down);
+        CHECK(! plain.skunk.here);
+    }
+    CHECK(std::abs(came - rooms / skunk_chance) < rooms / 20);
+}
+
+static void test_a_reset_room_keeps_the_skunk()
+{
+    for(unsigned seed = 1; seed <= 40; ++seed)
+    {
+        World world(seed);
+        world.items = bit(Item::skunk);
+        world.enter(1, Side::down);
+        const bool here = world.skunk.here;
+        world.reset_room();
+        run(world, 2 * fade_frames);
+        CHECK(world.skunk.here == here);
+    }
+}
+
+static void test_the_skunk_walks_around_obstacles_and_fights()
+{
+    int struck = 0;
+    for(int layout = 0; layout < boss_layout; ++layout)
+    {
+        World world = around(layout);
+        world.floor.rooms[0].cleared = true;
+        world.enter(0, Side::down);
+        world.items = bit(Item::skunk);
+        world.skunk = Friend();
+        world.skunk.here = true;
+        world.skunk.target = -1;
+        world.skunk.position = world.player.position;
+        put_zombie(world, at(160, 40));
+        world.enemies[0].hit_points = 100000;
+        for(int i = 0; i < 900; ++i)
+        {
+            world.player.half_hearts = 6;
+            run(world, 1);
+            CHECK(world.is_free(body_at(world.skunk.position, skunk_half_width, skunk_half_height)));
+        }
+        const int lost = 100000 - world.enemies[0].hit_points;
+        CHECK(lost % skunk_damage == 0);
+        struck += lost > 0;
+    }
+    CHECK(struck >= boss_layout * 9 / 10);
+}
+
 static void test_the_staff_and_the_sword_use_the_found_values()
 {
     World world = with(bit(Item::bean) | bit(Item::snake));
@@ -1484,6 +1653,14 @@ int main()
     test_the_evergreen_heart_heals_half_a_heart_a_minute();
     test_the_map_item_shows_every_room_and_makes_a_bit_faster();
     test_the_ring_wards_off_a_third_of_the_shots();
+    test_the_eye_keeps_shots_off_on_its_way_around_the_player();
+    test_the_eye_flies_from_the_next_floor_on();
+    test_the_flying_eye_strikes_an_enemy_twice_a_second();
+    test_friends_strike_the_boss();
+    test_friends_stay_near_the_player_when_there_is_nobody_to_fight();
+    test_the_skunk_comes_along_to_a_quarter_of_the_new_rooms();
+    test_a_reset_room_keeps_the_skunk();
+    test_the_skunk_walks_around_obstacles_and_fights();
     test_the_staff_and_the_sword_use_the_found_values();
     test_a_crystal_adds_a_staff_up_to_three();
     test_a_crystal_ends_the_recharge_and_adds_its_own_staff();

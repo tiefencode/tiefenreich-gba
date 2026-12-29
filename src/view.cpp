@@ -108,6 +108,12 @@
 #include "bn_sprite_items_item_evergreen.h"
 #include "bn_sprite_items_item_map.h"
 #include "bn_sprite_items_item_ring.h"
+#include "bn_sprite_items_item_eye.h"
+#include "bn_sprite_items_item_skunk.h"
+#include "bn_sprite_items_eye.h"
+#include "bn_sprite_items_eye_flying.h"
+#include "bn_sprite_items_skunk.h"
+#include "bn_sprite_items_skunk_wet.h"
 #include "bn_sprite_items_player_outline.h"
 #include "bn_sprite_items_player_sword_outline.h"
 #include "bn_sprite_items_ward.h"
@@ -304,6 +310,10 @@ namespace
           { "Zeigt alle Räume der Etage", "Shows every room of the floor" } },
         { bn::sprite_items::item_ring, { "Schutzring mit Mondstein", "Moonstone Ward Ring" },
           { "Wehrt manche Geschosse ab", "Fends off some projectiles" } },
+        { bn::sprite_items::item_eye, { "Glotzi", "Goggler" },
+          { "Schützt dich erst, kämpft später", "Protects you first, fights later" } },
+        { bn::sprite_items::item_skunk, { "Stinki", "Stinky" },
+          { "Stinki kämpft manchmal mit", "Stinky sometimes joins the fight" } },
         { bn::sprite_items::item_speed_book, { "Zauberbuch: Kunst des Laufens", "Spellbook: The Art of Running" },
           { "R: Etwas schneller", "R: A bit faster" } },
         { bn::sprite_items::item_range_book, { "Zauberbuch: Auf Distanz schießen", "Spellbook: Shooting from Afar" },
@@ -578,6 +588,10 @@ View::Stage::Stage(const bn::camera_ptr& camera) :
     player(placed(bn::sprite_items::player, camera)),
     player_shadow(shadow(bn::sprite_items::shadow, camera)),
     outline(shadow(bn::sprite_items::player_outline, camera)),
+    eye(placed(bn::sprite_items::eye, camera)),
+    eye_shadow(shadow(bn::sprite_items::shadow, camera)),
+    skunk(placed(bn::sprite_items::skunk, camera)),
+    skunk_shadow(shadow(bn::sprite_items::shadow, camera)),
     slash(placed(bn::sprite_items::slash, camera)),
     take_bar(placed(bn::sprite_items::take_bar, camera, status_order)),
     button(placed(bn::sprite_items::button_a, camera, status_order)),
@@ -900,9 +914,10 @@ void View::_draw_items(unsigned items, int columns, int left, int top, int step)
 // On black: the items of the run, beside them its figure, twice as large and without a shadow
 void View::_make_ending(const game::World& world)
 {
-    constexpr int columns = 4;
-    const int rows = (bn::popcount(unsigned(world.items)) + columns - 1) / columns;
-    _draw_items(world.items, columns, ending_items_x - 33, -8 - (rows - 1) * 11, 22);
+    const int count = bn::popcount(unsigned(world.items));
+    const int columns = count > 24 ? 5 : 4;
+    const int rows = (count + columns - 1) / columns;
+    _draw_items(world.items, columns, ending_items_x - (columns - 1) * 11, -8 - (rows - 1) * 11, 22);
 
     bn::sprite_affine_mat_ptr twice = bn::sprite_affine_mat_ptr::create();
     twice.set_scale(2);
@@ -1128,6 +1143,7 @@ void View::_draw_world(const game::World& world)
         _move_water();
     }
 
+    _draw_friends(world);
     _draw_enemies(world);
     _draw_boss(world);
     _draw_shots(world);
@@ -1584,6 +1600,59 @@ void View::_draw_player(const game::World& world)
             stage.take_bar.set_position(screen(staff.position, world.staff_marked ? 44 : 36));
             show_frame(stage.take_bar, bn::sprite_items::take_bar, staff.take * 8 / game::take_frames);
         }
+    }
+}
+
+void View::_draw_friends(const game::World& world)
+{
+    Stage& stage = *_stage;
+    const bool flooded = _water && ! _in_well;
+    const bool outdoors = _in_well || _in_courtyard;
+    const bool orbits = world.items & game::bit(game::Item::eye) && ! world.eye_flies && ! outdoors && ! world.player.dead;
+    const bool flies = world.eye.here && ! outdoors;
+    stage.eye.set_visible(orbits || flies);
+    stage.eye_shadow.set_visible(flies && ! flooded);
+
+    if(flies != stage.eye_winged)
+    {
+        stage.eye_winged = flies;
+        stage.eye.set_item(flies ? bn::sprite_items::eye_flying : bn::sprite_items::eye);
+        stage.eye.set_horizontal_flip(false);
+    }
+
+    if(orbits)
+    {
+        const game::Vec at = world.orbiting();
+        const bool behind = at.y < world.player.position.y - game::orbit_middle * game::unit;
+        stage.eye.set_position(screen(at));
+        stage.eye.set_z_order(depth_order(world.player.position, game::player_half_height + (behind ? -2 : 2)));
+    }
+    else if(flies)
+    {
+        constexpr int hover = 13;
+        const int beat = _clock / 8 % 4;
+        show_frame(stage.eye, bn::sprite_items::eye_flying, beat);
+        stage.eye.set_position(screen(world.eye.position, hover + (beat == 2)));
+        stage.eye.set_horizontal_flip(world.eye.facing == game::Side::left);
+        stage.eye.set_z_order(depth_order(world.eye.position, game::enemy_half_height));
+        stage.eye_shadow.set_position(screen(world.eye.position));
+    }
+
+    const game::Friend& skunk = world.skunk;
+    const bool walks = skunk.here && ! outdoors;
+    stage.skunk.set_visible(walks);
+    stage.skunk_shadow.set_visible(walks && ! flooded);
+
+    if(walks)
+    {
+        constexpr int steps[] = { 0, 1, 2, 1 };
+        const int row = skunk.facing == game::Side::down ? 0 : skunk.facing == game::Side::up ? 1 : 2;
+        const int frame = skunk.moves ? row * 3 + steps[_clock / 7 % 4] : 9 + _clock / 30 % 3;
+        show_frame(stage.skunk, flooded ? bn::sprite_items::skunk_wet : bn::sprite_items::skunk, frame);
+        stage.skunk.set_position(screen(skunk.position, 14));
+        stage.skunk.set_horizontal_flip(skunk.moves && skunk.facing == game::Side::left);
+        stage.skunk.set_z_order(depth_order(skunk.position, game::skunk_half_height));
+        stage.skunk_shadow.set_position(screen(skunk.position));
     }
 }
 

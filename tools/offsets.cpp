@@ -31,6 +31,9 @@ int main()
     FIELD("rooms", world.floor.rooms);
     FIELD("boss_room", world.floor.boss);
     FIELD("exit", world.floor.exit);
+    FIELD("skunk", world.skunk);
+    FIELD("eye", world.eye);
+    FIELD("eye_flies", world.eye_flies);
     FIELD("boss", world.boss.state);
     FIELD("boss_position", world.boss.position);
     FIELD("boss_hit_points", world.boss.hit_points);

@@ -342,6 +342,25 @@ effects; enemy sizes.
 - **RING-2** A shot warded off shall stay where it met the player, turn pale blue,
   open to a circle and break up within 0.6 s. It hurts nobody meanwhile.
 
+### 2a: Friends
+
+- **FRIEND-1** WHEN the player finds Glotzi, an eye shall circle the figure once in
+  4 s, 14 px away. An enemy shot that meets it goes out as in RING-2. Globs and
+  what falls pass it.
+- **FRIEND-2** WHEN the player enters another floor with Glotzi, the eye shall fly
+  as a friend from then on and circle no longer. A new run takes it back.
+- **FRIEND-3** A friend shall pick an enemy or the boss by chance, go for it at
+  45 px/s up to its edge and strike what it touches twice a second: the eye with
+  1.5 damage, Stinki with 3. Nobody attacks a friend.
+- **FRIEND-4** WHILE there is nobody to fight, it shall come after the player until it
+  is 48 px near.
+- **FRIEND-5** The eye flies over everything. Stinki walks around obstacles.
+- **FRIEND-6** Stinki shall come along to a quarter of the rooms entered for the first
+  time and be gone in the next. "Raum neu" keeps it.
+- **FRIEND-7** Both use the colours of the hearts, as no sprite palette is left, so
+  the eye's iris is red instead of yellow. They do not show in the well and
+  outdoors.
+
 ### 2a: Chests and keys
 
 - **CHEST-1** Every room 03 and 07 of the Depths shall hold a chest, half of them
@@ -510,6 +529,8 @@ comes filled.
 | Welliger Aal | shots fly in waves, 8 px to either side and 32 px long, at the pace of any other shot along the curve; so they reach as far and take longer | original; with the Hüpfball a wave turns over at each bounce |
 | Immergrünes Herz | half a heart back for every minute of play | original; it sounds as a heart does instead of flashing |
 | Dungeon Karte | the map shows every room of each floor, speed +15 % | original |
+| Glotzi | on the floor it was found on an eye circles the player and keeps shots off, from the next floor on it flies and fights; see FRIEND | original, without its shooting stage; there it grows with every further one found, here none comes twice |
+| Stinki | comes along to one new room in four and fights; see FRIEND | original |
 | Schutzring mit Mondstein | one enemy shot in three goes out at the player instead of hurting; see RING | original |
 
 | Value | Stage 2 | Source |

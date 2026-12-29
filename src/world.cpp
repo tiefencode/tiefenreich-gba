@@ -533,6 +533,10 @@ void World::start(unsigned seed)
     light = 0;
     juice_rooms = 0;
     regrowth = 0;
+    orbit = 0;
+    eye_flies = false;
+    eye = Friend();
+    skunk = Friend();
     _unpacking = 0;
     found_kind = PickupKind::item;
     carried = PickupKind::none;
@@ -558,6 +562,7 @@ void World::_enter_floor(int next)
 {
     level = next;
     level_left = found_frames;
+    eye_flies |= (items & bit(Item::eye)) != 0;
     lay_out(floor, level, _random);
 
     for(int i = 0; i < floor.count; ++i)
@@ -586,6 +591,17 @@ void World::_enter_first_room()
     _arrival = { 160 * unit, 98 * unit };
     player.position = _arrival;
     player.facing = Side::down;
+    _place_friends();
+}
+
+// A little ahead of the player, who has just come in
+void World::_place_friends()
+{
+    const Vec out = outwards(_arrived);
+    const Vec ahead = { player.position.x - out.x * friend_ahead * unit, player.position.y - out.y * friend_ahead * unit };
+    eye.position = ahead;
+    skunk.position = is_free(body_at(ahead, skunk_half_width, skunk_half_height)) ? ahead : player.position;
+    eye.target = skunk.target = -1;
 }
 
 // The coin is spent, all else stays
@@ -669,12 +685,18 @@ void World::enter(int new_room, Side side)
         stats = stats_of(items, books);
     }
 
+    const bool is_new = ! floor.rooms[room].visited;
     floor.rooms[room].visited = true;
     staff_marked = false;
     _arrived = side;
     _arrival = inside_door(side);
     player.position = _arrival;
     player.knockback = 0;
+    const bool stays = _resets && skunk.here;
+    eye = Friend();
+    skunk = Friend();
+    eye.here = eye_flies;
+    skunk.here = stays || (is_new && items & bit(Item::skunk) && ! _random.draw(skunk_chance));
     wave_left = 0;
     wave_side = side;
     _wave_timer = spawn_interval;
@@ -723,6 +745,7 @@ void World::enter(int new_room, Side side)
         _plan[i] = _map(true)[i];
     }
 
+    _place_friends();
     _plan_step = plan_steps;
     _player_field.goal = -1;
     waiting = false;
@@ -1007,6 +1030,17 @@ void World::step(const Input& input)
     }
 
     _step_boss();
+
+    if(eye.here)
+    {
+        _step_friend(eye, eye_damage, true);
+    }
+
+    if(skunk.here)
+    {
+        _step_friend(skunk, skunk_damage, false);
+    }
+
     _step_shots();
     _step_enemy_shots();
     _step_chest();
@@ -1055,6 +1089,7 @@ void World::_step_transition()
             _resets = false;
             _arrival = before;
             player.position = before;
+            _place_friends();
         }
     }
 }
@@ -2762,9 +2797,99 @@ bool World::_sets_off(const EnemyShot& pile)
     return hit;
 }
 
+Vec World::orbiting() const
+{
+    const int angle = orbit * full_turn / orbit_frames;
+    return { player.position.x + sine(angle + full_turn / 4) * orbit_radius,
+             player.position.y - orbit_middle * unit + sine(angle) * orbit_radius };
+}
+
+bool World::_can_reach(int target) const
+{
+    return target == max_enemies ? _boss_on_floor() : target >= 0 && fights(enemies[target]);
+}
+
+// It picks somebody by chance and stays at them, else it keeps near the player. The eye flies over everything
+void World::_step_friend(Friend& self, int damage, bool flies)
+{
+    self.since_hit += self.since_hit < friend_hit_interval;
+
+    if(! _can_reach(self.target))
+    {
+        self.target = -1;
+        int count = 0;
+
+        for(int i = 0; i <= max_enemies; ++i)
+        {
+            if(_can_reach(i) && ! _random.draw(++count))
+            {
+                self.target = i;
+            }
+        }
+    }
+
+    const bool fighting = self.target >= 0;
+    const Vec& goal = ! fighting ? player.position : self.target == max_enemies ? boss.position : enemies[self.target].position;
+    const Rect body = { self.position.x / unit - 5, self.position.y / unit - 7, 10, 8 };
+    // It stays at the edge of whom it fights, so both can be seen
+    self.moves = fighting ? ! overlaps(body, self.target == max_enemies ? hurtbox_of(boss) : hurtbox_of(enemies[self.target])) :
+                            distance_squared(self.position, goal) > friend_distance * friend_distance;
+
+    if(self.moves)
+    {
+        const Vec straight = towards(self.position, goal, fighting ? friend_speed : friend_calm_speed);
+        self.facing = facing_of(straight, self.facing);
+
+        if(flies)
+        {
+            self.position = { limited(self.position.x + straight.x, near_x * unit, far_x * unit),
+                              limited(self.position.y + straight.y, near_y * unit, far_y * unit) };
+        }
+        else
+        {
+            const Vec before = self.position;
+            _slide(self.position, self.aside ? turned(straight, self.leftwards ? full_turn / 4 : -full_turn / 4) : straight,
+                   skunk_half_width, skunk_half_height);
+            const int done = absolute(self.position.x - before.x) + absolute(self.position.y - before.y);
+            self.aside -= self.aside > 0;
+
+            // Something is in its way: along it for a while, the other way the next time
+            if(done < friend_calm_speed / 2)
+            {
+                self.aside = skunk_aside_frames;
+                self.leftwards = ! self.leftwards;
+            }
+        }
+    }
+
+    if(! fighting || self.since_hit < friend_hit_interval)
+    {
+        return;
+    }
+
+    for(Enemy& enemy : enemies)
+    {
+        if(hits(body, enemy))
+        {
+            self.since_hit = 0;
+            _hurt_enemy(enemy, towards(self.position, enemy.position, knockback_speed), damage);
+            return;
+        }
+    }
+
+    if(_boss_on_floor() && overlaps(body, hurtbox_of(boss)))
+    {
+        self.since_hit = 0;
+        _hurt_boss(damage);
+    }
+}
+
 void World::_step_enemy_shots()
 {
     const Rect hurtbox = { player.position.x / unit - 5, player.position.y / unit - 16, 10, 19 };
+    const bool guarded = items & bit(Item::eye) && ! eye_flies;
+    orbit = orbit + 1 < orbit_frames ? orbit + 1 : 0;
+    const Rect guard = guarded ? body_at(orbiting(), 4, 4) : Rect();
 
     for(EnemyShot& shot : enemy_shots)
     {
@@ -2807,6 +2932,12 @@ void World::_step_enemy_shots()
         }
 
         const Rect orb = orb_at(shot.position);
+
+        if(guarded && overlaps(orb, guard))
+        {
+            shot.warded = ward_frames;
+            continue;
+        }
 
         for(Staff& staff : staffs)
         {

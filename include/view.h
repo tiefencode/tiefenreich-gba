@@ -34,6 +34,10 @@ private:
         bn::sprite_ptr player;
         bn::sprite_ptr player_shadow;
         bn::sprite_ptr outline;                    // of the player with the moonstone ring
+        bn::sprite_ptr eye;                        // on its round or flying
+        bn::sprite_ptr eye_shadow;
+        bn::sprite_ptr skunk;
+        bn::sprite_ptr skunk_shadow;
         bn::sprite_ptr slash;
         bn::sprite_ptr take_bar;
         bn::sprite_ptr button;                     // over the first staff, until it is taken up
@@ -67,6 +71,7 @@ private:
         int thrown[game::max_enemy_shots] = {};        // 0 for a shot, 1 for a glob, 2 for a pile of bones, 3 for one going out
         bool chestnuts[game::max_shots] = {};
         int lying[game::max_loot] = { -1, -1, -1, -1 }; // what each sprite of loot shows
+        bool eye_winged = false;                   // whether its sprite shows the flying one
         int gleam = 0;                             // frames since it last began to cross the player's outline
         int room = -1;
         int level = -1;
@@ -118,6 +123,7 @@ private:
     void _move_water();
     void _wave_floor();
     void _draw_player(const game::World& world);
+    void _draw_friends(const game::World& world);
     void _draw_enemies(const game::World& world);
     void _draw_boss(const game::World& world);
     void _draw_shots(const game::World& world);

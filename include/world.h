@@ -35,6 +35,20 @@ constexpr int wave_height = 8;                     // px to either side
 constexpr int wave_length = 32;
 constexpr int regrowth_frames = 3600;              // to half a heart
 constexpr int ward_chance = 3;                     // one shot in so many
+constexpr int orbit_frames = 240;                  // of the eye once around the player
+constexpr int orbit_radius = 14;
+constexpr int orbit_middle = 12;                   // above the player's feet
+constexpr int friend_speed = 192;                  // 90 px/s in the original
+constexpr int friend_calm_speed = 85;              // after the player, 40 px/s in the original
+constexpr int friend_distance = 48;                // which it keeps from the player
+constexpr int friend_ahead = 16;                   // of the player at a door
+constexpr int friend_hit_interval = 30;
+constexpr int eye_damage = 6;
+constexpr int skunk_damage = 12;
+constexpr int skunk_chance = 4;                    // one new room in so many
+constexpr int skunk_half_width = 5;
+constexpr int skunk_half_height = 2;
+constexpr int skunk_aside_frames = 24;
 constexpr int ward_frames = 36;                    // for which it goes out
 constexpr int ring_keys = 10;
 constexpr int swing_interval = 90;
@@ -215,6 +229,19 @@ struct Player
     int walked;                                    // since the first step, a frame at the base speed counts one unit
     bool walking;
     bool shooting;
+};
+
+// The eye once it flies, or the skunk. Nobody can hurt it
+struct Friend
+{
+    bool here;
+    Vec position;                                  // on the ground
+    Side facing;
+    bool moves;
+    int target;                                    // an enemy, max_enemies for the boss, -1 for none
+    int since_hit;
+    int aside;                                     // frames for which it goes around what is in its way
+    bool leftwards;
 };
 
 struct Staff
@@ -402,6 +429,7 @@ public:
     [[nodiscard]] const RoomLayout& layout() const { return room_layouts[floor.rooms[room].layout]; }
 
     // For the map: whether a room shows and whether something was left in it
+    [[nodiscard]] Vec orbiting() const;            // where the eye is seen on its round, its height taken off
     [[nodiscard]] bool on_map(int room) const;
     [[nodiscard]] bool has_loot(int room) const;
 
@@ -425,6 +453,10 @@ public:
     int level;                                     // which floor of the run this is, from 0
     int level_left;                                // frames for which its name still shows
     Floor floor;
+    int orbit;                                     // frames of its round the eye has done
+    bool eye_flies;                                // from the floor after the one it was found on
+    Friend eye;
+    Friend skunk;
     Boss boss;
     Enemy enemies[max_enemies];
     Shot shots[max_shots];
@@ -512,6 +544,9 @@ private:
     void _step_plan();
     void _step_wave();
     void _break_obstacles(const Enemy& enemy);
+    void _step_friend(Friend& self, int damage, bool flies);
+    void _place_friends();
+    [[nodiscard]] bool _can_reach(int target) const;
     void _step_enemy(int index);
     void _chase(int index);
     void _step_boss();

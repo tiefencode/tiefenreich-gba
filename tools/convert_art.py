@@ -6,6 +6,7 @@ Usage: tools/convert_art.py <path to the tiefenreich checkout>
 Only the standard library is used. Output: indexed BMP plus JSON in graphics/.
 """
 
+import colorsys
 import json
 import math
 import random
@@ -571,6 +572,15 @@ def outline(frame, step):
              MOONSHINE if step and abs(x + y - middle) < 6 else MOONLIGHT for x in range(32)] for y in range(32)]
 
 
+def red_iris(image):
+    """The yellow pixels of the eye, found as in the original, in the red of the hearts."""
+    def tinted(p):
+        hue, saturation, value = colorsys.rgb_to_hsv(*(v / 255 for v in p[:3]))
+        return (round(255 * value), round(45 * value), round(50 * value), p[3]) if saturation >= 0.5 and 0.06 <= hue <= 0.19 else p
+
+    return [[tinted(p) for p in row] for row in image]
+
+
 def ward(step):
     """A shot going out at the ring: it turns pale, opens to a circle and breaks up."""
     result = [[None] * 16 for _ in range(16)]
@@ -916,6 +926,16 @@ def main():
     write_sprite("slot", slot(22, 4), (32, 32), palette)
     write_sprite("staff_mask", staff_masks(), (32, 16), palette)
     write_sprite("button_a", [button_a()], (16, 16), palette)
+    # The friends take these colours, as no palette is left for their own. The original tints the eye's iris, too
+    small_eye = red_iris(read_png(assets / "items/eye_orbit.png"))
+    write_sprite("eye", [place(halve_figure([[(0, 0, 0, 0)] * 16] + [[(0, 0, 0, 0), *row, (0, 0, 0, 0)] for row in small_eye] + [[(0, 0, 0, 0)] * 16]), 8, 8)], (8, 8), palette)
+    write_sprite("eye_flying", [place(f, 32, 16) for f in cells(halve_figure(red_iris(read_png(assets / "items/eye_flying.png"))), 24, 16)], (32, 16), palette)
+    # Three quarters as large as its sheet, as in the original
+    skunk = [resize(f, 36, 36) for f in cells(read_png(assets / "items/skunk_figure.png"), 48, 48)]
+    skunk = [place(halve_figure([[(*p, 255) if p else (0, 0, 0, 0) for p in row] for row in f]), 32, 32) for f in skunk]
+    write_sprite("skunk", skunk, (32, 32), palette)
+    # The palette has no colour of the water, so what is below it does not show at all
+    write_sprite("skunk_wet", [f[:27] + [[p and (197, 172, 172) for p in f[27]]] + [[None] * 32] * 4 for f in skunk], (32, 32), palette)
 
     staff = [place(half("player/staff.png"), 16, 32)]
     purple = [orb((255, 255, 255), (250, 200, 255), (222, 110, 255))]
@@ -990,11 +1010,14 @@ def main():
              "bean": "magic_bean", "needle": "needle", "box": "tv", "music_box": "radio",
              "snake": "three_tounged_snake", "ball": "bouncy_ball_2", "arrow": "ghost_arrow", "chestnut": "chestnut",
              "frog": "inflated_frog", "package": "package", "goblin_juice": "mate", "ferry_coin": "coin_ferryman", "key_ring": "keys",
-             "evil_spell": "evil_spell", "eel": "wavy_eel", "evergreen": "evergreen_heart", "map": "map", "ring": "ring_moon"}
+             "evil_spell": "evil_spell", "eel": "wavy_eel", "evergreen": "evergreen_heart", "map": "map", "ring": "ring_moon",
+             "eye": "eye", "skunk": "skunk"}
     pictures = {name: halve_figure(read_png(assets / f"items/{file}.png")) for name, file in items.items()}
+    pictures["eye"] = halve_figure(red_iris(read_png(assets / "items/eye.png")))
     # The pause shows all items at once, and their palettes nearly fill the hardware's 16
     alike = [("box", "music_box", "package", "goblin_juice", "key_ring"), ("chestnut", "ferry_coin", "frog", "evil_spell"),
-             ("feather", "eel"), ("stew", "evergreen"), ("snake", "map"), ("arrow", "ring")]
+             ("feather", "eel"), ("stew", "evergreen"), ("snake", "map"), ("arrow", "ring"),
+             ("sneakers", "eye"), ("needle", "skunk")]
     palettes = {name: shared_palette([[pictures[other] for other in group]]) for group in alike for name in group}
     for name, picture in pictures.items():
         write_sprite(f"item_{name}", [picture], (16, 16), palettes.get(name))
