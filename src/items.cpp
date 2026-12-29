@@ -51,6 +51,7 @@ namespace
         {},
         {},
         {},
+        {},
     };
 }
 
@@ -90,6 +91,7 @@ Stats stats_of(unsigned items, const Books& books, bool hurries)
         (items & bit(Item::bean)) != 0,
         (items & bit(Item::eel)) != 0,
         (items & bit(Item::ring)) != 0,
+        (items & bit(Item::fire_beetle)) != 0,
     };
 }
 

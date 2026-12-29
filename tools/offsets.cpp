@@ -52,15 +52,15 @@ int main()
     FIELD("colour", world._colour);
     FIELD("carriers", world._carriers);
     std::printf("max_enemies = %d,\n", max_enemies);
-    std::printf("enemy_size = %zu, enemy_state = %zu, enemy_position = %zu, enemy_hit_points = %zu,\n", sizeof(Enemy), offsetof(Enemy, state),
-                offsetof(Enemy, position), offsetof(Enemy, hit_points));
+    std::printf("enemy_size = %zu, enemy_state = %zu, enemy_position = %zu, enemy_hit_points = %zu, enemy_burning = %zu,\n", sizeof(Enemy), offsetof(Enemy, state),
+                offsetof(Enemy, position), offsetof(Enemy, hit_points), offsetof(Enemy, burning));
     std::printf("max_obstacles = %d, obstacle_size = %zu, footprint = %zu, movable = %zu, broken = %zu,\n", max_obstacles,
                 sizeof(Standing), offsetof(Standing, footprint), offsetof(Standing, movable), offsetof(Standing, broken));
     std::printf("staff_size = %zu, staff_position = %zu,\n", sizeof(Staff), offsetof(Staff, position));
-    std::printf("fire_interval = %zu, range = %zu, fans = %zu, bounces = %zu, pierces = %zu, hits_harder = %zu, swells = %zu, grown = %zu, waves = %zu, wards = %zu,\n",
+    std::printf("fire_interval = %zu, range = %zu, fans = %zu, bounces = %zu, pierces = %zu, hits_harder = %zu, swells = %zu, grown = %zu, waves = %zu, wards = %zu, ignites = %zu,\n",
                 offsetof(Stats, fire_interval), offsetof(Stats, range), offsetof(Stats, fans), offsetof(Stats, bounces),
                 offsetof(Stats, pierces), offsetof(Stats, hits_harder), offsetof(Stats, swells),
-                offsetof(Stats, grown), offsetof(Stats, waves), offsetof(Stats, wards));
+                offsetof(Stats, grown), offsetof(Stats, waves), offsetof(Stats, wards), offsetof(Stats, ignites));
     std::printf("room_size = %zu, next = %zu, locked = %zu, cleared = %zu, visited = %zu, chest = %zu, loot = %zu,\n", sizeof(Room),
                 offsetof(Room, next), offsetof(Room, locked), offsetof(Room, cleared), offsetof(Room, visited), offsetof(Room, chest),
                 offsetof(Room, loot));

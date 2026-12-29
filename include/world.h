@@ -71,6 +71,9 @@ constexpr int mage_shot_speed = 384;               // 180 px/s in the original
 constexpr int mage_shot_range = 120 * unit;
 constexpr int blue_again = 30;                     // percent of those after a blue one
 constexpr int flash_frames = 6;
+constexpr int burn_frames = 270;
+constexpr int burn_beat = 90;
+constexpr int burn_damage = 14;                    // 3.375 in the original
 constexpr int knockback_frames = 3;
 constexpr int knockback_speed = 341;
 constexpr int player_knockback_frames = 6;
@@ -295,6 +298,13 @@ enum class EnemyColour : unsigned char { none, yellow, red, blue };
 
 enum class EnemyState : unsigned char { none, entering, chasing, dying };
 
+// Burning, which hurts at a fixed beat
+struct Status
+{
+    int left;                                      // frames
+    int beat;                                      // frames since it last hurt
+};
+
 struct Enemy
 {
     EnemyKind kind;
@@ -308,6 +318,7 @@ struct Enemy
     int hit_points;
     int timer;
     int flash;
+    Status burning;
     int knockback;
     Vec knockback_direction;
     int attack;
@@ -386,6 +397,7 @@ struct Boss
     BossAttack attack;
     int timer;
     int flash;
+    Status burning;
     bool faces_left;
 
     [[nodiscard]] int height() const;              // px above the floor, in a leap

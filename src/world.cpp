@@ -473,6 +473,21 @@ namespace
         return enemy.state == EnemyState::entering || enemy.state == EnemyState::chasing;
     }
 
+    void ignite(Status& burning, bool catches)
+    {
+        burning.left = catches ? burn_frames : burning.left;
+    }
+
+    // Goes on by a frame, and whether it hurts in this one
+    [[nodiscard]] bool hurts(Status& status, int beat)
+    {
+        status.beat = status.left ? status.beat + 1 : 0;
+        status.left -= status.left > 0;
+        const bool due = status.beat == beat;
+        status.beat = due ? 0 : status.beat;
+        return due;
+    }
+
     [[nodiscard]] bool is_skeleton(const Enemy& enemy)
     {
         return enemy.kind == EnemyKind::warrior || enemy.kind == EnemyKind::mage;
@@ -1625,6 +1640,7 @@ void World::_step_shots()
                 events |= event_impact;
                 _hurt_enemy(enemies[i], { shot.velocity.x * knockback_speed / shot_speed,
                                           shot.velocity.y * knockback_speed / shot_speed }, shot.damage);
+                ignite(enemies[i].burning, stats.ignites);
             }
         }
 
@@ -1634,6 +1650,7 @@ void World::_step_shots()
             shot.alive = stats.pierces;
             events |= event_impact;
             _hurt_boss(shot.damage);
+            ignite(boss.burning, stats.ignites);
         }
     }
 }
@@ -1642,8 +1659,12 @@ void World::_hurt_enemy(Enemy& enemy, const Vec& push, int damage)
 {
     enemy.hit_points -= damage;
     enemy.flash = flash_frames;
-    enemy.knockback = knockback_frames;
-    enemy.knockback_direction = push;
+
+    if(push.x || push.y)
+    {
+        enemy.knockback = knockback_frames;
+        enemy.knockback_direction = push;
+    }
 
     if(enemy.hit_points > 0)
     {
@@ -1697,12 +1718,14 @@ void World::_swing()
         {
             _hurt_enemy(enemy, towards(player.position, enemy.position, knockback_speed * sword_throw),
                         stats.damage);
+            ignite(enemy.burning, stats.ignites);
         }
     }
 
     if(_boss_on_floor() && _strikes(hurtbox_of(boss)))
     {
         _hurt_boss(stats.damage);
+        ignite(boss.burning, stats.ignites);
     }
 }
 
@@ -2102,6 +2125,11 @@ void World::_step_enemy(int index)
         --enemy.attack;
     }
 
+    if(fights(enemy) && hurts(enemy.burning, burn_beat))
+    {
+        _hurt_enemy(enemy, {}, burn_damage);
+    }
+
     switch(enemy.state)
     {
     case EnemyState::entering:
@@ -2189,6 +2217,7 @@ void World::_stand_up(Enemy& enemy)
     enemy.colour = _random.draw(100) < blue_again ? EnemyColour::blue : EnemyColour::none;
     enemy.hit_points = zombie_hit_points;
     enemy.knockback = 0;
+    enemy.burning = {};
     enemy.reload = mage_interval;
     enemy.way = {};
 }
@@ -2583,6 +2612,11 @@ void World::_step_boss()
     if(boss.flash)
     {
         --boss.flash;
+    }
+
+    if(boss.state == BossState::fighting && hurts(boss.burning, burn_beat))
+    {
+        _hurt_boss(burn_damage);
     }
 
     if(boss.state == BossState::dying)
@@ -3017,6 +3051,7 @@ void World::_step_pickups()
         case PickupKind::rate_book:
         case PickupKind::herbs:
         case PickupKind::glass_ball:
+        case PickupKind::cross:
             if(carried != PickupKind::none)
             {
                 continue;
@@ -3127,6 +3162,16 @@ void World::_use()
     case PickupKind::glass_ball:
         _reroll();
         events |= event_item_drops;
+        break;
+
+    case PickupKind::cross:
+        for(Enemy& enemy : enemies)
+        {
+            ignite(enemy.burning, fights(enemy));
+        }
+
+        ignite(boss.burning, boss.state == BossState::fighting);
+        events |= event_pickup;
         break;
 
     case PickupKind::speed_book:

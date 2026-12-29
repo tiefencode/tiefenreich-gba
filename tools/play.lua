@@ -443,6 +443,12 @@ local function on_frame()
         emu:write8(game + at.stats + at.grown, 1)
         emu:write8(game + at.stats + at.waves, 1)
         emu:write8(game + at.stats + at.wards, 1)
+        -- Everybody hit burns, and two pictures of each fight show it flaring or not
+        emu:write8(game + at.stats + at.ignites, 1)
+        for i = 0, at.max_enemies - 1 do
+            local base = game + at.enemies + i * at.enemy_size
+            if emu:read8(base + at.enemy_state) == 2 and emu:read32(base + at.enemy_burning) > 0 then shot("burning" .. frame % 10 // 5) end
+        end
         -- Both friends at once, the eye on its round on the first floor
         emu:write8(game + at.skunk, 1)
         -- and, against a boss, all three staffs standing from the first frame to the last
@@ -591,12 +597,12 @@ local function on_frame()
         finish("stuck in room " .. int(at.room))
     end
     if screen == 1 and int(at.transition) == 0 and fighting then
-        -- A one-use item is always carried, and used now and then in the fight, each of the six in turn
+        -- A one-use item is always carried, and used now and then in the fight, each of the seven in turn
         local carried = emu:read8(game + at.carried)
         if carried == 0 then
             uses = uses + 1
-            emu:write8(game + at.carried, 6 + uses % 6)
-            emu:write8(game + at.found_kind, 6 + uses % 6)
+            emu:write8(game + at.carried, 6 + uses % 7)
+            emu:write8(game + at.found_kind, 6 + uses % 7)
             emu:write32(game + at.found_left, 180)
         elseif frame % 200 == 0 then
             mask = mask | 1 << R

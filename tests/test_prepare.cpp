@@ -869,7 +869,7 @@ static void test_the_debug_menu_lays_down_every_item()
     CHECK(world.in_well && ! items_lying(world, finds_by_name[0]));
     world = in_room(pushing_layout);
     world.floor.rooms[0].loot[0] = { PickupKind::crystal, Item(), at(60, 60) };
-    unsigned seen = 0;
+    unsigned long long seen = 0;
     for(int i = 0; i < find_count; ++i)
     {
         // The choice stays from one time to the next
@@ -879,7 +879,7 @@ static void test_the_debug_menu_lays_down_every_item()
         confirm(game, 0);
         CHECK(game.screen == Screen::playing && items_lying(world, item) == 1);
         const int place = item.kind == PickupKind::item ? int(item.item) : item_count + int(item.kind) - int(PickupKind::speed_book);
-        seen |= 1u << place;
+        seen |= 1ull << place;
         world.carried = PickupKind::none;
         for(const Pickup& pickup : world.floor.rooms[0].loot)
         {
@@ -900,7 +900,7 @@ static void test_the_debug_menu_lays_down_every_item()
         run(game, 1);
         run(game, 1, "s");
     }
-    CHECK(seen == (1u << find_count) - 1);
+    CHECK(seen == (1ull << find_count) - 1);
     CHECK(game.chosen_item == 0);
     open_items(game);
     run(game, 1);

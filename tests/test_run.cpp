@@ -28,7 +28,7 @@ static Pickup& lay(World& world, PickupKind kind, Item item = Item())
 }
 
 static constexpr PickupKind one_use[] = { PickupKind::speed_book, PickupKind::range_book, PickupKind::damage_book,
-                                          PickupKind::rate_book, PickupKind::herbs, PickupKind::glass_ball };
+                                          PickupKind::rate_book, PickupKind::herbs, PickupKind::glass_ball, PickupKind::cross };
 
 static int count_loot(const World& world, PickupKind kind)
 {
@@ -276,7 +276,7 @@ static void test_a_run_starts_with_one_key_and_rooms_leave_some_by_chance()
 
 static void test_rewards_vary_and_stay_where_they_lie()
 {
-    int seen[int(PickupKind::glass_ball) + 1] = {};
+    int seen[int(PickupKind::cross) + 1] = {};
     for(unsigned seed = 1; seed <= 100; ++seed)
     {
         World world = around(3, seed);
@@ -1604,6 +1604,150 @@ static void test_any_one_use_item_is_used_up_even_without_effect()
     }
 }
 
+// --- burning
+
+static void test_a_burning_enemy_is_hurt_three_times()
+{
+    World world = arena();
+    Enemy& enemy = put_zombie(world, at(260, 140));
+    enemy.hit_points = 1000;
+    enemy.burning.left = burn_frames;
+    int before = 1000;
+    int hits = 0;
+    for(int i = 1; i <= 2 * burn_frames; ++i)
+    {
+        world.player.half_hearts = 6;
+        run(world, 1);
+        if(enemy.hit_points == before) continue;
+        ++hits;
+        CHECK(before - enemy.hit_points == burn_damage && i == hits * burn_beat && enemy.flash);
+        before = enemy.hit_points;
+    }
+    CHECK(hits == burn_frames / burn_beat && ! enemy.burning.left);
+}
+
+static void test_burning_again_starts_its_time_anew_without_adding_up()
+{
+    World world = carrying(PickupKind::cross);
+    Enemy& enemy = put_zombie(world, at(260, 140));
+    enemy.hit_points = 1000;
+    run(world, 1, "x");
+    CHECK(enemy.burning.left == burn_frames - 1);
+    run(world, burn_beat - 10);
+    world.carried = PickupKind::cross;
+    run(world, 1, "x");
+    CHECK(enemy.burning.left == burn_frames - 1 && enemy.hit_points == 1000);
+    // The beat goes on, or whoever is hit often would never be hurt by it
+    run(world, 10);
+    CHECK(enemy.hit_points == 1000 - burn_damage);
+}
+
+static void test_burning_does_not_push_or_stop_an_enemy()
+{
+    World burning = arena();
+    put_zombie(burning, at(260, 90)).burning.left = burn_frames;
+    World plain = arena();
+    put_zombie(plain, at(260, 90));
+    run(burning, burn_beat + 10);
+    run(plain, burn_beat + 10);
+    CHECK(burning.enemies[0].hit_points < plain.enemies[0].hit_points);
+    CHECK(burning.enemies[0].position.x == plain.enemies[0].position.x && burning.enemies[0].position.y == plain.enemies[0].position.y);
+}
+
+static void test_an_enemy_can_burn_to_death()
+{
+    World world = arena();
+    Enemy& enemy = put_zombie(world, at(260, 140));
+    enemy.hit_points = burn_damage;
+    enemy.burning.left = burn_frames;
+    run(world, burn_beat - 1);
+    CHECK(enemy.state == EnemyState::chasing);
+    run(world, 1);
+    CHECK(enemy.state == EnemyState::dying && (world.events & event_enemy_dies));
+}
+
+static void test_the_one_after_a_blue_enemy_does_not_burn()
+{
+    World world = arena();
+    Enemy& enemy = put_enemy(world, EnemyKind::zombie, at(260, 140), EnemyColour::blue);
+    enemy.hit_points = burn_damage;
+    enemy.burning.left = burn_frames;
+    run(world, burn_beat + dying_frames + 1);
+    CHECK(enemy.state == EnemyState::chasing && enemy.hit_points == zombie_hit_points && ! enemy.burning.left);
+}
+
+static void test_the_boss_burns_and_can_die_of_it()
+{
+    World world = arena();
+    world.boss.state = BossState::fighting;
+    world.boss.position = at(260, 86);
+    world.boss.hit_points = burn_damage + 1;
+    world.boss.clock = 1000;
+    world.boss.burning.left = burn_frames;
+    run(world, burn_beat);
+    CHECK(world.boss.hit_points == 1 && world.boss.state == BossState::fighting);
+    world.player.half_hearts = 6;
+    run(world, burn_beat);
+    CHECK(world.boss.state == BossState::dying);
+}
+
+static void test_the_fire_beetle_makes_shots_and_the_sword_ignite()
+{
+    for(unsigned items : { 0u, bit(Item::fire_beetle) })
+    {
+        World world = with(items);
+        put_zombie(world, at(140, 90)).hit_points = 1000;
+        world.player.facing = Side::right;
+        CHECK(run_until(world, 120, "b", [&] { return world.enemies[0].hit_points < 1000; }));
+        CHECK((world.enemies[0].burning.left > 0) == (items != 0));
+
+        World sword = with(items);
+        sword.staffs[0] = { true, at(30, 30), staff_half_hearts, 0, 0, 0 };
+        sword.player.since_swing = swing_interval;
+        put_zombie(sword, { sword.player.position.x + 14 * unit, sword.player.position.y }).hit_points = 1000;
+        sword.player.facing = Side::right;
+        run(sword, 1, "b");
+        CHECK(sword.enemies[0].hit_points < 1000 && (sword.enemies[0].burning.left > 0) == (items != 0));
+
+        World boss = with(items);
+        boss.boss.state = BossState::fighting;
+        boss.boss.position = at(170, 95);
+        boss.boss.hit_points = 1000;
+        boss.boss.clock = 1000;
+        boss.player.facing = Side::right;
+        CHECK(run_until(boss, 120, "b", [&] { return boss.boss.hit_points < 1000; }));
+        CHECK((boss.boss.burning.left > 0) == (items != 0));
+    }
+}
+
+static void test_friends_do_not_ignite()
+{
+    World world = with_flying_eye();
+    world.items |= bit(Item::fire_beetle);
+    world.stats = stats_of(world.items);
+    put_zombie(world, at(220, 120)).hit_points = 1000;
+    CHECK(run_until(world, 600, "", [&] { world.player.half_hearts = 6; return world.enemies[0].hit_points < 1000; }));
+    CHECK(! world.enemies[0].burning.left);
+}
+
+static void test_the_cross_ignites_everybody_in_the_room()
+{
+    World world = carrying(PickupKind::cross);
+    put_zombie(world, at(260, 140));
+    world.enemies[1] = world.enemies[0];
+    world.enemies[1].position = at(60, 140);
+    world.enemies[2] = world.enemies[0];
+    world.enemies[2].state = EnemyState::dying;
+    world.enemies[2].timer = dying_frames;
+    world.boss.state = BossState::fighting;
+    world.boss.position = at(160, 50);
+    world.boss.hit_points = 1000;
+    world.boss.clock = 1000;
+    run(world, 1, "x");
+    CHECK(world.enemies[0].burning.left && world.enemies[1].burning.left && ! world.enemies[2].burning.left);
+    CHECK(world.boss.burning.left && world.carried == PickupKind::none && (world.events & event_pickup));
+}
+
 int main()
 {
     test_the_depths_hold_the_originals_rooms();
@@ -1680,5 +1824,14 @@ int main()
     test_the_glass_ball_changes_what_lies_in_the_room();
     test_no_item_comes_twice_and_then_there_is_none();
     test_any_one_use_item_is_used_up_even_without_effect();
+    test_a_burning_enemy_is_hurt_three_times();
+    test_burning_again_starts_its_time_anew_without_adding_up();
+    test_burning_does_not_push_or_stop_an_enemy();
+    test_an_enemy_can_burn_to_death();
+    test_the_one_after_a_blue_enemy_does_not_burn();
+    test_the_boss_burns_and_can_die_of_it();
+    test_the_fire_beetle_makes_shots_and_the_sword_ignite();
+    test_friends_do_not_ignite();
+    test_the_cross_ignites_everybody_in_the_room();
     return report();
 }

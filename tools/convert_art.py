@@ -1047,12 +1047,12 @@ def main():
              "snake": "three_tounged_snake", "ball": "bouncy_ball_2", "arrow": "ghost_arrow", "chestnut": "chestnut",
              "frog": "inflated_frog", "package": "package", "goblin_juice": "mate", "ferry_coin": "coin_ferryman", "key_ring": "keys",
              "evil_spell": "evil_spell", "eel": "wavy_eel", "evergreen": "evergreen_heart", "map": "map", "ring": "ring_moon",
-             "eye": "eye", "skunk": "skunk"}
+             "eye": "eye", "skunk": "skunk", "fire_beetle": "fire_beetle"}
     pictures = {name: halve_figure(read_png(assets / f"items/{file}.png")) for name, file in items.items()}
     pictures["eye"] = halve_figure(red_iris(read_png(assets / "items/eye.png")))
     # The pause shows all items at once, and their palettes nearly fill the hardware's 16
     alike = [("box", "music_box", "package", "goblin_juice", "key_ring"), ("chestnut", "ferry_coin", "frog", "evil_spell"),
-             ("feather", "eel"), ("stew", "evergreen"), ("snake", "map"), ("arrow", "ring"),
+             ("feather", "eel"), ("ball", "fire_beetle"), ("stew", "evergreen"), ("snake", "map"), ("arrow", "ring"),
              ("sneakers", "eye"), ("needle", "skunk")]
     palettes = {name: shared_palette([[pictures[other] for other in group]]) for group in alike for name in group}
     for name, picture in pictures.items():
@@ -1062,7 +1062,7 @@ def main():
     book = read_png(assets / "items/book_2.png")
     uses = {f"{name}_book": [halve_figure(tinted(book, tint))]
             for name, tint in (("speed", (1.15, 1.1, 0.3)), ("range", (0.45, 0.65, 1.2)), ("damage", (1.15, 0.35, 0.4)), ("rate", (1.25, 0.65, 0.2)))}
-    uses |= {name: [halve_figure(read_png(assets / f"items/{file}.png"))] for name, file in (("herbs", "glas_herbs"), ("glass_ball", "glass_ball"))}
+    uses |= {name: [halve_figure(read_png(assets / f"items/{file}.png"))] for name, file in (("herbs", "glas_herbs"), ("glass_ball", "glass_ball"), ("cross", "cross"))}
     # Each book keeps a light and a dark of its own colour, the rest is shared
     covers = [quantise(histogram(p for row in uses[f"{name}_book"][0][3:12] for p in row), 4)[1:4:2] for name in ("speed", "range", "damage", "rate")]
     palette = sum(covers, []) + quantise(histogram(p for frames in (uses["herbs"], uses["glass_ball"], uses["speed_book"]) for row in frames[0] for p in row), 7)

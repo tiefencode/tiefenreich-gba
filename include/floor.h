@@ -30,9 +30,9 @@ enum class Side : unsigned char { up, right, down, left };
 [[nodiscard]] Vec outwards(Side side);
 
 enum class PickupKind : unsigned char { none, half_heart, heart, key, crystal, item,
-                                       speed_book, range_book, damage_book, rate_book, herbs, glass_ball };
+                                       speed_book, range_book, damage_book, rate_book, herbs, glass_ball, cross };
 
-constexpr int use_count = int(PickupKind::glass_ball) - int(PickupKind::item);
+constexpr int use_count = int(PickupKind::cross) - int(PickupKind::item);
 
 [[nodiscard]] constexpr bool is_use(PickupKind kind)
 {
@@ -52,8 +52,9 @@ constexpr Find finds_by_name[] = {
     { PickupKind::item, Item::package }, { PickupKind::item, Item::dried_meat }, { PickupKind::item, Item::snake },
     { PickupKind::item, Item::map }, { PickupKind::item, Item::stew },
     { PickupKind::item, Item::feather }, { PickupKind::item, Item::arrow }, { PickupKind::glass_ball },
+    { PickupKind::item, Item::fire_beetle },
     { PickupKind::item, Item::eye }, { PickupKind::herbs },
-    { PickupKind::item, Item::ball }, { PickupKind::item, Item::evergreen }, { PickupKind::item, Item::chestnut }, { PickupKind::item, Item::goblin_juice },
+    { PickupKind::item, Item::ball }, { PickupKind::item, Item::evergreen }, { PickupKind::item, Item::chestnut }, { PickupKind::item, Item::goblin_juice }, { PickupKind::cross },
     { PickupKind::item, Item::ferry_coin }, { PickupKind::item, Item::music_box }, { PickupKind::item, Item::bread },
     { PickupKind::item, Item::key_ring }, { PickupKind::item, Item::ring }, { PickupKind::item, Item::sneakers },
     { PickupKind::item, Item::skunk }, { PickupKind::item, Item::eel }, { PickupKind::item, Item::bean }, { PickupKind::range_book }, { PickupKind::speed_book }, { PickupKind::rate_book }, { PickupKind::damage_book },

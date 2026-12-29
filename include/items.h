@@ -30,9 +30,10 @@ enum class Item : unsigned char
     ring,
     eye,
     skunk,
+    fire_beetle,
 };
 
-constexpr int item_count = int(Item::skunk) + 1;
+constexpr int item_count = int(Item::fire_beetle) + 1;
 
 // What the items found in a run make of the player and the staffs
 struct Stats
@@ -50,6 +51,7 @@ struct Stats
     bool grown;                                    // needs as much room as an enemy
     bool waves;
     bool wards;                                    // off some of the enemies' shots
+    bool ignites;
 };
 
 [[nodiscard]] constexpr unsigned bit(Item item)

@@ -110,6 +110,8 @@
 #include "bn_sprite_items_item_ring.h"
 #include "bn_sprite_items_item_eye.h"
 #include "bn_sprite_items_item_skunk.h"
+#include "bn_sprite_items_item_fire_beetle.h"
+#include "bn_sprite_items_item_cross.h"
 #include "bn_sprite_items_eye.h"
 #include "bn_sprite_items_eye_flying.h"
 #include "bn_sprite_items_skunk.h"
@@ -220,6 +222,20 @@ namespace
     };
     constexpr bn::sprite_palette_item white_palette(white_colors, bn::bpp_mode::BPP_4);
 
+    // The figures' colours go from dark to light, so in these the burning ones keep their shades
+    constexpr bn::color burning_colors[16] = {
+        bn::color(), bn::color(4, 0, 0), bn::color(8, 0, 0), bn::color(11, 0, 0), bn::color(14, 0, 0), bn::color(17, 0, 0),
+        bn::color(20, 1, 1), bn::color(22, 1, 1), bn::color(24, 2, 1), bn::color(26, 3, 2), bn::color(28, 4, 3),
+        bn::color(29, 6, 4), bn::color(31, 8, 5), bn::color(31, 11, 7), bn::color(31, 14, 9), bn::color(31, 18, 12)
+    };
+    constexpr bn::sprite_palette_item burning_palette(burning_colors, bn::bpp_mode::BPP_4);
+
+    // Six times a second, as in the original
+    [[nodiscard]] bool flares(const game::Status& burning, int clock)
+    {
+        return burning.left && clock % 10 < 5;
+    }
+
     // The font uses two colours, its letters and their shade
     constexpr bn::color chosen_colors[16] = {
         bn::color(), bn::color(), bn::color(), bn::color(), bn::color(), bn::color(), bn::color(), bn::color(),
@@ -314,6 +330,8 @@ namespace
           { "Schützt dich erst, kämpft später", "Protects you first, fights later" } },
         { bn::sprite_items::item_skunk, { "Stinki", "Stinky" },
           { "Stinki kämpft manchmal mit", "Stinky sometimes joins the fight" } },
+        { bn::sprite_items::item_fire_beetle, { "Glutkäfer", "Ember Beetle" },
+          { "Treffer setzen Gegner in Brand", "Hits set enemies on fire" } },
         { bn::sprite_items::item_speed_book, { "Zauberbuch: Kunst des Laufens", "Spellbook: The Art of Running" },
           { "R: Etwas schneller", "R: A bit faster" } },
         { bn::sprite_items::item_range_book, { "Zauberbuch: Auf Distanz schießen", "Spellbook: Shooting from Afar" },
@@ -326,6 +344,8 @@ namespace
           { "R: Füllt alle Herzen", "R: Fills all hearts" } },
         { bn::sprite_items::item_glass_ball, { "Glaskugel", "Crystal Ball" },
           { "R: Tauscht aus, was im Raum liegt", "R: Swaps what lies in the room" } },
+        { bn::sprite_items::item_cross, { "Kruzefix", "Crucifix" },
+          { "R: Setzt alle Gegner in Brand", "R: Sets all enemies on fire" } },
     };
     static_assert(sizeof(item_looks) / sizeof(item_looks[0]) == game::item_count + game::use_count);
 
@@ -469,8 +489,13 @@ namespace
         return *(wet ? wet_items : items)[int(kind)];
     }
 
-    [[nodiscard]] const bn::sprite_palette_item& palette_of(const game::Enemy& enemy)
+    [[nodiscard]] const bn::sprite_palette_item& palette_of(const game::Enemy& enemy, int clock)
     {
+        if(! enemy.flash && enemy.state != game::EnemyState::dying && flares(enemy.burning, clock))
+        {
+            return burning_palette;
+        }
+
         switch(enemy.flash ? game::EnemyColour::none : enemy.colour)
         {
         case game::EnemyColour::yellow:
@@ -1680,7 +1705,7 @@ void View::_draw_enemies(const game::World& world)
         const bool looks_left = enemy.kind == game::EnemyKind::slimelet;
         sprite.set_position(screen(enemy.position, 12));
         show_frame(sprite, item_of(enemy.kind, flooded), enemy_frame(enemy, _clock + i * 7));
-        sprite.set_palette(palette_of(enemy));
+        sprite.set_palette(palette_of(enemy, _clock));
         sprite.set_horizontal_flip(looks_left != (enemy.facing == game::Side::left));
         sprite.set_z_order(depth_order(enemy.position, game::enemy_half_height));
         ground.set_position(screen(enemy.position));
@@ -1702,7 +1727,8 @@ void View::_draw_boss(const game::World& world)
         stage.boss.set_position(screen(boss.position, 25 + boss.height()));
         const bn::sprite_item& look = level_looks[world.level].boss;
         show_frame(stage.boss, look, boss_frame(boss, _clock));
-        stage.boss.set_palette(boss.flash ? white_palette : look.palette_item());
+        const bool flaring = boss.state == game::BossState::fighting && flares(boss.burning, _clock);
+        stage.boss.set_palette(boss.flash ? white_palette : flaring ? burning_palette : look.palette_item());
         stage.boss.set_horizontal_flip(boss.faces_left);
         stage.boss.set_z_order(depth_order(boss.position, game::boss_half_height));
         stage.boss_shadow.set_position(screen(boss.position, -1));
