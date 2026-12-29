@@ -97,11 +97,9 @@ the floor is said in stage 2, Random floor.
 - **ROOM-6** Enemies shall walk only through gaps at least 14 px wide and 10 px
   high; the player, as in the original, fits through narrower ones, 12 px wide
   or 6 px high, until the Zauberbohne makes the player grow. Enemies do not
-  follow there, unless a moved crate or barrel makes the gap (PUSH-5). Two
-  barrels in room 02 stand 8 px nearer to the wall than in the original, and a
-  crate in room 07 of the Zisterne 4 px farther from it, so no large part of the
-  room is out of the enemies' reach. The chest in room 03 of the Schwelle stands
-  above the right door instead of in front of it.
+  follow there, unless a moved crate or barrel makes the gap (PUSH-5). The
+  chest in room 03 of the Schwelle stands above the right door instead of in
+  front of it.
 - **ROOM-7** WHILE a shot passes over a low obstacle, it shall be drawn in front
   of it. The original's rise over the obstacle is left out on purpose.
 - **ROOM-8** A shot shall fly down until its picture, which hovers above the
@@ -309,9 +307,7 @@ effects; enemy sizes.
   key, which is spent.
 - **CHEST-3** The contents shall land in front of the chest, and an opened
   chest shall stay open.
-- **CHEST-4** Shots shall fly over a chest. Two barrels in room 07 stand 8 px
-  farther from the chest than in the original, so it can be reached without
-  pushing.
+- **CHEST-4** Shots shall fly over a chest.
 - **KEY-1** Keys shall be counted, and the count shall show next to the hearts.
   One key opens one item room or one locked chest.
 - **KEY-2** A run shall start with one key, as in the original. Rooms and
@@ -435,6 +431,12 @@ The rules are the original's. They extend the rules for the staff in stage 1.
   player where they last came in; at the start of a run that is the middle. A cleared room
   stays cleared; hearts, keys, items, opened chests and what lies on the floor
   stay as they are.
+- **PUSH-13** WHEN the player enters a room, every crate and barrel shall have
+  at least 16 px beside it and 12 px above and below it to walls, doors and
+  everything else that stands there, so it can be pushed from each side. Where
+  the original leaves less, it stands at the nearest place that has the room;
+  four crates in room 01 and a barrel in room 07 of the Schwelle find none and
+  are left out.
 
 ### Stage 2 values
 

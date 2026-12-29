@@ -2,7 +2,7 @@
 
 // Stage 2c: starting the wave and pushing crates and barrels
 
-static constexpr int pushing_layout = 1;           // room 02: a barrel at the upper wall with a long free way beside it
+static constexpr int pushing_layout = 1;           // room 02
 static constexpr int barrel = 14;
 static constexpr int mixed_layout = 3;             // room 04
 static constexpr int crate = 2;
@@ -246,10 +246,36 @@ static void test_crate_and_barrel_move_at_half_the_players_speed()
     }
 }
 
+static void test_everything_movable_has_room_around_it()
+{
+    for(int layout = 0; layout < boss_layout; ++layout)
+    {
+        const RoomLayout& room = room_layouts[layout];
+        for(int i = 0; i < room.obstacle_count; ++i)
+        {
+            const Obstacle& one = room.obstacles[i];
+            if(one.look != Look::crate && one.look != Look::barrel) continue;
+            const Rect& box = one.footprint;
+            const Rect wide = { box.x - 16, box.y - 12, box.w + 32, box.h + 24 };
+            bool free = wide.x >= playfield.x && wide.x + wide.w <= playfield.x + playfield.w &&
+                        wide.y >= playfield.y && wide.y + wide.h <= playfield.y + playfield.h;
+            for(int j = 0; j < room.obstacle_count; ++j)
+            {
+                const Rect& other = room.obstacles[j].footprint;
+                free = free && (j == i || wide.x >= other.x + other.w || other.x >= wide.x + wide.w ||
+                                wide.y >= other.y + other.h || other.y >= wide.y + wide.h);
+            }
+            if(! free) std::printf("layout %d: no room around %d %d\n", layout, box.x, box.y);
+            CHECK(free);
+        }
+    }
+}
+
 static void test_walls_and_obstacles_stop_a_crate_but_nothing_else_does()
 {
     World world = in_room(pushing_layout);
     remove_enemies(world);
+    put_obstacle(world, barrel, 116, 22);
     CHECK(stand_beside(world, barrel, Side::left));
     run(world, 400, "l");
     CHECK(world.obstacles[barrel].footprint.x == playfield.x);
@@ -965,6 +991,7 @@ int main()
     test_a_locked_door_starts_no_wave_and_takes_no_key_during_it();
     test_a_key_opens_the_item_room_before_the_wave();
     test_crate_and_barrel_move_at_half_the_players_speed();
+    test_everything_movable_has_room_around_it();
     test_walls_and_obstacles_stop_a_crate_but_nothing_else_does();
     test_fixed_obstacles_do_not_move();
     test_the_player_breaks_nothing();

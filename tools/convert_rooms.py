@@ -12,19 +12,51 @@ from pathlib import Path
 LEVELS = (("depths", 7), ("cistern", 9), ("crypt", 9), ("threshold", 10))
 ROOMS = [(level, theme, f"room_{i:02}") for level, (theme, count) in enumerate(LEVELS) for i in range(1, count + 1)]
 
-# Moved against the original, where only 8 px were left beside them: enemies need more, and a part of the room
-# would be out of their reach (spec.md, ROOM-6)
-# In room 07 the barrels, which the original's player pushes away, would shut off the chest (spec.md, CHEST-4)
-MOVED = {("depths", "room_02", "barrel", 116, 30): (116, 22), ("depths", "room_02", "barrel", 184, 138): (184, 146),
-         ("depths", "room_07", "barrel", 248, 26): (240, 26), ("depths", "room_07", "barrel", 276, 42): (276, 50),
-         ("cistern", "room_07", "crate", 216, 138): (216, 134),
-         # It stood right in front of the door
-         ("threshold", "room_03", "chest", 276, 86): (276, 50)}
+# It stood right in front of the door (spec.md, ROOM-6)
+MOVED = {("threshold", "room_03", "chest", 276, 86): (276, 50)}
+MOVABLE = ("crate", "barrel")
+PLAYFIELD = (20, 22, 280, 136)
+# The room left around everything movable: what enemies and a grown player need and 2 px more (spec.md, PUSH-13)
+GAP_X, GAP_Y = 16, 12
+DOORS = [(151, 22, 18, 14), (151, 144, 18, 14), (20, 81, 14, 18), (286, 81, 14, 18)]
+# Where a floor starts, in its first room
+START = (154, 87, 12, 14)
+STEPS = sorted(((x, y) for x in range(-280, 281, 2) for y in range(-136, 137, 2)),
+               key=lambda s: (abs(s[0]) + abs(s[1]), abs(s[1]), s))
 CHEST = (20, 14)
 # The original's start room has none of its own: there the waves of the rooms beside it come in (spec.md, ROOM-1)
 START_ENEMIES = 2
 # How many enemies a wave has here for the original's number: fewer, as the game is harder with the GBA's buttons
 ENEMIES = {2: 2, 3: 2, 4: 2, 5: 3, 6: 3}
+
+
+def nearest(box, others):
+    """The step to the nearest place with room around it, None without one."""
+    x, y, w, h = box
+    left, top, wide, high = PLAYFIELD
+    for dx, dy in STEPS:
+        a, b = x + dx - GAP_X, y + dy - GAP_Y
+        c, d = a + w + 2 * GAP_X, b + h + 2 * GAP_Y
+        if a >= left and b >= top and c <= left + wide and d <= top + high and \
+                all(a >= ox + ow or ox >= c or b >= oy + oh or oy >= d for ox, oy, ow, oh in others):
+            return dx, dy
+    return None
+
+
+def spread(placed, kept):
+    """Moves the crates and barrels apart, always the one with the shortest way first, and leaves out what finds no place."""
+    others = kept + [o[1:5] for o in placed if o[0] not in MOVABLE]
+    left = [i for i, o in enumerate(placed) if o[0] in MOVABLE]
+    while left:
+        steps = {i: step for i in left if (step := nearest(placed[i][1:5], others))}
+        if not steps:
+            break
+        i = min(steps, key=lambda i: abs(steps[i][0]) + abs(steps[i][1]))
+        name, x, y, w, h, over = placed[i]
+        placed[i] = (name, x + steps[i][0], y + steps[i][1], w, h, over)
+        others.append(placed[i][1:5])
+        left.remove(i)
+    return [o for i, o in enumerate(placed) if i not in left]
 
 
 def main():
@@ -47,7 +79,6 @@ def main():
             x, y = map(float, re.search(r"^position = Vector2\(([-\d.]+), ([-\d.]+)\)", node, re.M).groups())
             width, height, over = shapes[name]
             x, y = round(x) // 2, round(y) // 2
-            x, y = MOVED.get((theme, room, name, x, y), (x, y))
             placed.append((name, x, y, width // 2, height // 2, over))
         spawn = re.search(r'^\[node name="ChestSpawn".*?\nposition = Vector2\(([-\d.]+), ([-\d.]+)\)', text, re.M)
         item = '"ItemSpawn"' in text
@@ -56,6 +87,7 @@ def main():
             x, y = (round(float(v)) // 2 for v in spawn.groups())
             x, y = MOVED.get((theme, room, "chest", x, y), (x, y))
             placed.append(("chest", x - CHEST[0] // 2, max(y - CHEST[1] // 2, 22), *CHEST, True))
+        placed = spread(placed, DOORS + [START] * (room == "room_01"))
         count = re.search(r"^enemy_count = (\d+)", text, re.M)
         rooms.append((f"{theme}_{room}", ENEMIES[int(count[1])] if count else START_ENEMIES, placed, item, level))
     rooms.append(("room_boss", 0, [], False, len(LEVELS)))
