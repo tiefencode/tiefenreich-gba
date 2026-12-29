@@ -260,7 +260,7 @@ local lingered, near_x, near_y = 0, 0, 0           -- on a few pixels, also when
 local last_missed, last_events = 0, 0
 -- The worst cases of the acceptance, forced or waited for: a blue wave of three with a mage, four slimelets with a ring, four
 -- ratlings with bags, four spiderlings with web balls, two warriors with piles of bones, the fullest pause
-local FORCED = 1 << 5 | 1 << 7 | 1 << 8 | 1 << 9 | 1 << 10 | 1 << 11 | 1 << 12 | 1 << 13 | 1 << 19 | 1 << 22 | 1 << 23 | 1 << 24 | 1 << 26
+local FORCED = 1 << 5 | 1 << 7 | 1 << 8 | 1 << 9 | 1 << 10 | 1 << 11 | 1 << 12 | 1 << 13 | 1 << 19 | 1 << 22 | 1 << 23 | 1 << 24 | 1 << 26 | 1 << 27
 local real_items, real_visited = 0, {}
 local quick, quick_done, quick_count = 0, {}, 0
 local most_enemies, seen_ring, seen_thrown, burst_at, leapt, pause_frame = 0, false, {}, nil, false, 0
@@ -447,7 +447,16 @@ local function on_frame()
         emu:write8(game + at.stats + at.ignites, 1)
         for i = 0, at.max_enemies - 1 do
             local base = game + at.enemies + i * at.enemy_size
-            if emu:read8(base + at.enemy_state) == 2 and emu:read32(base + at.enemy_burning) > 0 then shot("burning" .. frame % 10 // 5) end
+            if emu:read8(base + at.enemy_state) == 2 then
+                if room % 2 == 0 then
+                    -- Everybody burns and is poisoned for good, elsewhere the items do it
+                    for _, status in ipairs({ base + at.enemy_burning, base + at.enemy_poisoned, game + at.poisoned, game + at.boss_burning, game + at.boss_poisoned }) do
+                        emu:write32(status, 100)
+                        emu:write32(status + 4, 0)
+                    end
+                    if count >= 2 then shot("flashing" .. frame % 60 // 6) end
+                end
+            end
         end
         -- Both friends at once, the eye on its round on the first floor
         emu:write8(game + at.skunk, 1)
@@ -472,7 +481,7 @@ local function on_frame()
         if count > most_enemies then most_enemies = count end
         if int(at.wave_left) == 3 then
             emu:write32(game + at.mage, 2)
-            emu:write8(game + at.colour, 3)
+            emu:write8(game + at.colour, 3 + room % 2)
             emu:write32(game + at.carriers, 7)
         end
         if fights_boss and int(at.boss_hit_points) < 600 then shot("boss") end

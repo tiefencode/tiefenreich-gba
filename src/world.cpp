@@ -473,9 +473,14 @@ namespace
         return enemy.state == EnemyState::entering || enemy.state == EnemyState::chasing;
     }
 
-    void ignite(Status& burning, bool catches, int frames = burn_frames)
+    void inflict(Status& status, bool catches, int frames)
     {
-        burning.left = catches && frames > burning.left ? frames : burning.left;
+        status.left = catches && frames > status.left ? frames : status.left;
+    }
+
+    void ignite(Status& burning, bool catches)
+    {
+        inflict(burning, catches, burn_frames);
     }
 
     // Goes on by a frame, and whether it hurts in this one
@@ -624,6 +629,7 @@ void World::_revive()
 {
     items &= ~bit(Item::ferry_coin);
     player.dead = 0;
+    player.poisoned = {};
     player.half_hearts = stats.half_hearts;
     _enter_first_room();
     _transition = fade_frames;
@@ -787,7 +793,7 @@ void World::enter(int new_room, Side side)
         waiting = true;
         wave_left = layout().enemies;
         _mage = _random.draw(2 * wave_left);
-        _colour = _random.draw(2) ? EnemyColour(1 + _random.draw(3)) : EnemyColour::none;
+        _colour = _random.draw(2) ? EnemyColour(1 + _random.draw(4)) : EnemyColour::none;
         _carriers = 1u << _random.draw(wave_left);
 
         for(int i = 0; i < wave_left; ++i)
@@ -1027,6 +1033,7 @@ void World::step(const Input& input)
         regrowth = 0;
         events |= player.half_hearts < stats.half_hearts ? event_heal : 0u;
         player.half_hearts += player.half_hearts < stats.half_hearts;
+        player.poisoned = {};
     }
 
     if(use)
@@ -1063,6 +1070,7 @@ void World::step(const Input& input)
 
     _step_shots();
     _step_enemy_shots();
+    _step_poison();
     _step_chest();
     _step_pickups();
     _step_doors();
@@ -2135,6 +2143,11 @@ void World::_step_enemy(int index)
         _hurt_enemy(enemy, {}, burn_damage);
     }
 
+    if(fights(enemy) && hurts(enemy.poisoned, poison_beat))
+    {
+        _hurt_enemy(enemy, {}, poison_damage);
+    }
+
     switch(enemy.state)
     {
     case EnemyState::entering:
@@ -2187,7 +2200,10 @@ void World::_step_enemy(int index)
 
     _break_obstacles(enemy);
 
-    if(_touch(body_at(enemy.position, enemy_half_width + 1, enemy_half_height + 1), damage_of(enemy)))
+    const Rect reach = body_at(enemy.position, enemy_half_width + 1, enemy_half_height + 1);
+    inflict(enemy.poisoned, _catches_egg(reach), egg_poison_frames);
+
+    if(_touch(reach, damage_of(enemy), enemy.colour == EnemyColour::green))
     {
         enemy.attack = attack_frames;
     }
@@ -2222,7 +2238,7 @@ void World::_stand_up(Enemy& enemy)
     enemy.colour = _random.draw(100) < blue_again ? EnemyColour::blue : EnemyColour::none;
     enemy.hit_points = zombie_hit_points;
     enemy.knockback = 0;
-    enemy.burning = {};
+    enemy.burning = enemy.poisoned = {};
     enemy.reload = mage_interval;
     enemy.way = {};
 }
@@ -2238,21 +2254,31 @@ void World::_cast(Enemy& enemy)
     {
         enemy.attack = attack_frames;
         enemy.facing = velocity.x < 0 ? Side::left : Side::right;
-        _shoot_enemy(enemy.position, velocity, mage_shot_range, damage_of(enemy));
+        _shoot_enemy(enemy.position, velocity, mage_shot_range, damage_of(enemy), enemy.colour == EnemyColour::green);
     }
 }
 
-// Hurts the player and the standing staffs a body touches
-bool World::_touch(const Rect& body, int damage)
+bool World::_touches_player(const Rect& body) const
 {
-    const bool player_hit = ! player.invulnerable &&
-            overlaps(body, body_at(player.position, player_half_width, player_half_height));
+    return overlaps(body, body_at(player.position, player_half_width, player_half_height));
+}
+
+// Whether a body gets poisoned at the player with the rotten egg
+bool World::_catches_egg(const Rect& body) const
+{
+    return items & bit(Item::rotten_egg) && _touches_player(body);
+}
+
+// Hurts the player and the standing staffs a body touches
+bool World::_touch(const Rect& body, int damage, bool poisons)
+{
+    const bool player_hit = ! player.invulnerable && _touches_player(body);
     bool hit = player_hit;
 
     if(player_hit)
     {
         const Vec middle = { (body.x + body.w / 2) * unit, (body.y + body.h / 2) * unit };
-        _hurt_player(damage, towards(middle, player.position, player_knockback_speed));
+        _hurt_player(damage, towards(middle, player.position, player_knockback_speed), poisons);
     }
 
     for(Staff& staff : staffs)
@@ -2268,7 +2294,7 @@ bool World::_touch(const Rect& body, int damage)
     return hit;
 }
 
-void World::_hurt_player(int damage, const Vec& push)
+void World::_hurt_player(int damage, const Vec& push, bool poisons)
 {
     if(player.invulnerable || player.dead || invincible)
     {
@@ -2278,9 +2304,14 @@ void World::_hurt_player(int damage, const Vec& push)
     player.half_hearts -= damage;
     player.invulnerable = invulnerable_frames;
     player.hurt = hurt_frames;
-    player.knockback = player_knockback_frames;
-    player.knockback_direction = push;
     events |= event_player_hurt;
+    inflict(player.poisoned, poisons, _poison_frames());
+
+    if(push.x || push.y)
+    {
+        player.knockback = player_knockback_frames;
+        player.knockback_direction = push;
+    }
 
     if(player.half_hearts <= 0)
     {
@@ -2291,6 +2322,21 @@ void World::_hurt_player(int damage, const Vec& push)
         {
             shot.alive = false;
         }
+    }
+}
+
+// On the player
+int World::_poison_frames() const
+{
+    return items & bit(Item::ham) ? poison_frames / 2 : poison_frames;
+}
+
+void World::_step_poison()
+{
+    // A beat that is due waits for the end of the invulnerability
+    if(! (player.invulnerable && player.poisoned.beat == poison_beat - 1) && hurts(player.poisoned, poison_beat))
+    {
+        _hurt_player(1, {});
     }
 }
 
@@ -2624,6 +2670,11 @@ void World::_step_boss()
         _hurt_boss(burn_damage);
     }
 
+    if(_boss_on_floor() && hurts(boss.poisoned, poison_beat))
+    {
+        _hurt_boss(poison_damage);
+    }
+
     if(boss.state == BossState::dying)
     {
         if(--boss.timer <= 0)
@@ -2691,7 +2742,9 @@ void World::_step_boss()
 
     if(! boss.height())
     {
-        _touch(body_at(boss.position, boss_half_width + 1, boss_half_height + 1), 1);
+        const Rect reach = body_at(boss.position, boss_half_width + 1, boss_half_height + 1);
+        inflict(boss.poisoned, _catches_egg(reach), egg_poison_frames);
+        _touch(reach, 1);
     }
 }
 
@@ -2794,10 +2847,10 @@ void World::_boss_attack()
     events |= event_boss_shot;
 }
 
-void World::_shoot_enemy(const Vec& from, const Vec& velocity, int range, int damage)
+void World::_shoot_enemy(const Vec& from, const Vec& velocity, int range, int damage, bool poisons)
 {
     const int frames = range / square_root(velocity.x * velocity.x + velocity.y * velocity.y);
-    _add({ true, false, from, velocity, frames, frames, damage });
+    _add({ true, false, from, velocity, frames, frames, damage, false, 0, poisons });
 }
 
 void World::_throw_glob(const Vec& from, const Vec& to)
@@ -2850,10 +2903,10 @@ void World::_shine()
 
     for(Enemy& enemy : enemies)
     {
-        ignite(enemy.burning, fights(enemy) && lit(enemy.position), lantern_linger);
+        inflict(enemy.burning, fights(enemy) && lit(enemy.position), lantern_linger);
     }
 
-    ignite(boss.burning, _boss_on_floor() && lit(boss.position), lantern_linger);
+    inflict(boss.burning, _boss_on_floor() && lit(boss.position), lantern_linger);
 }
 
 Vec World::orbiting() const
@@ -3022,7 +3075,7 @@ void World::_step_enemy_shots()
             }
 
             shot.alive = false;
-            _hurt_player(shot.damage, towards({}, shot.velocity, player_knockback_speed));
+            _hurt_player(shot.damage, towards({}, shot.velocity, player_knockback_speed), shot.poisons);
         }
     }
 }
@@ -3058,6 +3111,8 @@ void World::_step_pickups()
             break;
 
         case PickupKind::item:
+        {
+            const int most = stats.half_hearts;
             items |= bit(pickup.item);
             found = pickup.item;
             found_kind = PickupKind::item;
@@ -3065,10 +3120,12 @@ void World::_step_pickups()
             keys += pickup.item == Item::key_ring ? ring_keys : 0;
             juice_rooms = pickup.item == Item::goblin_juice ? juice_length : juice_rooms;
             _unpacking = pickup.item == Item::package ? 1 + _random.draw(package_most) : _unpacking;
-            player.half_hearts -= stats.half_hearts;
             stats = stats_of(items, books, juice_rooms);
-            player.half_hearts += stats.half_hearts;
+            player.half_hearts += stats.half_hearts - most;
+            player.poisoned = stats.half_hearts > most ? Status() : player.poisoned;
+            inflict(player.poisoned, pickup.item == Item::rotten_egg, _poison_frames());
             break;
+        }
 
         case PickupKind::speed_book:
         case PickupKind::range_book:
@@ -3094,6 +3151,7 @@ void World::_step_pickups()
 
             healed = pickup.kind == PickupKind::heart ? 2 : 1;
             player.half_hearts = limited(player.half_hearts + healed, 0, stats.half_hearts);
+            player.poisoned = {};
             break;
         }
 
@@ -3180,6 +3238,7 @@ void World::_use()
     {
     case PickupKind::herbs:
         player.half_hearts = stats.half_hearts;
+        player.poisoned = {};
         light = light_frames;
         events |= event_heal;
         break;

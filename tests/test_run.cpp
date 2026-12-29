@@ -1865,6 +1865,141 @@ static void test_the_cross_ignites_everybody_in_the_room()
     CHECK(world.boss.burning.left && world.carried == PickupKind::none && (world.events & event_pickup));
 }
 
+// --- poison
+
+static World beside(EnemyColour colour, unsigned items = 0)
+{
+    World world = with(items);
+    world.player.half_hearts = 100;
+    put_enemy(world, EnemyKind::zombie, world.player.position, colour).hit_points = 1000;
+    return world;
+}
+
+static void test_a_green_enemy_poisons_by_touch_and_costs_a_whole_heart_more()
+{
+    for(EnemyColour colour : { EnemyColour::none, EnemyColour::green })
+    {
+        World world = beside(colour);
+        run(world, 1);
+        CHECK(world.player.half_hearts == 99);
+        CHECK((world.player.poisoned.left > 0) == (colour == EnemyColour::green));
+        world.enemies[0].state = EnemyState::none;
+        run(world, poison_beat - 2);
+        CHECK(world.player.half_hearts == 99);
+        run(world, 2 * poison_frames);
+        CHECK(world.player.half_hearts == (colour == EnemyColour::green ? 97 : 99) && ! world.player.poisoned.left);
+    }
+}
+
+static void test_a_green_mages_shot_poisons()
+{
+    for(EnemyColour colour : { EnemyColour::none, EnemyColour::green })
+    {
+        World world = arena();
+        put_enemy(world, EnemyKind::mage, at(160, 90), colour);
+        CHECK(run_until(world, 200, "", [&]{ return world.player.half_hearts < player_half_hearts; }));
+        CHECK((world.player.poisoned.left > 0) == (colour == EnemyColour::green));
+    }
+}
+
+static void test_a_beat_of_poison_waits_for_the_end_of_the_invulnerability_and_pushes_nobody()
+{
+    World world = with(0);
+    world.player.poisoned = { poison_frames, poison_beat - 10 };
+    world.player.invulnerable = invulnerable_frames;
+    const Vec stood = world.player.position;
+    run(world, invulnerable_frames - 1);
+    CHECK(world.player.half_hearts == player_half_hearts);
+    run(world, 2);
+    CHECK(world.player.half_hearts == player_half_hearts - 1 && world.player.invulnerable && ! world.player.knockback);
+    CHECK(world.player.position.x == stood.x && world.player.position.y == stood.y);
+}
+
+static void test_the_player_can_die_of_poison_and_wakes_without_it()
+{
+    World world = with(bit(Item::ferry_coin));
+    world.player.half_hearts = 1;
+    world.player.poisoned = { poison_frames, poison_beat - 1 };
+    run(world, 1);
+    CHECK(world.player.dead);
+    CHECK(run_until(world, 2 * death_frames, "", [&]{ return ! world.player.dead; }));
+    CHECK(! world.player.poisoned.left);
+}
+
+static void test_what_heals_ends_the_poison()
+{
+    World world = with(0);
+    for(PickupKind kind : { PickupKind::half_heart, PickupKind::heart, PickupKind::item, PickupKind::key, PickupKind::herbs })
+    {
+        world.player.half_hearts = 2;
+        world.player.poisoned.left = poison_frames;
+        lay(world, kind, Item::bread);
+        run(world, 1);
+        CHECK((world.player.poisoned.left > 0) == (kind == PickupKind::key || kind == PickupKind::herbs));
+    }
+    run(world, 1, "x");
+    CHECK(! world.player.poisoned.left);
+
+    World growing = with(bit(Item::evergreen));
+    growing.player.half_hearts = 2;
+    growing.player.poisoned.left = poison_frames;
+    growing.regrowth = regrowth_frames - 1;
+    run(growing, 1);
+    CHECK(growing.player.half_hearts == 3 && ! growing.player.poisoned.left);
+}
+
+static void test_the_egg_poisons_the_player_once_and_the_ham_halves_it()
+{
+    for(unsigned items : { 0u, bit(Item::ham) })
+    {
+        World world = with(items);
+        const int before = world.player.half_hearts = world.stats.half_hearts;
+        lay(world, PickupKind::item, Item::rotten_egg);
+        run(world, 2 * poison_frames);
+        CHECK(world.stats.half_hearts == before + 2);
+        CHECK(world.player.half_hearts == before + 2 - (items ? 1 : 2));
+    }
+}
+
+static void test_whoever_touches_the_player_with_the_egg_is_poisoned()
+{
+    for(unsigned items : { 0u, bit(Item::rotten_egg) })
+    {
+        World world = beside(EnemyColour::none, items);
+        World boss = beside(EnemyColour::none, items);
+        boss.enemies[0].state = EnemyState::none;
+        boss.boss.state = BossState::fighting;
+        boss.boss.position = boss.player.position;
+        boss.boss.hit_points = 1000;
+        boss.boss.clock = 1000;
+        run(world, 1);
+        run(boss, 1);
+        CHECK(! world.player.poisoned.left);
+        CHECK((world.enemies[0].poisoned.left > 0) == (items != 0) && (boss.boss.poisoned.left > 0) == (items != 0));
+        world.player.position = at(290, 150);
+        world.enemies[0].position = boss.boss.position = at(40, 40);
+        boss.player.position = at(290, 150);
+        for(int i = 0; i < egg_poison_frames; ++i)
+        {
+            world.enemies[0].position = boss.boss.position = at(40, 40);
+            run(world, 1);
+            run(boss, 1);
+        }
+        CHECK(world.enemies[0].hit_points == 1000 - (items ? 4 * poison_damage : 0) && ! world.enemies[0].poisoned.left);
+        CHECK(boss.boss.hit_points == 1000 - (items ? 4 * poison_damage : 0));
+    }
+}
+
+static void test_the_one_after_a_blue_enemy_is_not_poisoned()
+{
+    World world = arena();
+    Enemy& enemy = put_enemy(world, EnemyKind::zombie, at(260, 140), EnemyColour::blue);
+    enemy.hit_points = poison_damage;
+    enemy.poisoned = { egg_poison_frames, poison_beat - 1 };
+    run(world, dying_frames + 2);
+    CHECK(enemy.state == EnemyState::chasing && ! enemy.poisoned.left);
+}
+
 int main()
 {
     test_the_depths_hold_the_originals_rooms();
@@ -1955,5 +2090,13 @@ int main()
     test_the_lantern_burns_the_boss_only_on_the_floor();
     test_friends_do_not_ignite();
     test_the_cross_ignites_everybody_in_the_room();
+    test_a_green_enemy_poisons_by_touch_and_costs_a_whole_heart_more();
+    test_a_green_mages_shot_poisons();
+    test_a_beat_of_poison_waits_for_the_end_of_the_invulnerability_and_pushes_nobody();
+    test_the_player_can_die_of_poison_and_wakes_without_it();
+    test_what_heals_ends_the_poison();
+    test_the_egg_poisons_the_player_once_and_the_ham_halves_it();
+    test_whoever_touches_the_player_with_the_egg_is_poisoned();
+    test_the_one_after_a_blue_enemy_is_not_poisoned();
     return report();
 }

@@ -32,9 +32,11 @@ enum class Item : unsigned char
     skunk,
     fire_beetle,
     lantern,
+    rotten_egg,
+    ham,
 };
 
-constexpr int item_count = int(Item::lantern) + 1;
+constexpr int item_count = int(Item::ham) + 1;
 
 // What the items found in a run make of the player and the staffs
 struct Stats

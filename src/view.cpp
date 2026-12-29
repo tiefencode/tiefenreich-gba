@@ -112,6 +112,8 @@
 #include "bn_sprite_items_item_skunk.h"
 #include "bn_sprite_items_item_fire_beetle.h"
 #include "bn_sprite_items_item_lantern.h"
+#include "bn_sprite_items_item_rotten_egg.h"
+#include "bn_sprite_items_item_ham.h"
 #include "bn_sprite_items_lantern_spot.h"
 #include "bn_sprite_items_item_cross.h"
 #include "bn_sprite_items_eye.h"
@@ -181,6 +183,7 @@
 #include "bn_sprite_items_warrior.h"
 #include "bn_sprite_items_zombie.h"
 #include "bn_sprite_palette_items_enemy_blue.h"
+#include "bn_sprite_palette_items_enemy_green.h"
 #include "bn_sprite_palette_items_enemy_red.h"
 #include "bn_sprite_palette_items_enemy_yellow.h"
 
@@ -232,10 +235,25 @@ namespace
     };
     constexpr bn::sprite_palette_item burning_palette(burning_colors, bn::bpp_mode::BPP_4);
 
-    // Six times a second, as in the original
-    [[nodiscard]] bool flares(const game::Status& burning, int clock)
+    constexpr bn::color poisoned_colors[16] = {
+        bn::color(), bn::color(0, 4, 0), bn::color(0, 7, 1), bn::color(1, 9, 1), bn::color(1, 11, 2), bn::color(2, 13, 2),
+        bn::color(2, 15, 2), bn::color(3, 17, 3), bn::color(4, 19, 3), bn::color(5, 21, 4), bn::color(7, 23, 5),
+        bn::color(9, 25, 6), bn::color(12, 27, 8), bn::color(15, 29, 10), bn::color(18, 30, 13), bn::color(23, 31, 17)
+    };
+    constexpr bn::sprite_palette_item poisoned_palette(poisoned_colors, bn::bpp_mode::BPP_4);
+
+    // The colour a figure flashes in, if any: green once a second, red up to six times as in the original. They take
+    // turns with a frame between them, as there is room for one palette only
+    [[nodiscard]] const bn::sprite_palette_item* flashing(const game::Status& burning, const game::Status& poisoned, int clock)
     {
-        return burning.left && clock % 10 < 5;
+        const int now = clock % 60;
+
+        if(now >= 46 && now < 59)
+        {
+            return poisoned.left ? &poisoned_palette : nullptr;
+        }
+
+        return burning.left && now < 45 && now % 10 < 5 ? &burning_palette : nullptr;
     }
 
     // The font uses two colours, its letters and their shade
@@ -336,6 +354,10 @@ namespace
           { "Treffer setzen Gegner in Brand", "Hits set enemies on fire" } },
         { bn::sprite_items::item_lantern, { "Höllenlaterne", "Hell Lantern" },
           { "Ihr Licht setzt Gegner in Brand", "Its light sets enemies on fire" } },
+        { bn::sprite_items::item_rotten_egg, { "Faules Ei", "Rotten Egg" },
+          { "Wer dich berührt, wird vergiftet", "Whoever touches you is poisoned" } },
+        { bn::sprite_items::item_ham, { "Magischer Schinken", "Magic Ham" },
+          { "Vergiftungen dauern kürzer", "Poison wears off sooner" } },
         { bn::sprite_items::item_speed_book, { "Zauberbuch: Kunst des Laufens", "Spellbook: The Art of Running" },
           { "R: Etwas schneller", "R: A bit faster" } },
         { bn::sprite_items::item_range_book, { "Zauberbuch: Auf Distanz schießen", "Spellbook: Shooting from Afar" },
@@ -495,9 +517,11 @@ namespace
 
     [[nodiscard]] const bn::sprite_palette_item& palette_of(const game::Enemy& enemy, int clock)
     {
-        if(! enemy.flash && enemy.state != game::EnemyState::dying && flares(enemy.burning, clock))
+        const bn::sprite_palette_item* colour = flashing(enemy.burning, enemy.poisoned, clock);
+
+        if(colour && ! enemy.flash && enemy.state != game::EnemyState::dying)
         {
-            return burning_palette;
+            return *colour;
         }
 
         switch(enemy.flash ? game::EnemyColour::none : enemy.colour)
@@ -508,6 +532,8 @@ namespace
             return bn::sprite_palette_items::enemy_red;
         case game::EnemyColour::blue:
             return bn::sprite_palette_items::enemy_blue;
+        case game::EnemyColour::green:
+            return bn::sprite_palette_items::enemy_green;
         default:
             return enemy.flash ? white_palette : item_of(enemy.kind, false).palette_item();
         }
@@ -1556,7 +1582,8 @@ void View::_draw_player(const game::World& world)
     const bn::sprite_item& item = flooded ? (armed ? bn::sprite_items::player_wet : bn::sprite_items::player_sword_wet) :
                                             (armed ? bn::sprite_items::player : bn::sprite_items::player_sword);
     show_frame(stage.player, item, player_frame(player, armed, _clock));
-    stage.player.set_palette(item.palette_item());
+    const bn::sprite_palette_item* colour = flashing({}, player.poisoned, _clock);
+    stage.player.set_palette(colour && ! player.dead && ! _in_well && ! _in_courtyard ? *colour : item.palette_item());
     stage.player.set_horizontal_flip(! player.dead && ! player.hurt && player.facing == game::Side::left);
     stage.player.set_z_order(depth_order(player.position, game::player_half_height));
     stage.player.set_visible(player.dead || player.hurt || (player.invulnerable / 6) % 2 == 0);
@@ -1736,8 +1763,9 @@ void View::_draw_boss(const game::World& world)
         stage.boss.set_position(screen(boss.position, 25 + boss.height()));
         const bn::sprite_item& look = level_looks[world.level].boss;
         show_frame(stage.boss, look, boss_frame(boss, _clock));
-        const bool flaring = boss.state == game::BossState::fighting && flares(boss.burning, _clock);
-        stage.boss.set_palette(boss.flash ? white_palette : flaring ? burning_palette : look.palette_item());
+        const bn::sprite_palette_item* colour = flashing(boss.burning, boss.poisoned, _clock);
+        stage.boss.set_palette(boss.flash ? white_palette : colour && boss.state == game::BossState::fighting ? *colour :
+                                                            look.palette_item());
         stage.boss.set_horizontal_flip(boss.faces_left);
         stage.boss.set_z_order(depth_order(boss.position, game::boss_half_height));
         stage.boss_shadow.set_position(screen(boss.position, -1));

@@ -635,7 +635,7 @@ static void test_an_enemy_right_at_the_player_can_be_shot()
 struct Wave
 {
     int kinds[4] = {};
-    int colours[4] = {};
+    int colours[5] = {};
 };
 
 static Wave wave_of(unsigned seed, int layout = 3)
@@ -677,17 +677,17 @@ static void test_waves_mix_zombies_and_warriors_with_one_mage_at_most()
 static void test_half_of_the_waves_wear_one_colour()
 {
     int coloured = 0;
-    int waves[4] = {};
+    int waves[5] = {};
     for(unsigned seed = 1; seed <= 200; ++seed)
     {
         const Wave wave = wave_of(seed);
         int colours = 0;
-        for(int i = 1; i < 4; ++i) { colours += wave.colours[i] > 0; waves[i] += wave.colours[i] > 0; }
+        for(int i = 1; i < 5; ++i) { colours += wave.colours[i] > 0; waves[i] += wave.colours[i] > 0; }
         CHECK(colours <= 1);
         coloured += colours;
     }
     CHECK(coloured > 75 && coloured < 125);
-    for(int i = 1; i < 4; ++i) CHECK(waves[i] > 15);
+    for(int i = 1; i < 5; ++i) CHECK(waves[i] > 12);
     // Also in a wave of two, where a colour without anyone to wear it would show
     CHECK(room_layouts[1].enemies == 2);
     int plain = 0;

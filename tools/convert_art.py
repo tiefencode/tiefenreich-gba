@@ -915,7 +915,7 @@ def main():
     # The water keeps its colour on them
     dry = {min(palette, key=lambda c: distance(p, c)) for figure in figures.values() for p in histogram(p for f in figure for row in f for p in row)}
     water = set(palette) - dry
-    for name, tint in (("yellow", (1, 0.9, 0.25)), ("red", (0.85, 0.2, 0.2)), ("blue", (0.45, 0.6, 1))):
+    for name, tint in (("yellow", (1, 0.9, 0.25)), ("red", (0.85, 0.2, 0.2)), ("blue", (0.45, 0.6, 1)), ("green", (0.4, 0.9, 0.3))):
         write_palette(f"enemy_{name}", [colour if colour in water else tuple(round(v * t) for v, t in zip(colour, tint)) for colour in palette])
 
     boss = boss_sheet(read_png(assets / "bosses/slime_boss.png"), (".KK.", "KKWK", "KRRK", "KRRK", ".KK."), -2, -1,
@@ -1065,13 +1065,14 @@ def main():
              "frog": "inflated_frog", "package": "package", "goblin_juice": "mate", "ferry_coin": "coin_ferryman", "key_ring": "keys",
              "evil_spell": "evil_spell", "eel": "wavy_eel", "evergreen": "evergreen_heart", "map": "map", "ring": "ring_moon",
              "eye": "eye", "skunk": "skunk", "fire_beetle": "fire_beetle",
-             "lantern": "lantern"}
+             "lantern": "lantern", "rotten_egg": "bad_egg", "ham": "ham"}
     pictures = {name: halve_figure(read_png(assets / f"items/{file}.png")) for name, file in items.items()}
     pictures["eye"] = halve_figure(red_iris(read_png(assets / "items/eye.png")))
     # The pause shows all items at once, and their palettes nearly fill the hardware's 16
     alike = [("box", "music_box", "package", "goblin_juice", "key_ring"), ("chestnut", "ferry_coin", "frog", "evil_spell"),
              ("feather", "eel"), ("ball", "fire_beetle"), ("stew", "evergreen"), ("snake", "map"), ("arrow", "ring"),
-             ("sneakers", "eye"), ("needle", "skunk"), ("bread", "lantern")]
+             ("sneakers", "eye"), ("needle", "skunk"), ("bread", "lantern"),
+             ("dried_meat", "rotten_egg"), ("bean", "ham")]
     palettes = {name: shared_palette([[pictures[other] for other in group]]) for group in alike for name in group}
     for name, picture in pictures.items():
         write_sprite(f"item_{name}", [picture], (16, 16), palettes.get(name))

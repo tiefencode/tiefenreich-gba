@@ -74,6 +74,10 @@ constexpr int flash_frames = 6;
 constexpr int burn_frames = 270;
 constexpr int burn_beat = 90;
 constexpr int burn_damage = 14;                    // 3.375 in the original
+constexpr int poison_beat = 180;
+constexpr int poison_damage = 28;
+constexpr int poison_frames = 360;                // on the player
+constexpr int egg_poison_frames = 720;            // on whoever touches the player
 constexpr int lantern_reach = 40;                 // px from the player to the middle of its spot
 constexpr int lantern_radius = 32;
 constexpr int lantern_linger = 30;                 // frames of burning outside the spot
@@ -220,6 +224,13 @@ enum Event : unsigned
     event_obstacle_breaks = 1u << 31
 };
 
+// Burning or poison, which hurts at a fixed beat
+struct Status
+{
+    int left;                                      // frames
+    int beat;                                      // frames since it last hurt
+};
+
 struct Player
 {
     Vec position;                                  // centre of the footprint
@@ -227,6 +238,7 @@ struct Player
     int half_hearts;
     int invulnerable;
     int hurt;
+    Status poisoned;
     int since_shot;
     int since_swing;
     int dead;                                      // frames since death, 0 while alive
@@ -288,11 +300,13 @@ struct EnemyShot
     int damage = 1;                                // in half hearts
     bool falls = false;                            // from above: a bag bursts at once, a pile of bones lies until something sets it off
     int warded = 0;                                // frames for which it still goes out at the ring, harmless
+    bool poisons = false;
 };
 
 enum class EnemyKind : unsigned char { zombie, warrior, mage, slimelet, ratling, spiderling };
-// Yellow is fast, red hits hard, another one stands up after blue
-enum class EnemyColour : unsigned char { none, yellow, red, blue };
+// Yellow is fast, red hits hard, another one stands up after blue, green poisons
+enum class EnemyColour : unsigned char { none, yellow, red, blue, green };
+
 // Summoned by a boss
 [[nodiscard]] constexpr bool is_helper(EnemyKind kind)
 {
@@ -300,13 +314,6 @@ enum class EnemyColour : unsigned char { none, yellow, red, blue };
 }
 
 enum class EnemyState : unsigned char { none, entering, chasing, dying };
-
-// Burning, which hurts at a fixed beat
-struct Status
-{
-    int left;                                      // frames
-    int beat;                                      // frames since it last hurt
-};
 
 struct Enemy
 {
@@ -322,6 +329,7 @@ struct Enemy
     int timer;
     int flash;
     Status burning;
+    Status poisoned;
     int knockback;
     Vec knockback_direction;
     int attack;
@@ -401,6 +409,7 @@ struct Boss
     int timer;
     int flash;
     Status burning;
+    Status poisoned;
     bool faces_left;
 
     [[nodiscard]] int height() const;              // px above the floor, in a leap
@@ -582,15 +591,19 @@ private:
     [[nodiscard]] bool _strikes(const Rect& hurtbox) const;
     void _hurt_enemy(Enemy& enemy, const Vec& push, int damage);
     void _hurt_boss(int damage);
-    GAME_FAST void _shoot_enemy(const Vec& from, const Vec& velocity, int range, int damage = 1);
+    GAME_FAST void _shoot_enemy(const Vec& from, const Vec& velocity, int range, int damage = 1, bool poisons = false);
     void _throw_glob(const Vec& from, const Vec& to);
     void _add(const EnemyShot& added);
     void _spawn(EnemyKind kind, const Vec& position, EnemyColour colour = EnemyColour::none);
     void _cast(Enemy& enemy);
     void _stand_up(Enemy& enemy);
-    void _hurt_player(int damage, const Vec& push);
+    void _hurt_player(int damage, const Vec& push, bool poisons = false);
+    [[nodiscard]] int _poison_frames() const;
+    void _step_poison();
     void _hurt_staff(Staff& staff, int damage);
-    bool _touch(const Rect& body, int damage);
+    [[nodiscard]] bool _touches_player(const Rect& body) const;
+    [[nodiscard]] bool _catches_egg(const Rect& body) const;
+    bool _touch(const Rect& body, int damage, bool poisons = false);
     void _check_cleared();
     void _update_field(Field& field, const Vec& goal, bool staff = false);
     GAME_FAST void _search(Field& field, int goal_cell, bool first);

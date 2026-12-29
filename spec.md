@@ -289,8 +289,8 @@ it. Built in three parts, each playable and accepted on its own:
   enemies' ways are known.
 
 Left out on purpose: Luck, Madness, coins, consumables and rusty or white
-chests of the original; green, purple and black enemies, which need status
-effects; enemy sizes.
+chests of the original; purple and black enemies, which need status
+effects (green ones came with stage 5); enemy sizes.
 
 ### 2a: Random floor
 
@@ -830,17 +830,17 @@ and any other effect beside the flashing.
   full and never adds up.
 - **STATUS-2** WHILE an enemy or boss burns, it shall flash red quickly; WHILE
   poisoned, a figure shall flash green slowly. The whole figure takes the one
-  colour for a moment, in its light and dark shades. Red and green never show in
-  the same frame, so both together need one sprite palette.
+  colour for a moment, in its light and dark shades. Red and green take turns within each second,
+  green for a fifth of it, so both together need one sprite palette.
 - **STATUS-3** The damage of a beat shall push nobody. An enemy or boss can die
   of it as of a shot. WHILE a boss is in the air it still flashes, but its burning
   waits, as no shot hurts it there. The original's boss burns on and dies as it
   lands.
 - **STATUS-4** WHILE the player is poisoned, each beat shall cost half a heart,
   make the player invulnerable as a hit does, and can kill. A beat that falls
-  into invulnerability waits until that ends.
-- **STATUS-5** Poison shall stay with the player through doors. Picking up a
-  heart or half heart ends it, as in the original.
+  into invulnerability waits until that ends. In the well the poison rests.
+- **STATUS-5** Poison shall stay with the player through doors. Whatever heals
+  or adds a heart ends it, as in the original.
 - **STATUS-6** Staffs shall be neither poisoned nor burnt.
 
 ### 5b: Green enemies
