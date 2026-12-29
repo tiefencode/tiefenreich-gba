@@ -67,6 +67,7 @@ private:
         int drop_age = 0;                          // frames since it began to fall, below 0 until the next one
         int named = -1;                            // the item or floor whose text shows
         bool effect_due = false;                   // the item's second line, a frame later
+        int waited = 0;                            // frames a text has been put off
         int counts = -1;                           // the keys, hearts and one-use item that show
         bn::vector<bn::sprite_ptr, 24> name;
         bn::vector<bn::sprite_ptr, 2> keys;

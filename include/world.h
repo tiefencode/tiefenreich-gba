@@ -80,6 +80,8 @@ constexpr int boss_dying_frames = 60;
 constexpr int boss_shot_speed = 341;
 constexpr int boss_shot_range = 160 * unit;
 constexpr int boss_glob_count = 5;
+constexpr int glob_drops = 6;                      // shots of whatever bursts
+constexpr int ring_shots = 16;
 constexpr int rat_hit_points = 1050;
 constexpr int rat_speed = 160;                     // 235 would be the original's 110 px/s
 constexpr int rat_run_min = 120;                   // it runs so long before it stands and attacks
@@ -96,6 +98,7 @@ constexpr int troll_ball_count = 2;
 constexpr int fall_count = 3;                      // bags or piles of bones at once
 constexpr int fall_frames = 54;
 constexpr int fall_interval = 24;                  // from one to the next that falls
+constexpr int fall_distance = 40;                  // at least, from the player
 constexpr int pile_reach = 28;                     // the player sets it off
 constexpr int pile_stay_frames = 15 * 60;
 // The parts of the spider's leap: it crouches, its shadow follows, the shadow holds still, it falls and lands
@@ -463,7 +466,7 @@ private:
 
     [[nodiscard]] int _pause(EnemyKind kind);
     [[nodiscard]] int _boss_pause();
-    [[nodiscard]] bool _sets_off(const EnemyShot& pile) const;
+    [[nodiscard]] bool _sets_off(const EnemyShot& pile);
     void _track_direction(Side direction, bool held);
     void _step_transition();
     void _leave_well();
