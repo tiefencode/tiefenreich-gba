@@ -595,12 +595,12 @@ SMALL_EYE = ["...ooo...",
              "...ooo..."]
 LARGE_EYE = ["...oooo...",
              "..oWWWWo..",
-             ".oWWWWWPo.",
-             "oWWWLrWWPo",
-             "oWWLkkrWPo",
-             "oWWrkkdWPo",
-             "oWWWrdWPPo",
-             ".oWWWWPPo.",
+             ".oWWddWPo.",
+             "oWWLLrrWPo",
+             "oWdLkkrdPo",
+             "oWdrkkrdPo",
+             "oWWrrrrWPo",
+             ".oWWddPPo.",
              "..oPPPMo..",
              "...oooo..."]
 
