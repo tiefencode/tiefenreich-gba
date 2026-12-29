@@ -1327,12 +1327,13 @@ void View::_draw_wader(const game::World& world)
     _wader->set_z_order(_stage->player.z_order());
     _wader->set_visible(true);
     _stage->player_shadow.set_visible(! wet);
+    _stage->player_shadow.set_bg_priority(wading_priority);
     _stage->slash.set_bg_priority(wading_priority);
 }
 
 void View::_move_water()
 {
-    // The light wanders through the first colours, the last ones are the still water and its edge
+    // The light wanders through the first colours, the last one is the still water
     constexpr int steps = 13;
     constexpr int step_frames = 8;
 
@@ -1364,7 +1365,8 @@ void View::_wave_water()
 
     for(int i = 0; i < lines; ++i)
     {
-        const int shifted = x + shifts[((y + i) / 4 + _clock / 6) % 16];
+        const int line = (i + 1) % lines;          // copied after line i, the last ones before the first line
+        const int shifted = x + shifts[((y + line) / 4 + _clock / 6) % 16];
         table[i * values] = uint16_t(shifted);
         table[i * values + 1] = uint16_t(y);
         table[i * values + 2] = uint16_t(shifted);
