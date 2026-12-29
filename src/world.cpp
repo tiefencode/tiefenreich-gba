@@ -20,6 +20,8 @@ namespace
     constexpr int staff_offset = 6;
     constexpr int staff_lift = 15;
     constexpr int shot_half = 2;
+    constexpr int circle_growth = unit / 4;         // px per frame, as a shot comes or goes
+    constexpr int seek_slope = 57;                 // a degree per frame, as in the original
     constexpr int diagonal = 181;                  // unit / sqrt(2)
     constexpr int glob_speed = 384;
     constexpr int glob_min_frames = 30;
@@ -50,7 +52,6 @@ namespace
     constexpr int package_heart = 91;
     constexpr int carrier = 60;                    // of a wave's colour
 
-    constexpr unsigned every_item = (1u << item_count) - 1;
     constexpr unsigned char unreachable = 255;
 
     constexpr short quarter_sine[] = { 0, 25, 50, 74, 98, 121, 142, 162, 181, 198, 213, 226, 237, 245, 251, 255, 256 };
@@ -743,6 +744,11 @@ void World::enter(int new_room, Side side)
         shot = Shot();
     }
 
+    for(Shards& broken : shards)
+    {
+        broken = Shards();
+    }
+
     for(EnemyShot& shot : enemy_shots)
     {
         shot = EnemyShot();
@@ -1000,6 +1006,11 @@ void World::step(const Input& input)
     for(Standing& obstacle : obstacles)
     {
         obstacle.breaking -= obstacle.breaking > 0;
+    }
+
+    for(Shards& broken : shards)
+    {
+        broken.left -= broken.left > 0;
     }
 
     if(player.dead)
@@ -1422,10 +1433,20 @@ void World::_step_player(const Input& input)
     if(shooting && armed && player.since_shot >= stats.fire_interval)
     {
         const Vec direction = outwards(player.facing);
-        const Vec velocity = { direction.x * shot_speed, direction.y * shot_speed };
-        _shoot(player.position, velocity, 0);
-        _throw_bag(velocity);
-        player.since_shot = 0;
+        int circling = stats.circles ? 0 : -1;
+
+        for(const Shot& shot : shots)
+        {
+            circling += stats.circles && shot.alive && shot.circles;
+        }
+
+        if(circling < max_circling)
+        {
+            const Vec velocity = { direction.x * shot_speed, direction.y * shot_speed };
+            _shoot(player.position, velocity, 0, circling);
+            _throw_bag(velocity);
+            player.since_shot = 0;
+        }
     }
 }
 
@@ -1491,7 +1512,7 @@ void World::_step_staffs(const Input& input)
 
         if(staff.since_shot >= interval && _nearest_enemy(staff.position, target))
         {
-            _shoot(staff.position, towards(staff.position, target, shot_speed), staff_lift);
+            _shoot(staff.position, towards(staff.position, target, shot_speed), staff_lift, -1);
             _throw_bag(towards(player.position, target, shot_speed));
             staff.since_shot = 0;
         }
@@ -1551,8 +1572,9 @@ bool World::_nearest_enemy(const Vec& from, Vec& position) const
     return nearest < far_away;
 }
 
-void World::_shoot(const Vec& from, const Vec& velocity, int lift)
+void World::_shoot(const Vec& from, const Vec& velocity, int lift, int circling)
 {
+    const bool circles = circling >= 0;
     int left = stats.fans ? 3 : 1;
     events |= event_shot;
 
@@ -1561,14 +1583,26 @@ void World::_shoot(const Vec& from, const Vec& velocity, int lift)
         if(! shot.alive && left)
         {
             --left;
+
+            if(circles && circling++ >= max_circling)
+            {
+                return;
+            }
+
             const bool harder = stats.hits_harder && ! _random.draw(harder_chance);
             shot = Shot();
             shot.alive = true;
             shot.position = from;
             shot.velocity = stats.fans ? turned(velocity, (left - 1) * fan_angle) : velocity;
             shot.lift = lift;
-            shot.damage = harder ? harder_factor * stats.damage : stats.damage;
+            shot.damage = (harder ? harder_factor : 1) * (stats.barrels ? barrel_damage : 1) * stats.damage;
             shot.harder = harder;
+            shot.barrel = stats.barrels;
+            shot.target = -1;
+            shot.circles = circles;
+            // Up is three quarters of a turn, and the others follow
+            shot.angle = (int(player.facing) + 3) % 4 * (full_turn / 4) + (stats.fans ? (left - 1) * fan_angle : 0) -
+                    circle_turn / unit;
         }
     }
 }
@@ -1639,6 +1673,7 @@ void World::_step_bag()
             shot.velocity = turned({ shot_speed, 0 }, turn + left * full_turn / glob_drops);
             shot.damage = bag_damage;
             shot.poisons = true;
+            shot.target = -1;
             shot.hit = hit;
             shot.hit_boss = hit_boss;
         }
@@ -1653,13 +1688,154 @@ bool World::_stops_shot(const Vec& position) const
             hits_obstacle(obstacles, layout().obstacle_count, body_at(position, shot_half, shot_half), true);
 }
 
-void World::_step_shots()
+// Holds the shots around the player and lets them go outwards. The circle turns by the golden ratio between two shots,
+// so each new one finds a place of its own
+void World::_step_circle()
 {
+    int count = 0;
+
+    for(const Shot& shot : shots)
+    {
+        count += shot.alive && shot.circles;
+    }
+
+    if(! count)
+    {
+        circle_radius = circle_start * unit;
+        return;
+    }
+
+    constexpr int fastest = 6554;                  // one and a half turns per second
+    int share = 1000 + 1618;
+
+    while(full_turn * 1000 / share * unit / stats.fire_interval > fastest)
+    {
+        share += 1000;
+    }
+
+    circle_turn = (circle_turn + full_turn * 1000 / share * unit / stats.fire_interval) % (full_turn * unit);
+    const int radius = (circle_start + circle_step * (count - 1)) * unit;
+    circle_radius += limited(radius - circle_radius, -circle_growth, circle_growth);
+    const bool held = player.shooting && armed() && stats.circles;
+
     for(Shot& shot : shots)
     {
+        if(shot.alive && shot.circles)
+        {
+            const int angle = shot.angle + circle_turn / unit;
+            const Vec out = { sine(angle + full_turn / 4), sine(angle) };
+            constexpr int margin = shot_half + 1;
+            shot.position = { limited(player.position.x + out.x * circle_radius / unit, (playfield.x + margin) * unit,
+                                      (playfield.x + playfield.w - margin) * unit),
+                              limited(player.position.y + out.y * circle_radius / unit, (playfield.y + margin) * unit,
+                                      (playfield.y + playfield.h - margin) * unit) };
+            shot.velocity = { out.x * shot_speed / unit, out.y * shot_speed / unit };
+            shot.circles = held;
+        }
+    }
+}
+
+// Turns a shot by up to a degree towards the nearest one ahead of it that it has not hit yet
+void World::_seek(Shot& shot, int index)
+{
+    if((_frame + index) % seek_beat == 0)
+    {
+        int nearest = far_away;
+        shot.target = -1;
+
+        for(int i = 0; i <= max_enemies; ++i)
+        {
+            const bool hit = i == max_enemies ? shot.hit_boss : (shot.hit >> i & 1) != 0;
+
+            if(hit || ! _can_reach(i))
+            {
+                continue;
+            }
+
+            const Vec& place = i == max_enemies ? boss.position : enemies[i].position;
+            const int distance = distance_squared(shot.position, place);
+            const int ahead = (place.x - shot.position.x) / unit * shot.velocity.x +
+                    (place.y - shot.position.y) / unit * shot.velocity.y;
+
+            if(distance < nearest && ahead > 0)
+            {
+                nearest = distance;
+                shot.target = i;
+            }
+        }
+    }
+
+    const bool hit = shot.target == max_enemies ? shot.hit_boss : shot.target >= 0 && (shot.hit >> shot.target & 1);
+
+    if(hit || ! _can_reach(shot.target))
+    {
+        shot.target = -1;
+        return;
+    }
+
+    const Vec& goal = shot.target == max_enemies ? boss.position : enemies[shot.target].position;
+    const Vec way = { (goal.x - shot.position.x) / 16, (goal.y - shot.position.y) / 16 };
+    const int ahead = way.x * shot.velocity.x + way.y * shot.velocity.y;
+    const int aside = way.y * shot.velocity.x - way.x * shot.velocity.y;
+
+    if(ahead <= 0)
+    {
+        shot.target = -1;
+    }
+    else if(absolute(aside) <= ahead / seek_slope)
+    {
+        shot.velocity = towards(shot.position, goal, shot_speed);
+    }
+    else
+    {
+        const int side = aside > 0 ? 64 : -64;
+        shot.velocity = towards({}, { shot.velocity.x * 64 - shot.velocity.y * side / seek_slope,
+                                      shot.velocity.y * 64 + shot.velocity.x * side / seek_slope }, shot_speed);
+    }
+}
+
+// A barrel breaks, and its pieces take the place of those that have flown the longest
+void World::_end(Shot& shot)
+{
+    shot.alive = false;
+    events |= event_impact;
+
+    if(shot.barrel)
+    {
+        Shards* oldest = shards;
+
+        for(Shards& broken : shards)
+        {
+            oldest = broken.left < oldest->left ? &broken : oldest;
+        }
+
+        *oldest = { shot.position, breaking_frames };
+        events |= event_obstacle_breaks;
+    }
+}
+
+void World::_step_shots()
+{
+    _step_circle();
+
+    for(int index = 0; index < max_shots; ++index)
+    {
+        Shot& shot = shots[index];
+
         if(! shot.alive)
         {
             continue;
+        }
+
+        if(shot.circles)
+        {
+            _strike(shot);
+            continue;
+        }
+
+        if(stats.seeks)
+        {
+            _seek(shot, index);
         }
 
         Vec step = shot.velocity;
@@ -1715,37 +1891,50 @@ void World::_step_shots()
 
         if(shot.travelled >= stats.range || _stops_shot(shot.position))
         {
-            shot.alive = false;
-            events |= event_impact;
+            _end(shot);
             continue;
         }
 
-        // Half as large again for each, as in the original
-        const int half = shot_half * (shot.harder ? 3 : 2) * (stats.swells ? 3 : 2) / 4;
-        const Rect orb = orb_at(shot.position, half);
+        _strike(shot);
+    }
+}
 
-        for(int i = 0; i < max_enemies && shot.alive; ++i)
+// Whom the shot touches
+void World::_strike(Shot& shot)
+{
+    // Half as large again for each, as in the original
+    const int half = shot_half * (shot.harder ? 3 : 2) * (stats.swells ? 3 : 2) * (shot.barrel ? 3 : 2) / 8;
+    const Rect orb = orb_at(shot.position, half);
+
+    for(int i = 0; i < max_enemies && shot.alive; ++i)
+    {
+        if(hits(orb, enemies[i]) && ! (shot.hit & (1u << i)))
         {
-            if(hits(orb, enemies[i]) && ! (shot.hit & (1u << i)))
+            shot.hit |= 1u << i;
+            events |= event_impact;
+            _hurt_enemy(enemies[i], { shot.velocity.x * knockback_speed / shot_speed,
+                                      shot.velocity.y * knockback_speed / shot_speed }, shot.damage);
+            ignite(enemies[i].burning, stats.ignites);
+            inflict(enemies[i].poisoned, shot.poisons, bag_poison_frames);
+
+            if(! stats.pierces)
             {
-                shot.hit |= 1u << i;
-                shot.alive = stats.pierces;
-                events |= event_impact;
-                _hurt_enemy(enemies[i], { shot.velocity.x * knockback_speed / shot_speed,
-                                          shot.velocity.y * knockback_speed / shot_speed }, shot.damage);
-                ignite(enemies[i].burning, stats.ignites);
-                inflict(enemies[i].poisoned, shot.poisons, bag_poison_frames);
+                _end(shot);
             }
         }
+    }
 
-        if(shot.alive && ! shot.hit_boss && _boss_on_floor() && overlaps(orb, hurtbox_of(boss)))
+    if(shot.alive && ! shot.hit_boss && _boss_on_floor() && overlaps(orb, hurtbox_of(boss)))
+    {
+        shot.hit_boss = true;
+        events |= event_impact;
+        _hurt_boss(shot.damage);
+        ignite(boss.burning, stats.ignites);
+        inflict(boss.poisoned, shot.poisons, bag_poison_frames);
+
+        if(! stats.pierces)
         {
-            shot.hit_boss = true;
-            shot.alive = stats.pierces;
-            events |= event_impact;
-            _hurt_boss(shot.damage);
-            ignite(boss.burning, stats.ignites);
-            inflict(boss.poisoned, shot.poisons, bag_poison_frames);
+            _end(shot);
         }
     }
 }

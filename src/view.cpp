@@ -118,6 +118,10 @@
 #include "bn_sprite_items_item_plague_bag.h"
 #include "bn_sprite_items_plague_bag.h"
 #include "bn_sprite_items_lantern_mask.h"
+#include "bn_sprite_items_item_wine_barrel.h"
+#include "bn_sprite_items_item_wasp_nest.h"
+#include "bn_sprite_items_item_dartboard.h"
+#include "bn_sprite_items_wine_barrel.h"
 #include "bn_sprite_items_item_cross.h"
 #include "bn_sprite_items_eye.h"
 #include "bn_sprite_items_eye_flying.h"
@@ -355,6 +359,12 @@ namespace
           { "Stinki kämpft manchmal mit", "Stinky sometimes joins the fight" } },
         { bn::sprite_items::item_fire_beetle, { "Glutkäfer", "Ember Beetle" },
           { "Treffer setzen Gegner in Brand", "Hits set enemies on fire" } },
+        { bn::sprite_items::item_wine_barrel, { "Weinfass", "Wine Barrel" },
+          { "Wirft schwere Fässer", "Throws heavy barrels" } },
+        { bn::sprite_items::item_wasp_nest, { "Wespennest", "Wasps' Nest" },
+          { "Schüsse kreisen um dich", "Shots circle around you" } },
+        { bn::sprite_items::item_dartboard, { "Dartscheibe", "Dartboard" },
+          { "Schüsse suchen sich Gegner", "Shots seek out enemies" } },
         { bn::sprite_items::item_lantern, { "Höllenlaterne", "Hell Lantern" },
           { "Wer dir nahe kommt, brennt", "Burns whoever comes near" } },
         { bn::sprite_items::item_rotten_egg, { "Faules Ei", "Rotten Egg" },
@@ -657,6 +667,7 @@ View::Stage::Stage(const bn::camera_ptr& camera) :
     carried(fixed_icon(bn::sprite_items::item_herbs, slot_x, slot_y)),
     number(fixed_icon(bn::sprite_items::countdown, 0, 0)),
     drop(placed(bn::sprite_items::drop, camera)),
+    tumbling(bn::sprite_affine_mat_ptr::create()),
     swollen(bn::sprite_affine_mat_ptr::create()),
     pressed_beside(bn::sprite_affine_mat_ptr::create()),
     pressed_above(bn::sprite_affine_mat_ptr::create())
@@ -964,7 +975,7 @@ void View::_draw_story(const game::Game& game)
     }
 }
 
-void View::_draw_items(unsigned items, int columns, int left, int top, int step)
+void View::_draw_items(game::Items items, int columns, int left, int top, int across, int down)
 {
     int place = 0;
 
@@ -972,7 +983,7 @@ void View::_draw_items(unsigned items, int columns, int left, int top, int step)
     {
         if(items & game::bit(game::Item(i)))
         {
-            _menu_icons.push_back(item_looks[i].picture.create_sprite(left + place % columns * 22, top + place / columns * step));
+            _menu_icons.push_back(item_looks[i].picture.create_sprite(left + place % columns * across, top + place / columns * down));
             ++place;
         }
     }
@@ -981,10 +992,10 @@ void View::_draw_items(unsigned items, int columns, int left, int top, int step)
 // On black: the items of the run, beside them its figure, twice as large and without a shadow
 void View::_make_ending(const game::World& world)
 {
-    const int count = bn::popcount(unsigned(world.items));
-    const int columns = count > 24 ? 5 : 4;
+    const int count = bn::popcount(unsigned(world.items)) + bn::popcount(unsigned(world.items >> 32));
+    const int columns = count > 30 ? 6 : count > 24 ? 5 : 4;
     const int rows = (count + columns - 1) / columns;
-    _draw_items(world.items, columns, ending_items_x - (columns - 1) * 11, -8 - (rows - 1) * 11, 22);
+    _draw_items(world.items, columns, ending_items_x - (columns - 1) * 11, -8 - (rows - 1) * 11, 22, 22);
 
     bn::sprite_affine_mat_ptr twice = bn::sprite_affine_mat_ptr::create();
     twice.set_scale(2);
@@ -992,7 +1003,7 @@ void View::_make_ending(const game::World& world)
 
     for(int i = 0; i < game::max_shots; ++i)
     {
-        _figure.push_back(bn::sprite_items::shot.create_sprite(0, 0));
+        _figure.push_back((world.stats.barrels ? bn::sprite_items::wine_barrel : bn::sprite_items::shot).create_sprite(0, 0));
     }
 
     for(bn::sprite_ptr& sprite : _figure)
@@ -1017,7 +1028,11 @@ void View::_draw_ending(const game::Game& game)
 
         if(shot.alive)
         {
-            show_frame(sprite, bn::sprite_items::shot, world.stats.ignites);
+            if(! shot.barrel)
+            {
+                show_frame(sprite, bn::sprite_items::shot, world.stats.ignites);
+            }
+
             sprite.set_position((screen(shot.position, game::orb_height + shot.lift) - screen(world.player.position)) * 2 +
                                 bn::fixed_point(ending_figure_x, feet));
             sprite.set_z_order(-1);
@@ -1044,9 +1059,9 @@ void View::_write_menu(const game::Game& game)
     else
     {
         _draw_map(game.world);
-        constexpr int columns = 10;
+        constexpr int columns = 12;
         static_assert(game::item_count <= columns * 3);
-        _draw_items(game.world.items, columns, -99, 13, 24);
+        _draw_items(game.world.items, columns, -100, 13, 18, 24);
     }
 
     bn::string<16> floor("Etage ");
@@ -1198,6 +1213,7 @@ void View::_draw_world(const game::World& world)
     }
 
     _draw_bursts(world);
+    _draw_shards(world);
     _draw_player(world);
 
     if(_in_well)
@@ -1448,7 +1464,67 @@ void View::_draw_drop(const game::World& world)
     show_frame(stage.drop, bn::sprite_items::drop, left ? 0 : 1 + splash);
 }
 
-// A broken crate bursts into splinters that fly, bounce once and lie, and a puff of dust. All follows from its age.
+// Splinters fly, bounce once and lie. All follows from their age.
+static void fly_splinter(bn::sprite_ptr& splinter, int index, int age, int x, int y, int order)
+{
+    // Sixteenths of a pixel per frame, and how high it is thrown
+    constexpr struct { signed char x; signed char y; signed char up; } throws[] = { { -20, -3, 36 }, { 21, -2, 32 }, { 1, 6, 44 } };
+    constexpr int pull = 3;
+    const int up = throws[index].up;
+    const int flight = 2 * up / pull;
+    const int second = age - flight;
+    const int height = second < 0 ? up * age - pull * age * age / 2 : bn::max(up / 2 * second - pull * second * second / 2, 0);
+    const int way = bn::min(age, flight + flight / 2);
+    const bool flies = second < flight / 2;
+    const int turn = (flies ? (age + index) / 3 : flight / 6) + index;
+    splinter.set_visible(age < game::breaking_frames - 10 || age % 4 < 2);
+    splinter.set_position(x + throws[index].x * way / 16, y + (throws[index].y * way - height) / 16);
+
+    // One in three changes its look in a frame, as finding tiles costs more than moving
+    if(age <= 1 || (age + index) % 3 == 0)
+    {
+        splinter.set_z_order(order);
+        splinter.set_horizontal_flip(turn / 4 % 2);
+        show_frame(splinter, bn::sprite_items::splinter, index == 2 ? 3 : turn % 3);
+    }
+}
+
+// A thrown barrel leaves its splinters and no dust. Hidden ones would hold on to a palette, so they are there only with
+// the item
+void View::_draw_shards(const game::World& world)
+{
+    Stage& stage = *_stage;
+
+    if(! world.stats.barrels)
+    {
+        stage.shards.clear();
+        return;
+    }
+
+    if(stage.shards.empty())
+    {
+        for(int i = 0; i < stage.shards.max_size(); ++i)
+        {
+            stage.shards.push_back(placed(bn::sprite_items::splinter, _camera));
+        }
+    }
+
+    for(int i = 0; i < stage.shards.size(); ++i)
+    {
+        const game::Shards& broken = world.shards[i / burst_splinters];
+        bn::sprite_ptr& shard = stage.shards[i];
+        shard.set_visible(false);
+
+        if(broken.left)
+        {
+            const int y = broken.position.y / game::unit;
+            fly_splinter(shard, i % burst_splinters, game::breaking_frames - broken.left,
+                         broken.position.x / game::unit - room_centre_x, y - game::shot_height - room_centre_y, room_order - y - 8);
+        }
+    }
+}
+
+// A broken crate bursts into splinters and a puff of dust
 void View::_draw_bursts(const game::World& world)
 {
     Stage& stage = *_stage;
@@ -1480,29 +1556,7 @@ void View::_draw_bursts(const game::World& world)
 
         for(int j = 0; j < burst_splinters; ++j)
         {
-            // Sixteenths of a pixel per frame, and how high it is thrown
-            constexpr struct { signed char x; signed char y; signed char up; } throws[burst_splinters] = {
-                { -21, -4, 34 }, { 18, -7, 38 }, { -10, 7, 28 }, { 23, 4, 30 }, { 2, -5, 46 } };
-            constexpr int pull = 3;
-            const int up = throws[j].up;
-            const int flight = 2 * up / pull;
-            const int second = age - flight;
-            const int height = second < 0 ? up * age - pull * age * age / 2 :
-                                            bn::max(up / 2 * second - pull * second * second / 2, 0);
-            const int way = bn::min(age, flight + flight / 2);
-            const bool flies = second < flight / 2;
-            const int turn = (flies ? (age + j) / 3 : flight / 6) + j;
-            bn::sprite_ptr& splinter = stage.splinters[bursts * burst_splinters + j];
-            splinter.set_visible(age < game::breaking_frames - 10 || age % 4 < 2);
-            splinter.set_position(x + throws[j].x * way / 16, y + (throws[j].y * way - height) / 16);
-
-            // One in three changes its look in a frame, as finding tiles costs more than moving
-            if(age <= 1 || (age + j) % 3 == 0)
-            {
-                splinter.set_z_order(order);
-                splinter.set_horizontal_flip(turn / 4 % 2);
-                show_frame(splinter, bn::sprite_items::splinter, j % 4 == 3 ? 3 : turn % 3);
-            }
+            fly_splinter(stage.splinters[bursts * burst_splinters + j], j, age, x, y, order);
         }
 
         ++bursts;
@@ -1581,8 +1635,9 @@ void View::_wave_floor()
     bn::hdma::start(bn::span<const uint16_t>(table, lines), floor_offset);
 }
 
-// A burning figure stays red and a poisoned one green, whoever is both red. How strong the colour is swells and fades
-void View::_colour(bn::sprite_ptr& figure, const bn::sprite_palette_item& own, const game::Status& burning, const game::Status& poisoned)
+// A burning figure stays red and a poisoned one green, whoever is both red, also while they fall. How strong the colour is swells and fades
+void View::_colour(bn::sprite_ptr& figure, const bn::sprite_palette_item& own, bool white,
+                   const game::Status& burning, const game::Status& poisoned)
 {
     Tint& tint = _stage->tints[burning.left ? 0 : 1];
 
@@ -1595,7 +1650,10 @@ void View::_colour(bn::sprite_ptr& figure, const bn::sprite_palette_item& own, c
             tint.palette = (burning.left ? burning_palette : poisoned_palette).create_new_palette();
             tint.stale = true;
         }
+    }
 
+    if(! white && (burning.left || poisoned.left))
+    {
         figure.set_palette(*tint.palette);
     }
     else
@@ -1613,15 +1671,21 @@ void View::_step_tints()
 
         if(! tint.used && tint.palette)
         {
-            // After a reset of the room, enemies that are gone may still hold it
-            for(bn::sprite_ptr& sprite : _stage->enemies)
+            // Whoever is gone still holds it
+            const auto release = [&](bn::sprite_ptr& sprite)
             {
                 if(sprite.palette() == *tint.palette)
                 {
                     sprite.set_palette(bn::sprite_items::zombie.palette_item());
                 }
+            };
+
+            for(bn::sprite_ptr& sprite : _stage->enemies)
+            {
+                release(sprite);
             }
 
+            release(_stage->boss);
             tint.palette.reset();
         }
         else if(tint.used && (tint.stale || _clock % 4 == 0))
@@ -1649,7 +1713,7 @@ void View::_draw_player(const game::World& world)
     const bn::sprite_item& item = flooded ? (armed ? bn::sprite_items::player_wet : bn::sprite_items::player_sword_wet) :
                                             (armed ? bn::sprite_items::player : bn::sprite_items::player_sword);
     show_frame(stage.player, item, player_frame(player, armed, _clock));
-    _colour(stage.player, item.palette_item(), {}, player.dead ? game::Status() : player.poisoned);
+    _colour(stage.player, item.palette_item(), false, {}, player.dead ? game::Status() : player.poisoned);
     stage.player.set_horizontal_flip(! player.dead && ! player.hurt && player.facing == game::Side::left);
     stage.player.set_z_order(depth_order(player.position, game::player_half_height));
     stage.player.set_visible(player.dead || player.hurt || (player.invulnerable / 6) % 2 == 0);
@@ -1804,8 +1868,7 @@ void View::_draw_enemies(const game::World& world)
         const bool looks_left = enemy.kind == game::EnemyKind::slimelet;
         sprite.set_position(screen(enemy.position, 12));
         show_frame(sprite, item_of(enemy.kind, flooded), enemy_frame(enemy, _clock + i * 7));
-        const bool tinted = ! enemy.flash && enemy.state != game::EnemyState::dying;
-        _colour(sprite, palette_of(enemy), tinted ? enemy.burning : game::Status(), tinted ? enemy.poisoned : game::Status());
+        _colour(sprite, palette_of(enemy), enemy.flash, enemy.burning, enemy.poisoned);
         sprite.set_horizontal_flip(looks_left != (enemy.facing == game::Side::left));
         sprite.set_z_order(depth_order(enemy.position, game::enemy_half_height));
         ground.set_position(screen(enemy.position));
@@ -1827,9 +1890,7 @@ void View::_draw_boss(const game::World& world)
         stage.boss.set_position(screen(boss.position, 25 + boss.height()));
         const bn::sprite_item& look = level_looks[world.level].boss;
         show_frame(stage.boss, look, boss_frame(boss, _clock));
-        const bool tinted = ! boss.flash && boss.state == game::BossState::fighting;
-        _colour(stage.boss, boss.flash ? white_palette : look.palette_item(), tinted ? boss.burning : game::Status(),
-                tinted ? boss.poisoned : game::Status());
+        _colour(stage.boss, boss.flash ? white_palette : look.palette_item(), boss.flash, boss.burning, boss.poisoned);
         stage.boss.set_horizontal_flip(boss.faces_left);
         stage.boss.set_z_order(depth_order(boss.position, game::boss_half_height));
         stage.boss_shadow.set_position(screen(boss.position, -1));
@@ -1853,6 +1914,12 @@ void View::_draw_shots(const game::World& world)
     stage.pressed_beside.set_scale(size * bn::fixed(0.6), size * bn::fixed(1.4));
     stage.pressed_above.set_scale(size * bn::fixed(1.4), size * bn::fixed(0.6));
 
+    if(world.stats.barrels)
+    {
+        stage.tumbling.set_scale(size);
+        stage.tumbling.set_rotation_angle(_clock * 8 % 360);
+    }
+
     for(int i = 0; i < game::max_shots; ++i)
     {
         const game::Shot& shot = world.shots[i];
@@ -1864,13 +1931,16 @@ void View::_draw_shots(const game::World& world)
             stage.shots[i].set_z_order(shot_order(shot.position, 6));
             stage.shots[i].set_blending_enabled(world.stats.pierces);
 
-            if(shot.harder != stage.chestnuts[i])
+            const int look = shot.barrel ? 2 : shot.harder;
+
+            if(look != stage.shot_looks[i])
             {
-                stage.chestnuts[i] = shot.harder;
-                stage.shots[i].set_item(shot.harder ? bn::sprite_items::chestnut : bn::sprite_items::shot);
+                stage.shot_looks[i] = look;
+                stage.shots[i].set_item(look == 2 ? bn::sprite_items::wine_barrel :
+                                        look ? bn::sprite_items::chestnut : bn::sprite_items::shot);
             }
 
-            if(! shot.harder)
+            if(! look)
             {
                 show_frame(stage.shots[i], bn::sprite_items::shot, world.stats.ignites);
             }
@@ -1878,6 +1948,10 @@ void View::_draw_shots(const game::World& world)
             if(shot.pressed)
             {
                 stage.shots[i].set_affine_mat(shot.pressed_upright ? stage.pressed_beside : stage.pressed_above);
+            }
+            else if(look == 2)
+            {
+                stage.shots[i].set_affine_mat(stage.tumbling);
             }
             else if(world.stats.swells)
             {
@@ -1887,6 +1961,12 @@ void View::_draw_shots(const game::World& world)
             {
                 stage.shots[i].remove_affine_mat();
             }
+        }
+        else if(stage.shot_looks[i] == 2 && ! world.stats.barrels)
+        {
+            // Or it would hold on to the barrel's palette
+            stage.shot_looks[i] = 0;
+            stage.shots[i].set_item(bn::sprite_items::shot);
         }
     }
 

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 namespace game
 {
 
@@ -31,6 +33,9 @@ enum class Item : unsigned char
     eye,
     skunk,
     fire_beetle,
+    wine_barrel,
+    wasp_nest,
+    dartboard,
     lantern,
     rotten_egg,
     ham,
@@ -56,11 +61,18 @@ struct Stats
     bool waves;
     bool wards;                                    // off some of the enemies' shots
     bool ignites;
+    bool barrels;                                  // instead of orbs
+    bool circles;                                  // the shots, around the player while shooting
+    bool seeks;                                    // the shots, for the nearest enemy ahead
 };
 
-[[nodiscard]] constexpr unsigned bit(Item item)
+// Found or drawn items, a bit each
+using Items = std::uint64_t;
+constexpr Items every_item = (Items(1) << item_count) - 1;
+
+[[nodiscard]] constexpr Items bit(Item item)
 {
-    return 1u << int(item);
+    return Items(1) << int(item);
 }
 
 // How often the player read each spell book in a run
@@ -73,6 +85,6 @@ struct Books
 };
 
 // Takes the found items as bits; who hurries is as fast as anybody can be
-[[nodiscard]] Stats stats_of(unsigned items, const Books& books = {}, bool hurries = false);
+[[nodiscard]] Stats stats_of(Items items, const Books& books = {}, bool hurries = false);
 
 }

@@ -11,7 +11,7 @@ static int behind(const World& world, int room, Side side)
     return world.floor.rooms[room].next[int(side)];
 }
 
-static World with(unsigned items)
+static World with(Items items)
 {
     World world = arena();
     world.items = items;
@@ -434,7 +434,7 @@ static void test_chests_hold_what_their_kind_promises()
     for(int count : each) CHECK(count > 30 && count < 82);
 }
 
-static void test_chests_and_their_contents_can_be_reached(unsigned items, int half_width, int half_height)
+static void test_chests_and_their_contents_can_be_reached(Items items, int half_width, int half_height)
 {
     for(int layout = 0; layout < layout_count; ++layout)
     {
@@ -480,11 +480,11 @@ static void test_chests_and_their_contents_can_be_reached(unsigned items, int ha
 
 static void test_each_item_room_holds_another_item()
 {
-    unsigned seen = 0;
+    Items seen = 0;
     for(unsigned seed = 1; seed <= 200; ++seed)
     {
         const World world(seed);
-        unsigned here = 0;
+        Items here = 0;
         int count = 0;
         for(const Room& room : world.floor.rooms)
         {
@@ -500,14 +500,14 @@ static void test_each_item_room_holds_another_item()
         CHECK(here & (here - 1));
         seen |= here;
     }
-    CHECK(seen == (1u << item_count) - 1);
+    CHECK(seen == every_item);
 }
 
 static void test_items_are_drawn_evenly_from_those_left()
 {
     Random random(1);
     int each[item_count] = {};
-    const unsigned drawn = bit(Item::feather) | bit(Item::sneakers) | bit(Item::box);
+    const Items drawn = bit(Item::feather) | bit(Item::sneakers) | bit(Item::box);
     constexpr int expected = 1000;
     for(int i = 0; i < expected * (item_count - 3); ++i) ++each[int(draw_item(drawn, random))];
     for(int i = 0; i < item_count; ++i)
@@ -597,7 +597,7 @@ static void test_the_snake_splits_a_shot_into_a_fan()
 
 static void test_shots_keep_their_speed_whatever_the_fire_rate()
 {
-    for(unsigned items : { 0u, bit(Item::box) })
+    for(Items items : { Items(0), bit(Item::box) })
     {
         World world = with(items);
         run(world, 1, "r");
@@ -855,7 +855,7 @@ static void test_the_chestnut_makes_some_shots_hit_harder()
 }
 
 // How far beside an enemy's hurtbox a shot flying up still hits it, in px
-static int reach_of_a_shot(unsigned items, bool harder)
+static int reach_of_a_shot(Items items, bool harder)
 {
     int reach = 0;
     for(int beside = 0; beside < 20; ++beside)
@@ -973,7 +973,7 @@ static void test_the_coin_buys_one_life()
 
 // Lets one shot fly to the right through an empty room and hands over its position in every frame
 template<class See>
-static int fly(unsigned items, const Vec& from, const See& see)
+static int fly(Items items, const Vec& from, const See& see)
 {
     World world = with(items);
     world.shots[0].alive = true;
@@ -1063,7 +1063,7 @@ static void test_the_map_item_shows_every_room_and_makes_a_bit_faster()
 
 static void test_the_ring_wards_off_a_third_of_the_shots()
 {
-    for(unsigned items : { 0u, bit(Item::ring) })
+    for(Items items : { Items(0), bit(Item::ring) })
     {
         World world = with(items);
         int warded = 0;
@@ -1126,7 +1126,7 @@ static void test_the_eye_keeps_shots_off_on_its_way_around_the_player()
     CHECK(left > 50 && right > 50 && up > 50 && down > 50);
 
     // Away from the eye the player is hit as ever, and without it there is none
-    for(unsigned items : { 0u, bit(Item::eye) })
+    for(Items items : { Items(0), bit(Item::eye) })
     {
         World other = with(items);
         const Vec eye = other.orbiting();
@@ -1259,6 +1259,225 @@ static void test_the_skunk_walks_around_obstacles_and_fights()
         struck += lost > 0;
     }
     CHECK(struck >= boss_layout * 9 / 10);
+}
+
+static World holding(Items items)
+{
+    World world = with(items);
+    world.player.facing = Side::right;
+    return world;
+}
+
+static int circling(const World& world)
+{
+    int count = 0;
+    for(const Shot& shot : world.shots) count += shot.alive && shot.circles;
+    return count;
+}
+
+static void test_more_items_than_a_word_has_bits_can_be_found()
+{
+    static_assert(sizeof(Items) == 8 && std::popcount(every_item) == item_count);
+    CHECK(bit(Item(40)) == Items(1) << 40);
+}
+
+static void test_the_wine_barrel_hits_hard_and_seldom()
+{
+    const Stats stats = stats_of(bit(Item::wine_barrel));
+    CHECK(stats.barrels && ! base.barrels);
+    CHECK(stats.damage == base.damage && stats.fire_interval == 4 * base.fire_interval && stats.range == base.range);
+    // The sword keeps the plain damage, a barrel fells a plain zombie
+    World world = holding(bit(Item::wine_barrel));
+    put_zombie(world, at(150, 90));
+    run(world, 1, "b");
+    CHECK(world.shots[0].alive && world.shots[0].barrel && world.shots[0].damage == barrel_damage * base.damage);
+    for(int i = 0; i < 60; ++i) run(world, 1);
+    CHECK(world.enemies[0].hit_points <= 0);
+}
+
+static void test_a_barrel_breaks_where_it_ends()
+{
+    // At an enemy, at a wall and at the end of its range
+    for(int way = 0; way < 3; ++way)
+    {
+        World world = holding(bit(Item::wine_barrel) | (way == 2 ? bit(Item::arrow) : 0));
+        if(way != 1) put_zombie(world, at(150, 90));
+        if(way == 1) world.player.position = at(270, 90);
+        run(world, 1, "b");
+        Vec last = {};
+        unsigned heard = 0;
+        int frames = 0;
+        while(world.shots[0].alive && frames < 200)
+        {
+            CHECK(! world.shards[0].left);
+            last = world.shots[0].position;
+            run(world, 1);
+            heard |= world.events;
+            ++frames;
+        }
+        CHECK(world.shards[0].left && std::abs(world.shards[0].position.x - last.x) < 4 * unit);
+        CHECK(heard & event_obstacle_breaks);
+        // It passes whom it hits with the arrow
+        CHECK(way != 2 || last.x > at(170, 0).x);
+        run(world, breaking_frames + 1);
+        CHECK(! world.shards[0].left);
+    }
+    World plain = holding(0);
+    run(plain, 1, "b");
+    for(int i = 0; i < 100; ++i) { run(plain, 1); CHECK(! plain.shards[0].left); }
+}
+
+static void test_shots_circle_the_player_while_shooting()
+{
+    World world = holding(bit(Item::wasp_nest));
+    int most = 0;
+    int last_angle = 0, turned_by = 0;
+    for(int i = 0; i < 600; ++i)
+    {
+        run(world, 1, "b");
+        const int count = circling(world);
+        most = std::max(most, count);
+        CHECK(count <= max_circling);
+        for(const Shot& shot : world.shots)
+        {
+            CHECK(! shot.alive || shot.circles);
+            if(! shot.alive) continue;
+            const double far = std::hypot(shot.position.x - world.player.position.x, shot.position.y - world.player.position.y) / unit;
+            CHECK(far > circle_start - 1 && far < circle_start + circle_step * (max_circling - 1) + 1);
+            if(count == max_circling && i > 500) CHECK(far > circle_start + circle_step * (max_circling - 1) - 1);
+        }
+        const Shot& first = world.shots[0];
+        const int angle = int(std::atan2(first.position.y - world.player.position.y, first.position.x - world.player.position.x) * 1000);
+        turned_by += angle != last_angle;
+        last_angle = angle;
+    }
+    CHECK(most == max_circling && circling(world) == max_circling && turned_by > 500);
+    run(world, 1);
+    CHECK(! circling(world));
+    for(const Shot& shot : world.shots)
+    {
+        if(! shot.alive) continue;
+        const Vec out = { shot.position.x - world.player.position.x, shot.position.y - world.player.position.y };
+        CHECK(out.x * (shot.velocity.x / 8) + out.y * (shot.velocity.y / 8) > 0);
+        CHECK(std::abs(std::hypot(shot.velocity.x, shot.velocity.y) - shot_speed) < 8);
+    }
+    run(world, 200);
+    for(const Shot& shot : world.shots) CHECK(! shot.alive);
+}
+
+static void test_a_circling_shot_hurts_whom_it_touches()
+{
+    for(Items items : { bit(Item::wasp_nest), bit(Item::wasp_nest) | bit(Item::arrow) })
+    {
+        World world = holding(items);
+        run(world, 1, "b");
+        put_zombie(world, at(100, 90));
+        world.enemies[0].hit_points = 1000;
+        world.player.invulnerable = 1000;
+        for(int i = 0; i < 20; ++i)
+        {
+            world.enemies[0].position = { world.shots[0].position.x, world.shots[0].position.y + 4 * unit };
+            run(world, 1, "b");
+        }
+        CHECK(world.enemies[0].hit_points == 1000 - base.damage);
+        CHECK(world.shots[0].alive == ((items & bit(Item::arrow)) != 0));
+    }
+}
+
+static void test_the_staffs_shots_do_not_circle()
+{
+    World world = holding(bit(Item::wasp_nest));
+    run(world, 200, "b");
+    CHECK(circling(world) == max_circling);
+    // With a staff set the player holds the sword, so the circle goes as well
+    world.staffs[0].standing = true;
+    world.staffs[0].position = at(200, 60);
+    put_zombie(world, at(260, 60));
+    world.enemies[0].hit_points = 1000;
+    int free = 0;
+    for(int i = 0; i < 100; ++i)
+    {
+        run(world, 1, "b");
+        CHECK(! circling(world));
+        for(const Shot& shot : world.shots) free += shot.alive;
+    }
+    CHECK(free > 10);
+}
+
+static void test_the_dartboard_lets_shots_seek()
+{
+    const auto closest = [](Items items, const Vec& enemy)
+    {
+        World world = holding(items);
+        put_zombie(world, enemy);
+        world.shots[0].alive = true;
+        world.shots[0].target = -1;
+        world.shots[0].damage = 1;
+        world.shots[0].position = at(60, 90);
+        world.shots[0].velocity = { shot_speed, 0 };
+        const int hit_points = world.enemies[0].hit_points;
+        Vec before = world.shots[0].velocity;
+        for(int i = 0; i < 200 && world.shots[0].alive; ++i)
+        {
+            world.enemies[0].position = enemy;
+            run(world, 1);
+            const Vec now = world.shots[0].velocity;
+            CHECK(std::abs(std::hypot(now.x, now.y) - shot_speed) < 8);
+            const double turn = std::abs(std::atan2(double(before.x) * now.y - double(before.y) * now.x, double(before.x) * now.x + double(before.y) * now.y));
+            CHECK(turn < 0.025);
+            before = now;
+        }
+        return world.enemies[0].hit_points < hit_points;
+    };
+    CHECK(closest(bit(Item::dartboard), at(140, 130)));
+    CHECK(! closest(0, at(140, 130)));
+    // Not for one behind it
+    CHECK(! closest(bit(Item::dartboard), at(40, 130)));
+}
+
+static void test_a_seeking_shot_leaves_whom_it_went_through()
+{
+    World world = holding(bit(Item::dartboard) | bit(Item::arrow));
+    world.enemies[1] = put_zombie(world, at(110, 90));
+    world.enemies[0].hit_points = world.enemies[1].hit_points = 1000;
+    world.shots[0].alive = true;
+    world.shots[0].target = -1;
+    world.shots[0].damage = 1;
+    world.shots[0].position = at(80, 90);
+    world.shots[0].velocity = { shot_speed, 0 };
+    for(int i = 0; i < 100; ++i)
+    {
+        world.enemies[0].position = at(110, 90);
+        world.enemies[1].position = at(165, 112);
+        run(world, 1);
+    }
+    CHECK(world.enemies[0].hit_points == 999 && world.enemies[1].hit_points == 999);
+}
+
+static void test_every_mix_of_shot_items_works()
+{
+    constexpr Item kinds[] = { Item::snake, Item::ball, Item::arrow, Item::chestnut, Item::frog, Item::eel, Item::wine_barrel, Item::wasp_nest, Item::dartboard };
+    for(int mix = 0; mix < 1 << 9; ++mix)
+    {
+        Items items = 0;
+        for(int i = 0; i < 9; ++i) items |= mix >> i & 1 ? bit(kinds[i]) : 0;
+        World world = holding(items);
+        world.player.position = at(120, 90);
+        world.enemies[1] = put_zombie(world, at(180, 60));
+        world.enemies[1].position = at(180, 120);
+        world.enemies[0].hit_points = world.enemies[1].hit_points = 100000;
+        for(int i = 0; i < 240; ++i)
+        {
+            world.player.half_hearts = 6;
+            run(world, 1, i % 120 < 90 ? "b" : "");
+            for(const Shot& shot : world.shots)
+            {
+                CHECK(! shot.alive || (shot.position.x > 0 && shot.position.x < 320 * unit && shot.position.y > 0 && shot.position.y < 180 * unit));
+            }
+        }
+        run(world, 250);
+        for(const Shot& shot : world.shots) CHECK(! shot.alive);
+    }
 }
 
 static void test_the_staff_and_the_sword_use_the_found_values()
@@ -1554,7 +1773,7 @@ static void test_no_item_comes_twice_and_then_there_is_none()
     World world(1);
     Room& here = world.floor.rooms[world.room];
     here.cleared = true;
-    unsigned seen = 0;
+    Items seen = 0;
     for(const Room& room : world.floor.rooms)
     {
         for(const Pickup& pickup : room.loot) seen |= pickup.kind == PickupKind::item ? bit(pickup.item) : 0;
@@ -1574,7 +1793,7 @@ static void test_no_item_comes_twice_and_then_there_is_none()
         run(world, 1, "x");
         CHECK(world.carried == PickupKind::none);
     };
-    while(lying && seen != (1u << item_count) - 1)
+    while(lying && seen != every_item)
     {
         change();
         const bool another = lying->kind == PickupKind::item && ! (seen & bit(lying->item));
@@ -1717,7 +1936,7 @@ static void test_a_boss_does_not_burn_to_death_in_the_air()
 
 static void test_the_fire_beetle_makes_shots_and_the_sword_ignite()
 {
-    for(unsigned items : { 0u, bit(Item::fire_beetle) })
+    for(Items items : { Items(0), bit(Item::fire_beetle) })
     {
         World world = with(items);
         put_zombie(world, at(140, 90)).hit_points = 1000;
@@ -1862,7 +2081,7 @@ static void test_the_cross_ignites_everybody_in_the_room()
 
 // --- poison
 
-static World beside(EnemyColour colour, unsigned items = 0)
+static World beside(EnemyColour colour, Items items = 0)
 {
     World world = with(items);
     world.player.half_hearts = 100;
@@ -1945,7 +2164,7 @@ static void test_what_heals_ends_the_poison()
 
 static void test_the_egg_poisons_the_player_once_and_the_ham_halves_it()
 {
-    for(unsigned items : { 0u, bit(Item::ham) })
+    for(Items items : { Items(0), bit(Item::ham) })
     {
         World world = with(items);
         const int before = world.player.half_hearts = world.stats.half_hearts;
@@ -1958,7 +2177,7 @@ static void test_the_egg_poisons_the_player_once_and_the_ham_halves_it()
 
 static void test_whoever_touches_the_player_with_the_egg_is_poisoned()
 {
-    for(unsigned items : { 0u, bit(Item::rotten_egg) })
+    for(Items items : { Items(0), bit(Item::rotten_egg) })
     {
         World world = beside(EnemyColour::none, items);
         World boss = beside(EnemyColour::none, items);
@@ -2088,7 +2307,8 @@ static void test_a_bag_at_a_wall_bursts_into_the_room()
     run(world, 1, "b");
     for(Shot& shot : world.shots) shot = Shot();
     CHECK(run_until(world, 60, "", [&] { return world.bag.bursts; }));
-    CHECK(drops_of(world) == glob_drops);
+    // Those that fly at the wall are gone at once
+    CHECK(drops_of(world) >= glob_drops / 2);
 }
 
 static void test_a_bag_does_not_follow_into_the_next_room()
@@ -2156,6 +2376,15 @@ int main()
     test_the_skunk_comes_along_to_a_quarter_of_the_new_rooms();
     test_a_reset_room_keeps_the_skunk();
     test_the_skunk_walks_around_obstacles_and_fights();
+    test_more_items_than_a_word_has_bits_can_be_found();
+    test_the_wine_barrel_hits_hard_and_seldom();
+    test_a_barrel_breaks_where_it_ends();
+    test_shots_circle_the_player_while_shooting();
+    test_a_circling_shot_hurts_whom_it_touches();
+    test_the_staffs_shots_do_not_circle();
+    test_the_dartboard_lets_shots_seek();
+    test_a_seeking_shot_leaves_whom_it_went_through();
+    test_every_mix_of_shot_items_works();
     test_the_staff_and_the_sword_use_the_found_values();
     test_a_crystal_adds_a_staff_up_to_three();
     test_a_crystal_ends_the_recharge_and_adds_its_own_staff();

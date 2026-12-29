@@ -173,6 +173,12 @@ constexpr int light_frames = 60;
 
 constexpr int max_enemies = 8;
 constexpr int max_shots = 12;
+constexpr int barrel_damage = 6;                   // times a plain shot's
+constexpr int max_shards = 3;                      // barrels seen breaking at once
+constexpr int max_circling = 5;
+constexpr int circle_start = 12;                   // px from the player's middle with one shot
+constexpr int circle_step = 2;                     // px more for each further one
+constexpr int seek_beat = 8;                       // frames between two looks for a target
 constexpr int pressed_frames = 8;
 constexpr int max_enemy_shots = 48;
 
@@ -265,6 +271,13 @@ struct Friend
     bool leftwards;
 };
 
+// Where a thrown barrel broke, on the ground
+struct Shards
+{
+    Vec position;
+    int left;                                      // frames for which its pieces still fly
+};
+
 struct Staff
 {
     bool standing;
@@ -291,6 +304,10 @@ struct Shot
     int pressed;                                   // frames it stays flat after a bounce
     bool pressed_upright;                          // by a wall beside it, not above or below
     bool poisons;                                  // a drop of a plague bag
+    bool barrel;
+    bool circles;                                  // around the player
+    int angle;                                     // where in the circle, before its turning
+    int target;                                    // whom it seeks: an enemy, max_enemies for the boss, -1 for none
 };
 
 // Thrown by the player with the plague sack
@@ -477,7 +494,7 @@ public:
     bool staff_marked = false;                     // the one in the first room, until it is taken up
     int recharge;                                  // frames until the last staff is back, 0 while one is left
     Stats stats;
-    unsigned items;                                // found in this run, as bits
+    Items items;                                   // found in this run, as bits
     Books books;
     Item found;                                    // the last one, named for a while
     PickupKind found_kind;                         // an item or a one-use item
@@ -500,6 +517,9 @@ public:
     Shot shots[max_shots];
     EnemyShot enemy_shots[max_enemy_shots];
     Bag bag;
+    Shards shards[max_shards] = {};
+    int circle_radius = circle_start * unit;     // of the shots around the player, in 1/256 px
+    int circle_turn = 0;                           // in 1/256 of the units of an angle
     bool in_well = false;
     bool in_courtyard = false;
     int outside = 0;                               // frames since the player came there, going on in the ending
@@ -526,7 +546,7 @@ private:
     };
 
     Random _random;
-    unsigned _drawn;                               // items already drawn in this run
+    Items _drawn;                                  // items already drawn in this run
     bool _held[4] = {};
     unsigned char _order[4];
     int _order_size = 0;
@@ -574,6 +594,10 @@ private:
     void _throw_bag(const Vec& velocity);
     void _step_bag();
     GAME_FAST void _step_shots();
+    void _step_circle();
+    void _seek(Shot& shot, int index);
+    void _end(Shot& shot);
+    void _strike(Shot& shot);
     GAME_FAST void _step_enemy_shots();
     [[nodiscard]] Vec _player_size() const;
     [[nodiscard]] bool _push(int x, int y, const Vec& size);
@@ -601,7 +625,7 @@ private:
     void _put_item(Pickup& pickup);
     [[nodiscard]] PickupKind _draw_use();
     Pickup& _drop(PickupKind kind, int x, int y);
-    void _shoot(const Vec& from, const Vec& velocity, int lift);
+    void _shoot(const Vec& from, const Vec& velocity, int lift, int circling);
     void _swing();
     void _shine();
     [[nodiscard]] bool _strikes(const Rect& hurtbox) const;

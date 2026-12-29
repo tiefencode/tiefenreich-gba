@@ -53,13 +53,16 @@ namespace
         {},
         {},
         {},
+        {},
+        {},
+        {},
         { 0, 0, 0, 0, 1 },
         { 0, 0, 0, 0, 1 },
         {},
     };
 }
 
-Stats stats_of(unsigned items, const Books& books, bool hurries)
+Stats stats_of(Items items, const Books& books, bool hurries)
 {
     Effect sum = { 100, 14, 4, 100, 3 };
 
@@ -84,7 +87,7 @@ Stats stats_of(unsigned items, const Books& books, bool hurries)
     return {
         256 * sum.speed / 100,
         items & bit(Item::needle) ? sum.damage * 3 / 2 : sum.damage,
-        120 / sum.rate * (fans ? 2 : 1),
+        120 / sum.rate * (fans ? 2 : 1) * (items & bit(Item::wine_barrel) ? 4 : 1),
         256 * sum.range,
         2 * sum.hearts,
         fans,
@@ -96,6 +99,9 @@ Stats stats_of(unsigned items, const Books& books, bool hurries)
         (items & bit(Item::eel)) != 0,
         (items & bit(Item::ring)) != 0,
         (items & bit(Item::fire_beetle)) != 0,
+        (items & bit(Item::wine_barrel)) != 0,
+        (items & bit(Item::wasp_nest)) != 0,
+        (items & bit(Item::dartboard)) != 0,
     };
 }
 
