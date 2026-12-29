@@ -24,7 +24,6 @@ namespace
     constexpr int glob_speed = 384;
     constexpr int glob_min_frames = 30;
     constexpr int glob_spread = 30;
-    constexpr int glob_drops = 6;
     constexpr int glob_drop_range = 40 * unit;
     constexpr int full_turn = 1024;
     constexpr int idle_min_frames = 120;
@@ -2585,9 +2584,9 @@ void World::_boss_attack()
 
     case BossAttack::ring:
     case BossAttack::leap:
-        for(int i = 0; i < 16; ++i)
+        for(int i = 0; i < ring_shots; ++i)
         {
-            const Vec velocity = turned(aim, i * full_turn / 16);
+            const Vec velocity = turned(aim, i * full_turn / ring_shots);
             _shoot_enemy(boss.position, { velocity.x * 3 / 4, velocity.y * 3 / 4 }, boss_shot_range);
         }
         break;
@@ -2612,7 +2611,7 @@ void World::_boss_attack()
             {
                 spot = { (near_x + _random.draw(far_x - near_x + 1)) * unit, (near_y + _random.draw(far_y - near_y + 1)) * unit };
             }
-            while(distance_squared(spot, player.position) < 2 * pile_reach * pile_reach);
+            while(distance_squared(spot, player.position) < fall_distance * fall_distance);
 
             _add({ true, false, spot, {}, fall_frames + i * fall_interval, 0, 0, true });
         }
@@ -2661,14 +2660,18 @@ void World::_add(const EnemyShot& added)
     }
 }
 
-bool World::_sets_off(const EnemyShot& pile) const
+bool World::_sets_off(const EnemyShot& pile)
 {
     const Rect bones = body_at(pile.position, 9, 8);
     bool hit = boss.kind == BossKind::rat || pile.left < -pile_stay_frames || distance_squared(pile.position, player.position) < pile_reach * pile_reach;
 
-    for(const Shot& shot : shots)
+    for(Shot& shot : shots)
     {
-        hit = hit || (shot.alive && overlaps(orb_at(shot.position), bones));
+        if(! hit && shot.alive && overlaps(orb_at(shot.position), bones))
+        {
+            hit = true;
+            shot.alive = stats.pierces;
+        }
     }
 
     return hit;

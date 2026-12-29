@@ -213,7 +213,7 @@ static void check_attacks(BossKind kind, int thrown, EnemyKind helper, int helpe
             CHECK(shots == thrown);
             for(const EnemyShot& shot : world.enemy_shots) CHECK(! shot.alive || shot.glob);
         }
-        if(world.boss.attack == BossAttack::ring) CHECK(shots == 16);
+        if(world.boss.attack == BossAttack::ring) CHECK(shots == ring_shots);
         if(world.boss.attack == BossAttack::falls)
         {
             CHECK(shots == fall_count);
@@ -241,6 +241,27 @@ static void test_every_attack_has_its_size()
     check_attacks(BossKind::troll, troll_ball_count, EnemyKind::warrior, zombie_hit_points);
 }
 
+static void test_bags_land_one_after_another()
+{
+    World world = fight(BossKind::rat);
+    world.boss.attack = BossAttack::falls;
+    world.boss.attacking = boss_attack_frames - boss_attack_hit + 1;
+    world.step(Input());
+    int landed = 0;
+    int last = 0;
+    for(int frame = 1; landed < fall_count && frame < 1000; ++frame)
+    {
+        world.boss.clock = 100000;
+        world.player.invulnerable = 10;
+        world.step(Input());
+        if(! (world.events & event_glob_lands)) continue;
+        if(landed) CHECK(frame - last == fall_interval);
+        last = frame;
+        ++landed;
+    }
+    CHECK(landed == fall_count);
+}
+
 static void test_bags_fall_and_burst_where_they_land()
 {
     World world = fight(BossKind::rat);
@@ -253,7 +274,7 @@ static void test_bags_fall_and_burst_where_they_land()
     world.step(Input());
     CHECK(alive(world.enemy_shots) == 1 && world.enemy_shots[0].falls);
     world.step(Input());
-    CHECK(alive(world.enemy_shots) == 6 && ! world.enemy_shots[0].falls);
+    CHECK(alive(world.enemy_shots) == glob_drops && ! world.enemy_shots[0].falls);
 }
 
 // --- spider
@@ -436,7 +457,7 @@ static void test_bone_piles_fall_and_lie()
             CHECK(shot.falls && world.is_free(body_at(shot.position, 8, 6)));
             const int x = (shot.position.x - world.player.position.x) / unit;
             const int y = (shot.position.y - world.player.position.y) / unit;
-            CHECK(x * x + y * y > pile_reach * pile_reach);
+            CHECK(x * x + y * y >= fall_distance * fall_distance);
         }
         // Far from all of them they stay, however long they fall
         for(EnemyShot& shot : world.enemy_shots) if(shot.alive) shot.position = at(280, 140);
@@ -465,7 +486,7 @@ static void test_a_bone_pile_bursts_when_the_player_comes_near_or_a_shot_hits_it
     World near = with_one_pile(0);
     near.player.position = at(240 - pile_reach + 2, 140);
     near.step(Input());
-    CHECK(alive(near.enemy_shots) == 6 && ! near.enemy_shots[0].falls);
+    CHECK(alive(near.enemy_shots) == glob_drops && ! near.enemy_shots[0].falls);
 
     World falling = with_one_pile(20);
     falling.player.position = at(240, 140);
@@ -475,7 +496,14 @@ static void test_a_bone_pile_bursts_when_the_player_comes_near_or_a_shot_hits_it
     World shot_at = with_one_pile(0);
     put_deadly_shot(shot_at, at(240, 140));
     shot_at.step(Input());
-    CHECK(alive(shot_at.enemy_shots) == 6 && ! shot_at.enemy_shots[0].falls);
+    CHECK(alive(shot_at.enemy_shots) == glob_drops && ! shot_at.enemy_shots[0].falls);
+    CHECK(! shot_at.shots[0].alive);
+
+    World pierced = with_one_pile(0);
+    pierced.stats.pierces = true;
+    put_deadly_shot(pierced, at(240, 140));
+    pierced.step(Input());
+    CHECK(alive(pierced.enemy_shots) == glob_drops && pierced.shots[0].alive);
 }
 
 static void test_the_piles_vanish_with_the_troll()
@@ -504,6 +532,7 @@ int main()
     test_the_rat_is_no_faster_than_fast_enemies();
     test_every_attack_has_its_size();
     test_bags_fall_and_burst_where_they_land();
+    test_bags_land_one_after_another();
     test_the_spider_dies_on_the_floor();
     test_the_spider_dashes_and_rests();
     test_the_spider_lands_where_its_shadow_held_still();
