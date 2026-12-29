@@ -455,22 +455,110 @@ static void test_a_zombie_groans_after_four_seconds_at_the_earliest()
     }
 }
 
-static void test_the_ending_starts_without_a_sound()
+// The boss room of the last floor with its exit open, on the way out
+static World leaving()
+{
+    World world = arena();
+    world.level = level_count - 1;
+    world.player.position = at(160, 30);
+    CHECK(run_until(world, 200, "u", [&]{ return world.in_courtyard && ! world.fade(); }));
+    return world;
+}
+
+static void test_the_last_exit_leads_into_the_courtyard()
+{
+    World world = leaving();
+    CHECK(! world.finished && ! world.white());
+    CHECK(world.player.position.y > 90 * unit);
+
+    // The player walks, but neither shoots, sets a staff nor uses an item, and no door leads out
+    world.carried = PickupKind::herbs;
+    const Vec before = world.player.position;
+    run(world, 20, "labx");
+    CHECK(world.carried == PickupKind::herbs);
+    CHECK(world.player.position.x < before.x);
+    CHECK(! alive(world.shots) && ! world.staffs[0].standing);
+    world.player.position = at(160, 30);
+    run(world, 40, "u");
+    CHECK(world.in_courtyard && ! world.fade() && world.player.position.y > playfield.y * unit);
+}
+
+static void test_the_courtyard_fades_to_white_and_ends_the_run()
+{
+    World world = leaving();
+    CHECK(run_until(world, courtyard_stay + 1, "", [&]{ return world.white() > 0; }));
+    CHECK(world.outside == courtyard_stay + 1);
+    run(world, courtyard_fade - 2);
+    CHECK(world.white() == courtyard_fade - 1 && ! world.finished);
+    run(world, 1);
+    CHECK(world.finished);
+}
+
+static void test_the_figure_of_the_ending_shoots_for_a_second()
+{
+    World world = leaving();
+    CHECK(run_until(world, 1000, "l", [&]{ return world.finished; }));
+    CHECK(world.player.facing == Side::down && ! world.player.walking);
+    const Vec place = world.player.position;
+    CHECK(place.x == 160 * unit && place.y == ending_y * unit);
+    run(world, 2);
+    CHECK(alive(world.shots));
+    run(world, ending_shoot_frames);
+    CHECK(! world.player.shooting);
+    run(world, 200);
+    CHECK(! alive(world.shots));
+    CHECK(world.player.position.x == place.x && world.player.position.y == place.y);
+}
+
+static void test_the_figure_of_the_ending_has_a_staff_even_if_the_last_one_broke()
+{
+    World world = leaving();
+    world.staffs_owned = 0;
+    CHECK(run_until(world, 1000, "", [&]{ return world.finished; }));
+    run(world, 2);
+    CHECK(world.armed() && alive(world.shots));
+}
+
+static Game ending()
 {
     Game game;
     game.screen = Screen::playing;
-    game.world = arena();
-    game.world.level = level_count - 1;
-    game.world.player.position = at(160, 30);
+    game.world = leaving();
     unsigned last = 0;
-    for(int i = 0; i < 200 && game.screen == Screen::playing; ++i)
+    for(int i = 0; i < 1000 && game.screen == Screen::playing; ++i)
     {
-        game.world.player.since_shot = fire_interval;
-        game.step(pad("ub"));
+        game.step(Input());
         last = game.events;
     }
     CHECK(game.screen == Screen::ending);
-    CHECK(last == 0);
+    CHECK(last == event_shot);
+    return game;
+}
+
+static void test_the_ending_offers_the_title_after_three_seconds()
+{
+    static Game game;
+    game = ending();
+    run(game, ending_choice_frames - 1, "");
+    CHECK(! game.ending_asks());
+    run(game, 1, "s");
+    CHECK(game.screen == Screen::ending);
+    run(game, 1);
+    CHECK(game.ending_asks());
+    run(game, 1, "a");
+    CHECK(game.screen == Screen::title);
+    run(game, 1);
+    run(game, 1, "s");
+    CHECK(game.screen == Screen::playing && game.world.in_well && ! game.world.in_courtyard && ! game.world.finished);
+}
+
+static void test_the_courtyard_knows_no_pause()
+{
+    static Game game;
+    game.screen = Screen::playing;
+    game.world = leaving();
+    run(game, 1, "s");
+    CHECK(game.screen == Screen::playing);
 }
 
 // --- waves
@@ -1254,7 +1342,7 @@ static void test_the_boss_takes_its_slimelets_and_shots_along()
     CHECK(world.door(Side::up) == DoorState::exit);
     world.level = level_count - 1;
     world.player.position = at(160, 30);
-    CHECK(run_until(world, 200, "u", [&]{ return world.finished; }));
+    CHECK(run_until(world, 200, "u", [&]{ return world.in_courtyard; }));
 }
 
 // --- death and screens
@@ -1343,9 +1431,7 @@ static void test_the_screens_follow_the_start_button()
     CHECK(game.screen == Screen::playing && game.world.in_well && game.english);
     game.world.finished = true;
     run(game, 1);
-    CHECK(game.screen == Screen::ending);
-    run(game, 1, "s");
-    CHECK(game.screen == Screen::title);
+    CHECK(game.screen == Screen::ending && game.english);
 }
 
 static void test_a_title_left_alone_tells_the_story()
@@ -1518,9 +1604,8 @@ static void test_start_skips_the_story()
     run(game, 1, "s");
     CHECK(game.screen == Screen::playing && game.world.in_well);
 
-    game.world.in_well = false;
-    game.world.finished = true;
-    run(game, 1);
+    game = ending();
+    run(game, ending_choice_frames + 1);
     run(game, 1, "s");
     CHECK(game.screen == Screen::title);
     run(game, title_idle_frames);
@@ -1730,7 +1815,12 @@ int main()
     test_a_player_inside_the_boss_hits_it_in_every_direction();
     test_a_shot_pushes_and_a_strike_throws_an_enemy_away();
     test_a_zombie_groans_after_four_seconds_at_the_earliest();
-    test_the_ending_starts_without_a_sound();
+    test_the_last_exit_leads_into_the_courtyard();
+    test_the_courtyard_fades_to_white_and_ends_the_run();
+    test_the_figure_of_the_ending_shoots_for_a_second();
+    test_the_figure_of_the_ending_has_a_staff_even_if_the_last_one_broke();
+    test_the_ending_offers_the_title_after_three_seconds();
+    test_the_courtyard_knows_no_pause();
     test_a_wave_closes_the_doors_until_its_last_enemy_dies();
     test_a_hit_costs_half_a_heart_and_protects_for_a_while();
     test_shots_wear_a_zombie_down();

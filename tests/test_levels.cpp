@@ -12,7 +12,7 @@ static void leave_floor(World& world)
     constexpr const char* keys[] = { "u", "r", "d", "l" };
     world.player.position = doors[int(side)];
     const int level = world.level;
-    run_until(world, 100, keys[int(side)], [&]{ return world.finished || world.level != level; });
+    run_until(world, 100, keys[int(side)], [&]{ return world.in_courtyard || world.level != level; });
 }
 
 static World on_level(int level, unsigned seed = 1)
@@ -41,7 +41,7 @@ static void test_the_exit_leads_to_the_middle_of_the_next_floor()
         {
             leave_floor(world);
             CHECK(world.level == level);
-            CHECK(! world.finished);
+            CHECK(! world.in_courtyard);
             CHECK(world.fade() == fade_frames);
             CHECK(world.room == start_room);
             CHECK(world.layout().level == level);
@@ -56,7 +56,7 @@ static void test_the_exit_leads_to_the_middle_of_the_next_floor()
             CHECK(! world.fade() && ! world.climbs);
         }
         leave_floor(world);
-        CHECK(world.finished);
+        CHECK(world.in_courtyard);
         CHECK(world.level == level_count - 1);
     }
 }

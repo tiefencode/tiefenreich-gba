@@ -962,8 +962,7 @@ def main():
         shaft.append(shaft[-96])
     write_still("story_shaft", shaft + [[(0, 0, 0)] * 192] * 48, 512)
     write_sprite("falling_figure", [place(half("ui/story/falling_figure.png"), 64, 64, bottom=False)], (64, 64))
-    court = solid(halve(read_png(assets / "rooms/surface/background.png")))
-    write_still("ending", [row[40:280] for row in court[10:170]])
+    write_background("courtyard", solid(halve(read_png(assets / "rooms/surface/background.png"))), 512)
 
 
 if __name__ == "__main__":
