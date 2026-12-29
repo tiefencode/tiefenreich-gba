@@ -360,6 +360,12 @@ namespace
         return room_order - (position.y / game::unit + offset);
     }
 
+    // In steps of 4 px, as every new order of a flying shot costs a hundredth of a frame
+    [[nodiscard]] int shot_order(const game::Vec& position, int offset)
+    {
+        return depth_order(position, offset) & ~3;
+    }
+
     // In water the wet sheets show: the same figures, their lowest rows already mixed with its colour
     [[nodiscard]] const bn::sprite_item& item_of(game::Look look, bool wet)
     {
@@ -407,6 +413,12 @@ namespace
         {
             sprite.set_tiles(item.tiles_item(), frame);
         }
+    }
+
+    void take_look(bn::sprite_ptr& sprite, const bn::sprite_ptr& other)
+    {
+        sprite.set_tiles(other.shape_size(), other.tiles());
+        sprite.set_palette(other.palette());
     }
 
     // Puts an obstacle where its footprint lies. A low one sorts by its back edge: figures behind it stay behind,
@@ -645,6 +657,11 @@ View::Stage::Stage(const bn::camera_ptr& camera) :
     for(int i = 0; i < game::max_enemy_shots; ++i)
     {
         enemy_shots.push_back(placed(bn::sprite_items::enemy_shot, camera));
+    }
+
+    for(int i = 0; i < flying.max_size(); ++i)
+    {
+        flying.push_back(placed(bn::sprite_items::enemy_shot, camera));
     }
 }
 
@@ -1212,10 +1229,15 @@ void View::_draw_room(const game::World& world)
         stage.boss_shadow.set_item(boss_here ? bn::sprite_items::boss_shadow : bn::sprite_items::shadow);
 
         // The boss spits yellow, a mage shoots red
+        const bn::sprite_item& thrown = boss_here ? level_looks[world.level].thrown : bn::sprite_items::enemy_shot;
+        stage.flying[0].set_item(bn::sprite_items::enemy_shot, shot_frame(world));
+        stage.flying[1].set_item(thrown);
+        stage.flying[2].set_item(thrown, bn::min(1, thrown.tiles_item().graphics_count() - 1));
+
         for(int i = 0; i < game::max_enemy_shots; ++i)
         {
             stage.thrown[i] = 0;
-            stage.enemy_shots[i].set_item(bn::sprite_items::enemy_shot, shot_frame(world));
+            take_look(stage.enemy_shots[i], stage.flying[0]);
         }
     }
 
@@ -1643,7 +1665,7 @@ void View::_draw_shots(const game::World& world)
         if(shot.alive)
         {
             stage.shots[i].set_position(screen(shot.position, game::orb_height + shot.lift));
-            stage.shots[i].set_z_order(depth_order(shot.position, 6));
+            stage.shots[i].set_z_order(shot_order(shot.position, 6));
             stage.shots[i].set_blending_enabled(world.stats.pierces);
 
             if(shot.harder != stage.chestnuts[i])
@@ -1687,14 +1709,9 @@ void View::_draw_shots(const game::World& world)
             {
                 sprite.set_item(bn::sprite_items::ward);
             }
-            else if(thrown)
-            {
-                const bn::sprite_item& item = level_looks[world.level].thrown;
-                sprite.set_item(item, bn::min(thrown, item.tiles_item().graphics_count()) - 1);
-            }
             else
             {
-                sprite.set_item(bn::sprite_items::enemy_shot, shot_frame(world));
+                take_look(sprite, stage.flying[thrown]);
             }
         }
 
@@ -1719,7 +1736,7 @@ void View::_draw_shots(const game::World& world)
 
         sprite.set_position(screen(shot.position, height));
         // One going out shows in front of the player it met
-        sprite.set_z_order(depth_order(shot.position, shot.warded ? 24 : 0));
+        sprite.set_z_order(shot_order(shot.position, shot.warded ? 24 : 0));
     }
 }
 
@@ -1829,8 +1846,8 @@ void View::_draw_status(const game::World& world)
 
     const int named = world.found_left ? look_of(world.found_kind, world.found) : world.level_left ? game::find_count + world.level : -1;
 
-    // One text per frame and for up to 2 s none right after a costly one: a line takes a fifth of a frame
-    if(bn::core::last_cpu_usage() > bn::fixed(0.6) && ++stage.waited < 120)
+    // One text per frame and for up to 2 s none in or right after a costly one: a line takes a quarter of a frame
+    if((bn::core::last_cpu_usage() > bn::fixed(0.6) || world.events & game::event_item_drops) && ++stage.waited < 120)
     {
         return;
     }
