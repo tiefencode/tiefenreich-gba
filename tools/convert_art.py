@@ -218,7 +218,7 @@ def gba(colour):
     return tuple(min(31, round(c / 255 * 31)) * 255 // 31 for c in colour)
 
 
-def quantise(counts, size, rounds=8):
+def quantise(counts, size, rounds=8, shade=gba):
     """Pick up to size colours for a {colour: count} histogram: median cut, then k-means."""
     boxes = [list(counts)]
     while len(boxes) < size:
@@ -247,7 +247,7 @@ def quantise(counts, size, rounds=8):
                 g[i] += c[i] * n
             g[3] += n
         palette = [tuple(g[i] / g[3] for i in range(3)) if g[3] else p for g, p in zip(groups, palette)]
-    return sorted({gba(c) for c in palette}, key=sum)
+    return sorted({shade(c) for c in palette}, key=sum)
 
 
 def histogram(pixels):
@@ -337,45 +337,89 @@ def resize(image, width, height):
     return result
 
 
-def write_background(name, picture, map_width, map_height=256):
-    """Centre a picture in a map of the given size, 15 colours per tile from 8 palettes."""
+def seen(colour):
+    """The colour in CIELAB, where equal distances look equally different, also in dark pictures."""
+    r, g, b = (v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in (c / 255 for c in colour))
+    x, y, z = (t ** (1 / 3) if t > 0.008856 else 7.787 * t + 16 / 116
+               for t in ((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047, 0.2126 * r + 0.7152 * g + 0.0722 * b,
+                         (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883))
+    return 116 * y - 16, 500 * (x - y), 200 * (y - z)
+
+
+def centre(picture, map_width, map_height):
     left, top = (map_width - len(picture[0])) // 2, (map_height - len(picture)) // 2
     full = [[(0, 0, 0)] * map_width for _ in range(map_height)]
     paste(full, picture, left, top)
-    full = [[gba(p) for p in row] for row in full]
+    return full
+
+
+def write_still(name, picture, map_height=256):
+    """Centre a picture in a map 256 px wide, 255 colours for any pixel: twice the video memory, so nothing lies over it."""
+    full = [[gba(p) for p in row] for row in centre(picture, 256, map_height)]
+    counts = histogram(p for row in full for p in row)
+    palette = quantise(counts, 255)
+    nearest = {c: 1 + min(range(len(palette)), key=lambda i: distance(c, palette[i])) for c in counts}
+    write_bmp(OUT / f"{name}.bmp", [[nearest[p] for p in row] for row in full], ([(0, 0, 0)] + palette + [(0, 0, 0)] * 256)[:256])
+    (OUT / f"{name}.json").write_text(json.dumps({"type": "regular_bg", "bpp_mode": "bpp_8"}, indent=4) + "\n")
+
+
+def write_background(name, picture, map_width, map_height=256):
+    """Centre a picture in a map of the given size, 15 colours per tile from 8 palettes."""
+    full = centre(picture, map_width, map_height)
     tiles = {}
     for ty in range(map_height // 8):
         for tx in range(map_width // 8):
             tiles[tx, ty] = histogram(full[ty * 8 + y][tx * 8 + x] for y in range(8) for x in range(8))
     used = [t for t in tiles if len(tiles[t]) > 1 or (0, 0, 0) not in tiles[t]]
+    looks = {c: seen(c) for t in used for c in tiles[t]}
 
     def mean(counts):
         total = sum(counts.values())
         return tuple(sum(c[i] * n for c, n in counts.items()) / total for i in range(3))
 
-    centres = quantise(histogram(tuple(round(v) for v in mean(tiles[t])) for t in used), 8)
+    def nearest(counts, palette):
+        """For each colour its place in the palette and how far off that looks."""
+        entries = [(*seen(p), i) for i, p in enumerate(palette)]
+        result = {}
+        for c in counts:
+            l, a, b = looks[c]
+            off, i = min([((l - x) ** 2 + (a - y) ** 2 + (b - z) ** 2, i) for x, y, z, i in entries])
+            result[c] = i, off
+        return result
+
+    def fitted(counts, palette, shade):
+        """The palette moved to the means of its colours, unused and double places given to the worst shown colours."""
+        for _ in range(3):
+            groups = [{} for _ in palette]
+            for c, (i, _) in nearest(counts, palette).items():
+                groups[i][c] = counts[c]
+            palette = sorted({shade(mean(g)) for g in groups if g})
+            while len(palette) < 15:
+                gains = {c: counts[c] * off for c, (_, off) in nearest(counts, palette).items() if shade(c) not in palette}
+                if not gains:
+                    break
+                palette.append(shade(max(gains, key=gains.get)))
+        return palette
+
+    centres = quantise(histogram(tuple(round(v) for v in mean(tiles[t])) for t in used), 8, shade=tuple)
     groups = {t: min(range(len(centres)), key=lambda i: distance(mean(tiles[t]), centres[i])) for t in used}
-    for _ in range(4):
-        palettes = []
-        for g in range(len(centres)):
+    palettes = [[(0, 0, 0)] for _ in centres]
+    # The hardware's shades come last, as they are too coarse to move in small steps
+    for shade in [tuple] * 10 + [gba] * 2:
+        for g in range(len(palettes)):
             counts = {}
             for t in used:
                 if groups[t] == g:
                     for c, n in tiles[t].items():
                         counts[c] = counts.get(c, 0) + n
-            palettes.append(quantise(counts, 15, 4) if counts else [(0, 0, 0)])
-        for t in used:
-            groups[t] = min(range(len(palettes)), key=lambda g: sum(
-                n * min(distance(c, p) for p in palettes[g]) for c, n in tiles[t].items()))
+            palettes[g] = fitted(counts, palettes[g], shade) if counts else [(0, 0, 0)]
+        places = [nearest(looks, p) for p in palettes]
+        groups = {t: min(range(len(palettes)), key=lambda g: sum(n * places[g][c][1] for c, n in tiles[t].items())) for t in used}
     indices = [[0] * map_width for _ in range(map_height)]
-    for (tx, ty), counts in tiles.items():
-        if (tx, ty) not in groups:
-            continue
-        g = groups[tx, ty]
-        nearest = {c: g * 16 + 1 + min(range(len(palettes[g])), key=lambda i: distance(c, palettes[g][i])) for c in counts}
-        for y in range(8):
-            for x in range(8):
-                indices[ty * 8 + y][tx * 8 + x] = nearest[full[ty * 8 + y][tx * 8 + x]]
+    for (tx, ty), g in groups.items():
+        for y in range(ty * 8, ty * 8 + 8):
+            for x in range(tx * 8, tx * 8 + 8):
+                indices[y][x] = g * 16 + 1 + places[g][full[y][x]][0]
     table = []
     for p in palettes:
         table += ([(0, 0, 0)] + p + [(0, 0, 0)] * 16)[:16]
@@ -780,10 +824,13 @@ def main():
     drops_of_water = water_drop()
     # The lights and the drops need 12 colours, the chestnut takes the rest
     lights = shared_palette([purple, slime, red, health, slashes, drops_of_water])
-    chestnut = [[(*p, 255) if p else (0, 0, 0, 0) for p in row] for row in resize(read_png(assets / "items/chestnut.png"), 24, 24)]
-    chestnut = [place(halve_figure(chestnut), 16, 16, bottom=False)]
-    palette = lights + quantise(histogram(p for row in chestnut[0] for p in row), 15 - len(lights))
-    write_sprite("chestnut", chestnut, (16, 16), palette)
+    chestnut = halve_figure(read_png(assets / "items/chestnut.png"))
+    # Only in its own colours and the lights' black: their yellow and green would speckle it
+    dark = min(lights, key=sum)
+    browns = quantise(histogram(p for row in chestnut for p in row if p and sum(p) > 120), 15 - len(lights))
+    chestnut = [[p and min([dark, *browns], key=lambda c: math.dist(c, p)) for p in row] for row in chestnut]
+    palette = lights + browns
+    write_sprite("chestnut", [chestnut], (16, 16), palette)
     write_sprite("drop", drops_of_water, (8, 8), palette)
     write_sprite("slash", slashes, (32, 32), palette)
     write_sprite("shot", purple, (8, 8), palette)
@@ -876,13 +923,13 @@ def main():
     title = solid(resize(read_png(assets / "ui/title_background.png"), 284, 160))
     title = [row[22:262] for row in title]
     paste(title, resize(read_png(assets / "ui/title.png"), 216, 72), 12, 2)
-    write_background("title", title, 256)
+    write_still("title", title)
     for name in ("forest", "ruins"):
         picture = solid(resize(read_png(assets / f"ui/story/{name}.png"), 284, 160))
-        write_background(f"story_{name}", [row[22:262] for row in picture], 256)
+        write_still(f"story_{name}", [row[22:262] for row in picture])
     # Larger than the screen, so its shaking shows no edge
     picture = solid(resize(read_png(assets / "ui/story/collapse.png"), 302, 170))
-    write_background("story_collapse", [row[23:279] for row in picture], 256)
+    write_still("story_collapse", [row[23:279] for row in picture])
     write_background("well", solid(halve(read_png(assets / "rooms/well/background.png"))), 512)
     write_water("cistern_water", lambda x, y: 18 <= x < 302 and 16 <= y < 159, CISTERN_WATER, (170, 200, 206))
     write_light("light", (160, 248, 112))
@@ -891,10 +938,10 @@ def main():
     shaft = solid(resize(read_png(assets / "ui/story/shaft.png"), 192, 576))[:304]
     while len(shaft) < 464:
         shaft.append(shaft[-96])
-    write_background("story_shaft", shaft + [[(0, 0, 0)] * 192] * 48, 256, 512)
+    write_still("story_shaft", shaft + [[(0, 0, 0)] * 192] * 48, 512)
     write_sprite("falling_figure", [place(half("ui/story/falling_figure.png"), 64, 64, bottom=False)], (64, 64))
     court = solid(halve(read_png(assets / "rooms/surface/background.png")))
-    write_background("ending", [row[40:280] for row in court[10:170]], 256)
+    write_still("ending", [row[40:280] for row in court[10:170]])
 
 
 if __name__ == "__main__":
