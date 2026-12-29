@@ -512,9 +512,26 @@ def write_flooded(room, place, picture, covers, colours, line=None):
     write_water(f"{place}_water", lambda x, y: near(x, y, 2), colours)
 
 
-def write_light(name, colour):
-    """A background of one colour. Laid half transparent over the room, it shines where the game cuts a window for it."""
-    write_bmp(OUT / f"{name}.bmp", [[1] * 256 for _ in range(256)], [(0, 0, 0), colour] + [(0, 0, 0)] * 14)
+def write_light(name):
+    """A pillar of light, half transparent over the room: opening, wide, and two steps of its shimmer, 64 px each side by
+    side. It is brightest in the middle, nearly as dark as the room at its edge, and ends in a pool on the floor in row 200."""
+    dark, green, bright = (20, 44, 28), (96, 208, 88), (224, 255, 168)
+    palette = [tuple(round(a + (b - a) * t) for a, b in zip(*pair))
+               for pair, steps in (((dark, green), 9), ((green, bright), 6)) for t in (i / (steps - 1) for i in range(steps))]
+    order = (0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5)
+    pillars = ((5, 0), (12, 0), (19, 0), (19, 1))
+    rows = []
+    for y in range(256):
+        row = []
+        for x in range(256):
+            half, step = pillars[x // 64]
+            across, down = x % 64 - 31.5, y - 200
+            beam = max(0, 1 - (across / half) ** 2) * (0.8 + 0.2 * math.cos(across * 0.9 + step * math.pi)) if down <= 0 else 0
+            reach = math.hypot(across / (half + 9), down / (half * 0.32 + 3))
+            glow = max(beam, 0.75 * min(1, (1 - reach) * 3) if reach < 1 else 0)
+            row.append(min(15, int(glow * 15 + order[y % 4 * 4 + x % 4] / 16)))
+        rows.append(row)
+    write_bmp(OUT / f"{name}.bmp", rows, [(0, 0, 0)] + palette)
     (OUT / f"{name}.json").write_text(json.dumps({"type": "regular_bg", "bpp_mode": "bpp_4"}, indent=4) + "\n")
 
 
@@ -560,6 +577,21 @@ def water_drop():
     for frame in dots:
         frames.append([[None] * 8 for _ in range(8)])
         for x, y, colour in frame:
+            frames[-1][y][x] = colour
+    return frames
+
+
+def spark():
+    """A spark rising in the pillar of light: it lights up, shines and goes out."""
+    white, pale, green = (255, 255, 255), (238, 238, 123), (189, 197, 49)
+    small = ((3, 3, pale),)
+    middle = ((3, 3, white), (2, 3, green), (4, 3, green), (3, 2, green), (3, 4, green))
+    large = ((3, 3, white), (2, 3, pale), (4, 3, pale), (3, 2, pale), (3, 4, pale),
+             (1, 3, green), (5, 3, green), (3, 1, green), (3, 5, green))
+    frames = []
+    for dots in (small, middle, large):
+        frames.append([[None] * 8 for _ in range(8)])
+        for x, y, colour in dots:
             frames[-1][y][x] = colour
     return frames
 
@@ -851,6 +883,7 @@ def main():
     palette = lights + browns
     write_sprite("chestnut", [chestnut], (16, 16), palette)
     write_sprite("drop", drops_of_water, (8, 8), palette)
+    write_sprite("spark", spark(), (8, 8), palette)
     write_sprite("slash", slashes, (32, 32), palette)
     write_sprite("shot", purple, (8, 8), palette)
     write_sprite("enemy_shot", slime + red + white + fire, (8, 8), palette)
@@ -953,7 +986,7 @@ def main():
     # Larger than the screen, so its shaking shows no edge
     picture = solid(resize(read_png(assets / "ui/story/collapse.png"), 302, 170))
     write_still("story_collapse", [row[23:279] for row in picture])
-    write_light("light", (160, 248, 112))
+    write_light("light")
     write_flooded("well", "well", solid(halve(read_png(assets / "rooms/well/background.png"))),
                   lambda x, y: (x - 160) ** 2 + (y - 90) ** 2 < 71 ** 2 and not (143 <= x < 178 and y < 47), WELL_WATER)
     # The shaft falls on as long as wanted: below row 304 it repeats the 96 rows above, where its stones fit best

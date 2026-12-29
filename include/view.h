@@ -22,6 +22,7 @@ public:
 private:
     static constexpr int max_hearts = 9;           // with every item that adds one
     static constexpr int health_cells = 8;
+    static constexpr int max_sparks = 7;
     static constexpr int max_bursts = 3;           // crates seen breaking at once
     static constexpr int burst_splinters = 5;
 
@@ -47,6 +48,7 @@ private:
         bn::vector<bn::sprite_ptr, game::max_staffs> crystals;
         bn::vector<bn::sprite_ptr, game::max_loot> loot;
         bn::vector<bn::sprite_ptr, health_cells> health;
+        bn::vector<bn::sprite_ptr, max_sparks> sparks; // in the pillar of light
         bn::vector<bn::sprite_ptr, 4> doors;
         bn::vector<bn::sprite_ptr, game::max_enemies> enemies;
         bn::vector<bn::sprite_ptr, game::max_enemies> enemy_shadows;

@@ -142,6 +142,7 @@
 #include "bn_sprite_items_shot.h"
 #include "bn_sprite_items_slash.h"
 #include "bn_sprite_items_slot.h"
+#include "bn_sprite_items_spark.h"
 #include "bn_sprite_items_splinter.h"
 #include "bn_sprite_items_countdown.h"
 #include "bn_sprite_items_dust.h"
@@ -180,6 +181,7 @@ namespace
     constexpr int status_priority = 0;             // of the hardware's layers, 3 for the room and its figures
     constexpr int wading_priority = 1;
     constexpr int light_priority = 1;
+    constexpr int room_priority = 3;
     constexpr int water_priority = 2;
     constexpr int water_edge = 47;                 // the row of the well's stairs above which they are dry
     constexpr bn::fixed music_volume = 0.5;
@@ -587,6 +589,12 @@ View::Stage::Stage(const bn::camera_ptr& camera) :
         health.push_back(fixed_icon(bn::sprite_items::health_bar, -28 + i * 8, 72));
     }
 
+    for(int i = 0; i < max_sparks; ++i)
+    {
+        sparks.push_back(placed(bn::sprite_items::spark, camera));
+        sparks.back().set_bg_priority(light_priority);
+    }
+
     for(int i = 0; i < 4; ++i)
     {
         const bool upright = i % 2;
@@ -782,6 +790,7 @@ void View::_make_background(const game::World& world)
     }
 
     _light = bn::regular_bg_items::light.create_bg(0, 0);
+    _light->set_camera(_camera);
     _light->set_priority(light_priority);
     _light->set_blending_enabled(true);
     _light->set_visible(false);
@@ -1653,18 +1662,38 @@ void View::_draw_shots(const game::World& world)
     }
 }
 
-// A pillar of light on the player: it opens, stands and closes
+// A pillar of light around the player, who stands before it: it opens, shimmers and closes, and sparks rise in it
 void View::_draw_light(const game::World& world)
 {
+    Stage& stage = *_stage;
+    const int age = game::light_frames - world.light;
     _light->set_visible(world.light);
+    stage.player.set_bg_priority(world.light ? light_priority : room_priority);
+
+    for(int i = 0; i < max_sparks; ++i)
+    {
+        constexpr int rise_frames = 28;
+        constexpr int across[max_sparks] = { -11, 9, -3, 14, -15, 4, -8 };
+        const int risen = age - 4 - i * 4;
+        const bool rises = world.light && risen >= 0 && risen < rise_frames;
+        stage.sparks[i].set_visible(rises);
+
+        if(rises)
+        {
+            stage.sparks[i].set_position(screen(world.player.position, risen * 3 / 2) + bn::fixed_point(across[i], 0));
+            show_frame(stage.sparks[i], bn::sprite_items::spark, bn::min(risen, rise_frames - 1 - risen) / 5);
+        }
+    }
 
     if(world.light)
     {
-        constexpr int widest = 18;
-        const int age = game::light_frames - world.light;
-        const int half = bn::min(bn::min(2 + age * 2, world.light), widest);
+        constexpr int half = 32;                   // of the room each pillar has in the picture
+        constexpr int foot = 200;                  // its row there
+        const int open = bn::min(age, world.light) / 3;
+        const int pillar = open < 2 ? open : 2 + age / 5 % 2;
         const bn::fixed_point feet = screen(world.player.position);
-        bn::rect_window::internal().set_boundaries(-room_centre_y, feet.x() - half, feet.y() + 3, feet.x() + half);
+        _light->set_position(feet.x() + 128 - half - pillar * 2 * half, feet.y() + 128 - foot);
+        bn::rect_window::internal().set_boundaries(-room_centre_y, feet.x() - half, feet.y() + 10, feet.x() + half);
     }
 }
 
