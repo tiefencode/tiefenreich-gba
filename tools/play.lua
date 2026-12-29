@@ -449,20 +449,17 @@ local function on_frame()
             local base = game + at.enemies + i * at.enemy_size
             if emu:read8(base + at.enemy_state) == 2 then
                 if room % 2 == 0 then
-                    -- Everybody burns and is poisoned for good, elsewhere the items do it
-                    for _, status in ipairs({ base + at.enemy_burning, base + at.enemy_poisoned, game + at.poisoned, game + at.boss_burning, game + at.boss_poisoned }) do
+                    -- Every other one burns or is poisoned for good, so both colours show, elsewhere the items do it
+                    for _, status in ipairs({ base + (i % 2 == 0 and at.enemy_burning or at.enemy_poisoned), game + at.poisoned, game + at.boss_burning }) do
                         emu:write32(status, 100)
                         emu:write32(status + 4, 0)
                     end
                     if count >= 2 then shot("flashing" .. frame % 60 // 6) end
                 end
-                -- A bag every two seconds, though the staffs do the shooting
-                if frame % 120 == 0 then
-                    emu:write32(game + at.bag_left, 54)
-                    emu:write32(game + at.bag_position, int(at.player) + 24 * 256)
-                    emu:write32(game + at.bag_position + 4, int(at.player + 4))
-                end
-                if frame % 120 == 30 or frame % 120 == 62 then shot("bag" .. frame % 120) end
+                -- A bag as often as anybody shoots
+                emu:write32(game + at.bag_wait, 0)
+                if int(at.bag_left) == 20 then shot("bag") end
+                if int(at.bag_left) == 0 and int(at.bag_wait) == 0 then shot("burst") end
             end
         end
         -- Both friends at once, the eye on its round on the first floor

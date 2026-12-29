@@ -79,7 +79,8 @@ constexpr int poison_damage = 28;
 constexpr int poison_frames = 360;                // on the player
 constexpr int egg_poison_frames = 720;            // on whoever touches the player
 constexpr int bag_interval = 600;                 // between two plague bags of the player
-constexpr int bag_drop_damage = 14;
+constexpr int bag_damage = 14;                     // also of each drop
+constexpr int bag_half = 6;
 constexpr int bag_poison_frames = 180;
 constexpr int lantern_radius = 44;                 // px of its circle around the player
 constexpr int lantern_linger = 30;                 // frames of burning outside it
@@ -292,13 +293,14 @@ struct Shot
     bool poisons;                                  // a drop of a plague bag
 };
 
-// Of the player, falling on an enemy
+// Thrown by the player with the plague sack
 struct Bag
 {
     int wait;                                      // frames to the next one
-    int left;                                      // frames it still falls, 0 for none
-    bool lands;                                    // in this frame
-    Vec position;                                  // where it lands
+    int left;                                      // frames it still flies, 0 for none
+    bool bursts;                                   // in this frame
+    Vec position;                                  // on the ground, as a shot's
+    Vec velocity;
 };
 
 struct EnemyShot
@@ -569,7 +571,7 @@ private:
     void _step_player(const Input& input);
     void _step_staffs(const Input& input);
     void _set_staff();
-    void _throw_bag();
+    void _throw_bag(const Vec& velocity);
     void _step_bag();
     GAME_FAST void _step_shots();
     GAME_FAST void _step_enemy_shots();

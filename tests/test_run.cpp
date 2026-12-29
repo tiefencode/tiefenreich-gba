@@ -1997,78 +1997,98 @@ static void test_the_one_after_a_blue_enemy_is_not_poisoned()
 
 // --- plague bag
 
-static World throwing(const Vec& target, unsigned items = bit(Item::plague_bag))
+static World throwing(const Vec& target)
 {
-    World world = with(items);
-    world.player.facing = Side::left;
+    World world = with(bit(Item::plague_bag));
+    world.player.facing = Side::right;
     put_zombie(world, target).hit_points = 1000;
     return world;
 }
 
-static void test_a_shot_drops_a_bag_on_the_nearest_enemy_every_ten_seconds()
+static int drops_of(const World& world)
 {
-    World without = throwing(at(200, 90), 0);
+    int drops = 0;
+    for(const Shot& shot : world.shots) drops += shot.alive && shot.poisons && shot.damage == bag_damage;
+    return drops;
+}
+
+static void test_a_shot_throws_a_bag_ahead_every_ten_seconds()
+{
+    World without = with(0);
     run(without, 1, "b");
     CHECK(! without.bag.left);
-    World alone = with(bit(Item::plague_bag));
-    run(alone, 1, "b");
-    CHECK(! alone.bag.left);
 
-    World world = throwing(at(200, 90));
+    World world = with(bit(Item::plague_bag));
+    world.player.facing = Side::right;
+    const Vec from = world.player.position;
     run(world, 1);
     CHECK(! world.bag.left);
-    const Vec target = world.enemies[0].position;
-    run(world, 1, "b");
-    CHECK(world.bag.left && world.bag.position.x == target.x && world.bag.position.y == target.y);
-    int frames = 0;
-    while(! world.bag.lands && frames < 1000) { run(world, 1); ++frames; }
-    CHECK(frames == fall_frames - 1);
-    while(! world.bag.left && frames < 2000) { world.player.half_hearts = 6; run(world, 1, "b"); ++frames; }
+    run(world, 10, "b");
+    CHECK(world.bag.left && world.bag.position.x > from.x && world.bag.position.y == from.y);
+    int frames = 10;
+    while(! world.bag.bursts && frames < 1000) { run(world, 1); ++frames; }
+    // It ends where a shot does
+    CHECK(std::abs(world.bag.position.x - from.x - world.stats.range) <= 2 * shot_speed);
+    CHECK(! world.bag.left && drops_of(world) == glob_drops);
+    run(world, 1);
+    CHECK(! world.bag.bursts);
+    ++frames;
+    while(! world.bag.left && frames < 2000) { run(world, 1, "b"); ++frames; }
     CHECK(frames >= bag_interval && frames <= bag_interval + world.stats.fire_interval);
 }
 
-static void test_the_shot_of_a_standing_staff_drops_a_bag_too()
+static void test_the_shot_of_a_standing_staff_throws_a_bag_from_the_player()
 {
-    World world = throwing(at(250, 90));
+    World world = throwing(at(250, 140));
     world.staffs[0] = { true, at(200, 90), staff_half_hearts, 0, 0, 0 };
     CHECK(run_until(world, 120, "", [&] { return world.bag.left > 0; }));
+    CHECK(std::abs(world.bag.position.x - world.player.position.x) < 8 * unit);
+    CHECK(world.bag.velocity.x > 0 && world.bag.velocity.y > 0);
 }
 
-static void test_the_bag_bursts_into_six_poisoning_drops()
+static void test_the_bag_bursts_at_an_enemy_and_its_drops_fly_on_to_others()
 {
-    World world = throwing(at(200, 90), bit(Item::plague_bag) | bit(Item::needle));
-    world.player.position = at(40, 40);
-    world.bag.left = 1;
-    world.bag.position = at(240, 130);
-    run(world, 1);
-    CHECK(world.bag.lands && ! world.bag.left);
-    int drops = 0;
-    for(const Shot& shot : world.shots) drops += shot.alive && shot.poisons && shot.damage == bag_drop_damage;
-    CHECK(drops == glob_drops);
-    run(world, 1);
-    CHECK(! world.bag.lands);
+    World world = throwing(at(150, 90));
+    run(world, 1, "b");
+    for(Shot& shot : world.shots) shot = Shot();
+    CHECK(run_until(world, 60, "", [&] { return world.bag.bursts; }));
+    CHECK(drops_of(world) == glob_drops);
+    run(world, 5);
+    // Only the bag itself hurt it
+    CHECK(world.enemies[0].hit_points == 1000 - bag_damage && world.enemies[0].poisoned.left > bag_poison_frames - 8);
+
+    World other = throwing(at(200, 90));
+    other.shots[0] = Shot();
+    other.shots[0].alive = other.shots[0].poisons = true;
+    other.shots[0].position = other.enemies[0].position;
+    other.shots[0].damage = bag_damage;
+    run(other, 1);
+    CHECK(other.enemies[0].hit_points == 1000 - bag_damage && other.enemies[0].poisoned.left);
 }
 
-static void test_a_drop_hurts_and_poisons_an_enemy_and_the_boss()
+static void test_the_bag_poisons_the_boss()
 {
-    World world = throwing(at(200, 90));
-    world.player.position = at(290, 150);
-    world.bag.left = 1;
-    world.bag.position = world.enemies[0].position;
-    run(world, 2);
-    const int left = world.enemies[0].hit_points;
-    CHECK(left < 1000 && (1000 - left) % bag_drop_damage == 0);
-    CHECK(world.enemies[0].poisoned.left > bag_poison_frames - 3);
+    World world = with(bit(Item::plague_bag));
+    world.player.facing = Side::right;
+    world.boss.state = BossState::fighting;
+    world.boss.position = at(160, 95);
+    world.boss.hit_points = 1000;
+    world.boss.clock = 1000;
+    run(world, 1, "b");
+    for(Shot& shot : world.shots) shot = Shot();
+    CHECK(run_until(world, 60, "", [&] { return world.bag.bursts; }));
+    CHECK(world.boss.hit_points == 1000 - bag_damage && world.boss.poisoned.left > 0);
+}
 
-    World fight = with(bit(Item::plague_bag));
-    fight.boss.state = BossState::fighting;
-    fight.boss.position = at(200, 90);
-    fight.boss.hit_points = 1000;
-    fight.boss.clock = 1000;
-    run(fight, 1, "b");
-    CHECK(fight.bag.left);
-    run(fight, fall_frames + 1);
-    CHECK(fight.boss.hit_points < 1000 && fight.boss.poisoned.left > 0);
+static void test_a_bag_at_a_wall_bursts_into_the_room()
+{
+    World world = with(bit(Item::plague_bag));
+    world.player.position = at(270, 90);
+    world.player.facing = Side::right;
+    run(world, 1, "b");
+    for(Shot& shot : world.shots) shot = Shot();
+    CHECK(run_until(world, 60, "", [&] { return world.bag.bursts; }));
+    CHECK(drops_of(world) == glob_drops);
 }
 
 static void test_a_bag_does_not_follow_into_the_next_room()
@@ -2177,10 +2197,11 @@ int main()
     test_the_egg_poisons_the_player_once_and_the_ham_halves_it();
     test_whoever_touches_the_player_with_the_egg_is_poisoned();
     test_the_one_after_a_blue_enemy_is_not_poisoned();
-    test_a_shot_drops_a_bag_on_the_nearest_enemy_every_ten_seconds();
-    test_the_shot_of_a_standing_staff_drops_a_bag_too();
-    test_the_bag_bursts_into_six_poisoning_drops();
-    test_a_drop_hurts_and_poisons_an_enemy_and_the_boss();
+    test_a_shot_throws_a_bag_ahead_every_ten_seconds();
+    test_the_shot_of_a_standing_staff_throws_a_bag_from_the_player();
+    test_the_bag_bursts_at_an_enemy_and_its_drops_fly_on_to_others();
+    test_the_bag_poisons_the_boss();
+    test_a_bag_at_a_wall_bursts_into_the_room();
     test_a_bag_does_not_follow_into_the_next_room();
     return report();
 }

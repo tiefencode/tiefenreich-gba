@@ -51,7 +51,7 @@ int main()
     FIELD("mage", world._mage);
     FIELD("colour", world._colour);
     FIELD("bag_left", world.bag.left);
-    FIELD("bag_position", world.bag.position);
+    FIELD("bag_wait", world.bag.wait);
     FIELD("poisoned", world.player.poisoned);
     FIELD("boss_burning", world.boss.burning);
     FIELD("boss_poisoned", world.boss.poisoned);

@@ -5,6 +5,7 @@
 #include "bn_random.h"
 #include "bn_regular_bg_ptr.h"
 #include "bn_sprite_affine_mat_ptr.h"
+#include "bn_sprite_palette_ptr.h"
 #include "bn_sprite_ptr.h"
 #include "bn_sprite_text_generator.h"
 #include "bn_vector.h"
@@ -26,6 +27,14 @@ private:
     static constexpr int max_bursts = 3;           // crates seen breaking at once
     static constexpr int burst_splinters = 5;
 
+    // The colour of all burning or all poisoned figures
+    struct Tint
+    {
+        bn::optional<bn::sprite_palette_ptr> palette;
+        bool used = false;                         // in this frame
+        bool stale = false;                        // still in its first colours
+    };
+
     // The sprites of a running game, made when it starts and dropped with it
     struct Stage
     {
@@ -34,7 +43,7 @@ private:
         bn::sprite_ptr player;
         bn::sprite_ptr player_shadow;
         bn::sprite_ptr outline;                    // of the player with the moonstone ring
-        bn::sprite_ptr bag;                        // of the player, falling
+        bn::sprite_ptr bag;                        // thrown by the player
         bn::sprite_ptr eye;                        // on its round or flying
         bn::sprite_ptr eye_shadow;
         bn::sprite_ptr skunk;
@@ -53,6 +62,7 @@ private:
         bn::vector<bn::sprite_ptr, max_hearts> hearts;
         bn::vector<bn::sprite_ptr, game::max_staffs> staffs;
         bn::vector<bn::sprite_ptr, game::max_staffs> masks;     // of the light under them
+        Tint tints[2];                             // red and green
         bn::vector<bn::sprite_ptr, 4> circle;      // of the lantern's light, a quarter each
         bn::vector<bn::sprite_ptr, game::max_staffs> crystals;
         bn::vector<bn::sprite_ptr, game::max_loot> loot;
@@ -125,6 +135,8 @@ private:
     void _draw_wader(const game::World& world);
     void _move_water();
     void _wave_floor();
+    void _colour(bn::sprite_ptr& figure, const bn::sprite_palette_item& own, const game::Status& burning, const game::Status& poisoned);
+    void _step_tints();
     void _draw_player(const game::World& world);
     void _draw_friends(const game::World& world);
     void _draw_enemies(const game::World& world);

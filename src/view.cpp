@@ -1,5 +1,6 @@
 #include "view.h"
 
+#include "bn_array.h"
 #include "bn_bg_palette_ptr.h"
 #include "bn_bg_palettes.h"
 #include "bn_bgs_mosaic.h"
@@ -244,18 +245,18 @@ namespace
     };
     constexpr bn::sprite_palette_item poisoned_palette(poisoned_colors, bn::bpp_mode::BPP_4);
 
-    // The colour a figure flashes in, if any: green once a second, red up to six times as in the original. They take
-    // turns with a frame between them, as there is room for one palette only
-    [[nodiscard]] const bn::sprite_palette_item* flashing(const game::Status& burning, const game::Status& poisoned, int clock)
+    // The colours of a tinted figure, from half (16) to the full (32) tint over a brown like that of all figures
+    void tint(bn::sprite_palette_ptr& palette, const bn::color (&full)[16], int strength)
     {
-        const int now = clock % 60;
+        bn::array<bn::color, 16> colors;
 
-        if(now >= 46 && now < 59)
+        for(int i = 1; i < 16; ++i)
         {
-            return poisoned.left ? &poisoned_palette : nullptr;
+            const auto mixed = [&](int own, int tinted) { return own + (tinted - own) * strength / 32; };
+            colors[i] = bn::color(mixed(i * 3 / 2, full[i].red()), mixed(i * 9 / 8, full[i].green()), mixed(i, full[i].blue()));
         }
 
-        return burning.left && now < 45 && now % 10 < 5 ? &burning_palette : nullptr;
+        palette.set_colors(colors);
     }
 
     // The font uses two colours, its letters and their shade
@@ -361,7 +362,7 @@ namespace
         { bn::sprite_items::item_ham, { "Magischer Schinken", "Magic Ham" },
           { "Vergiftungen dauern kürzer", "Poison wears off sooner" } },
         { bn::sprite_items::item_plague_bag, { "Pestsack", "Plague Sack" },
-          { "Säcke vergiften deine Gegner", "Sacks poison your enemies" } },
+          { "Wirft Säcke, die vergiften", "Throws sacks that poison" } },
         { bn::sprite_items::item_speed_book, { "Zauberbuch: Kunst des Laufens", "Spellbook: The Art of Running" },
           { "R: Etwas schneller", "R: A bit faster" } },
         { bn::sprite_items::item_range_book, { "Zauberbuch: Auf Distanz schießen", "Spellbook: Shooting from Afar" },
@@ -519,15 +520,8 @@ namespace
         return *(wet ? wet_items : items)[int(kind)];
     }
 
-    [[nodiscard]] const bn::sprite_palette_item& palette_of(const game::Enemy& enemy, int clock)
+    [[nodiscard]] const bn::sprite_palette_item& palette_of(const game::Enemy& enemy)
     {
-        const bn::sprite_palette_item* colour = flashing(enemy.burning, enemy.poisoned, clock);
-
-        if(colour && ! enemy.flash && enemy.state != game::EnemyState::dying)
-        {
-            return *colour;
-        }
-
         switch(enemy.flash ? game::EnemyColour::none : enemy.colour)
         {
         case game::EnemyColour::yellow:
@@ -541,12 +535,6 @@ namespace
         default:
             return enemy.flash ? white_palette : item_of(enemy.kind, false).palette_item();
         }
-    }
-
-    // Of a bag or a pile of bones, some frames before it lands
-    [[nodiscard]] int falling_height(int left)
-    {
-        return 5 + bn::max(left, 0) * 20 / 9;
     }
 
     [[nodiscard]] int player_frame(const game::Player& player, bool armed, int clock)
@@ -653,7 +641,7 @@ View::Stage::Stage(const bn::camera_ptr& camera) :
     player(placed(bn::sprite_items::player, camera)),
     player_shadow(shadow(bn::sprite_items::shadow, camera)),
     outline(shadow(bn::sprite_items::player_outline, camera)),
-    bag(placed(bn::sprite_items::plague_bag, camera)),
+    bag(placed(bn::sprite_items::shot, camera)),
     eye(placed(bn::sprite_items::eye, camera)),
     eye_shadow(shadow(bn::sprite_items::shadow, camera)),
     skunk(placed(bn::sprite_items::skunk, camera)),
@@ -799,7 +787,7 @@ void View::update(const game::Game& game)
 
     _play(game.events, game.world.level);
 
-    if(game.screen == game::Screen::playing && game.world.bag.lands)
+    if(game.screen == game::Screen::playing && game.world.bag.bursts)
     {
         _play(game::event_glob_lands, int(game::BossKind::rat));
     }
@@ -1225,6 +1213,7 @@ void View::_draw_world(const game::World& world)
     _draw_friends(world);
     _draw_enemies(world);
     _draw_boss(world);
+    _step_tints();
     _draw_shots(world);
     _draw_light(world);
     _draw_status(world);
@@ -1543,6 +1532,7 @@ void View::_draw_wader(const game::World& world)
     _wader->set_position(_stage->player.position());
     _wader->set_horizontal_flip(_stage->player.horizontal_flip());
     _wader->set_z_order(_stage->player.z_order());
+    _wader->set_palette(_stage->player.palette());
     _wader->set_visible(true);
     _stage->player_shadow.set_visible(! wet);
     _stage->player_shadow.set_bg_priority(wading_priority);
@@ -1591,6 +1581,61 @@ void View::_wave_floor()
     bn::hdma::start(bn::span<const uint16_t>(table, lines), floor_offset);
 }
 
+// A burning figure stays red and a poisoned one green, whoever is both red. How strong the colour is swells and fades
+void View::_colour(bn::sprite_ptr& figure, const bn::sprite_palette_item& own, const game::Status& burning, const game::Status& poisoned)
+{
+    Tint& tint = _stage->tints[burning.left ? 0 : 1];
+
+    if(burning.left || poisoned.left)
+    {
+        tint.used = true;
+
+        if(! tint.palette)
+        {
+            tint.palette = (burning.left ? burning_palette : poisoned_palette).create_new_palette();
+            tint.stale = true;
+        }
+
+        figure.set_palette(*tint.palette);
+    }
+    else
+    {
+        figure.set_palette(own);
+    }
+}
+
+// Once all figures are drawn, as one that is no longer tinted gives its palette back
+void View::_step_tints()
+{
+    for(int i = 0; i < 2; ++i)
+    {
+        Tint& tint = _stage->tints[i];
+
+        if(! tint.used && tint.palette)
+        {
+            // After a reset of the room, enemies that are gone may still hold it
+            for(bn::sprite_ptr& sprite : _stage->enemies)
+            {
+                if(sprite.palette() == *tint.palette)
+                {
+                    sprite.set_palette(bn::sprite_items::zombie.palette_item());
+                }
+            }
+
+            tint.palette.reset();
+        }
+        else if(tint.used && (tint.stale || _clock % 4 == 0))
+        {
+            tint.stale = false;
+            // Red comes and goes in two thirds of a second, green in one and a half
+            const int phase = _clock * (i ? 4 : 9) % 360;
+            ::tint(*tint.palette, i ? poisoned_colors : burning_colors, (24 - 8 * bn::degrees_lut_cos(phase)).round_integer());
+        }
+
+        tint.used = false;
+    }
+}
+
 void View::_draw_player(const game::World& world)
 {
     Stage& stage = *_stage;
@@ -1604,8 +1649,7 @@ void View::_draw_player(const game::World& world)
     const bn::sprite_item& item = flooded ? (armed ? bn::sprite_items::player_wet : bn::sprite_items::player_sword_wet) :
                                             (armed ? bn::sprite_items::player : bn::sprite_items::player_sword);
     show_frame(stage.player, item, player_frame(player, armed, _clock));
-    const bn::sprite_palette_item* colour = flashing({}, player.poisoned, _clock);
-    stage.player.set_palette(colour && ! player.dead && ! _in_well && ! _in_courtyard ? *colour : item.palette_item());
+    _colour(stage.player, item.palette_item(), {}, player.dead ? game::Status() : player.poisoned);
     stage.player.set_horizontal_flip(! player.dead && ! player.hurt && player.facing == game::Side::left);
     stage.player.set_z_order(depth_order(player.position, game::player_half_height));
     stage.player.set_visible(player.dead || player.hurt || (player.invulnerable / 6) % 2 == 0);
@@ -1760,7 +1804,8 @@ void View::_draw_enemies(const game::World& world)
         const bool looks_left = enemy.kind == game::EnemyKind::slimelet;
         sprite.set_position(screen(enemy.position, 12));
         show_frame(sprite, item_of(enemy.kind, flooded), enemy_frame(enemy, _clock + i * 7));
-        sprite.set_palette(palette_of(enemy, _clock));
+        const bool tinted = ! enemy.flash && enemy.state != game::EnemyState::dying;
+        _colour(sprite, palette_of(enemy), tinted ? enemy.burning : game::Status(), tinted ? enemy.poisoned : game::Status());
         sprite.set_horizontal_flip(looks_left != (enemy.facing == game::Side::left));
         sprite.set_z_order(depth_order(enemy.position, game::enemy_half_height));
         ground.set_position(screen(enemy.position));
@@ -1782,9 +1827,9 @@ void View::_draw_boss(const game::World& world)
         stage.boss.set_position(screen(boss.position, 25 + boss.height()));
         const bn::sprite_item& look = level_looks[world.level].boss;
         show_frame(stage.boss, look, boss_frame(boss, _clock));
-        const bn::sprite_palette_item* colour = flashing(boss.burning, boss.poisoned, _clock);
-        stage.boss.set_palette(boss.flash ? white_palette : colour && boss.state == game::BossState::fighting ? *colour :
-                                                            look.palette_item());
+        const bool tinted = ! boss.flash && boss.state == game::BossState::fighting;
+        _colour(stage.boss, boss.flash ? white_palette : look.palette_item(), tinted ? boss.burning : game::Status(),
+                tinted ? boss.poisoned : game::Status());
         stage.boss.set_horizontal_flip(boss.faces_left);
         stage.boss.set_z_order(depth_order(boss.position, game::boss_half_height));
         stage.boss_shadow.set_position(screen(boss.position, -1));
@@ -1827,7 +1872,7 @@ void View::_draw_shots(const game::World& world)
 
             if(! shot.harder)
             {
-                show_frame(stage.shots[i], bn::sprite_items::shot, shot.poisons ? 2 : world.stats.ignites);
+                show_frame(stage.shots[i], bn::sprite_items::shot, world.stats.ignites);
             }
 
             if(shot.pressed)
@@ -1845,9 +1890,20 @@ void View::_draw_shots(const game::World& world)
         }
     }
 
-    stage.bag.set_visible(world.bag.left);
-    stage.bag.set_position(screen(world.bag.position, falling_height(world.bag.left)));
-    stage.bag.set_z_order(shot_order(world.bag.position, 0));
+    if((world.bag.left != 0) != stage.bag.visible())
+    {
+        // Hidden it would hold on to the palette of the crates
+        stage.bag.set_visible(world.bag.left);
+        stage.bag.set_rotation_angle(0);
+        stage.bag.set_item(world.bag.left ? bn::sprite_items::plague_bag : bn::sprite_items::shot);
+    }
+
+    if(world.bag.left)
+    {
+        stage.bag.set_position(screen(world.bag.position, game::orb_height));
+        stage.bag.set_rotation_angle(_clock * 8 % 360);
+        stage.bag.set_z_order(shot_order(world.bag.position, 6));
+    }
 
     for(int i = 0; i < game::max_enemy_shots; ++i)
     {
@@ -1891,7 +1947,7 @@ void View::_draw_shots(const game::World& world)
 
         if(shot.falls)
         {
-            height = falling_height(shot.left);
+            height = 5 + bn::max(shot.left, 0) * 20 / 9;
         }
 
         sprite.set_position(screen(shot.position, height));
@@ -1986,6 +2042,8 @@ void View::_draw_circles(const game::World& world)
         }
     }
 
+    // Under the lantern's dark three tenths of the light are left
+    bn::blending::set_transparency_alpha(darkens ? bn::fixed(0.7) : bn::fixed(0.5));
     _light->set_visible(world.light || shown);
     _light->set_priority(world.light || darkens ? light_priority : room_priority);
     bn::window::internal().set_show_bg(*_light, world.light);

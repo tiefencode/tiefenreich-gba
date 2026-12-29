@@ -981,7 +981,7 @@ void World::step(const Input& input)
     found_left -= found_left > 0;
     level_left -= level_left > 0;
     light -= light > 0;
-    bag.lands = false;
+    bag.bursts = false;
 
     // Directions are tracked at all times, so a held key acts at once after a pause in control
     _track_direction(Side::left, input.left);
@@ -1422,7 +1422,9 @@ void World::_step_player(const Input& input)
     if(shooting && armed && player.since_shot >= stats.fire_interval)
     {
         const Vec direction = outwards(player.facing);
-        _shoot(player.position, { direction.x * shot_speed, direction.y * shot_speed }, 0);
+        const Vec velocity = { direction.x * shot_speed, direction.y * shot_speed };
+        _shoot(player.position, velocity, 0);
+        _throw_bag(velocity);
         player.since_shot = 0;
     }
 }
@@ -1490,6 +1492,7 @@ void World::_step_staffs(const Input& input)
         if(staff.since_shot >= interval && _nearest_enemy(staff.position, target))
         {
             _shoot(staff.position, towards(staff.position, target, shot_speed), staff_lift);
+            _throw_bag(towards(player.position, target, shot_speed));
             staff.since_shot = 0;
         }
     }
@@ -1552,7 +1555,6 @@ void World::_shoot(const Vec& from, const Vec& velocity, int lift)
 {
     int left = stats.fans ? 3 : 1;
     events |= event_shot;
-    _throw_bag();
 
     for(Shot& shot : shots)
     {
@@ -1571,25 +1573,58 @@ void World::_shoot(const Vec& from, const Vec& velocity, int lift)
     }
 }
 
-void World::_throw_bag()
+void World::_throw_bag(const Vec& velocity)
 {
-    if(items & bit(Item::plague_bag) && ! bag.wait && _nearest_enemy(player.position, bag.position))
+    if(items & bit(Item::plague_bag) && ! bag.wait)
     {
-        bag.wait = bag_interval;
-        bag.left = fall_frames;
+        bag = { bag_interval, stats.range / shot_speed, false, player.position, velocity };
     }
 }
 
+// It flies on until it hits somebody or something, then its drops spare whom it hit
 void World::_step_bag()
 {
     bag.wait -= bag.wait > 0;
 
-    if(! bag.left || --bag.left)
+    if(! bag.left)
     {
         return;
     }
 
-    bag.lands = true;
+    --bag.left;
+    const Vec last = bag.position;
+    bag.position = { last.x + bag.velocity.x, last.y + bag.velocity.y };
+    const Rect box = orb_at(bag.position, bag_half);
+    unsigned hit = 0;
+
+    for(int i = 0; i < max_enemies && ! hit; ++i)
+    {
+        if(hits(box, enemies[i]))
+        {
+            hit = 1u << i;
+            _hurt_enemy(enemies[i], { bag.velocity.x * knockback_speed / shot_speed,
+                                      bag.velocity.y * knockback_speed / shot_speed }, bag_damage);
+            inflict(enemies[i].poisoned, true, bag_poison_frames);
+        }
+    }
+
+    const bool hit_boss = ! hit && _boss_on_floor() && overlaps(box, hurtbox_of(boss));
+    const bool stopped = _stops_shot(bag.position);
+
+    if(hit_boss)
+    {
+        _hurt_boss(bag_damage);
+        inflict(boss.poisoned, true, bag_poison_frames);
+    }
+
+    if(bag.left && ! hit && ! hit_boss && ! stopped)
+    {
+        return;
+    }
+
+    bag.left = 0;
+    bag.bursts = true;
+    bag.position = stopped ? last : bag.position;
     int left = glob_drops;
     const int turn = _random.draw(full_turn);
 
@@ -1602,8 +1637,10 @@ void World::_step_bag()
             shot.alive = true;
             shot.position = bag.position;
             shot.velocity = turned({ shot_speed, 0 }, turn + left * full_turn / glob_drops);
-            shot.damage = bag_drop_damage;
+            shot.damage = bag_damage;
             shot.poisons = true;
+            shot.hit = hit;
+            shot.hit_boss = hit_boss;
         }
     }
 }
@@ -2362,6 +2399,7 @@ void World::_hurt_player(int damage, const Vec& push, bool poisons)
     {
         player.half_hearts = 0;
         player.dead = 1;
+        bag.left = 0;
 
         for(Shot& shot : shots)
         {

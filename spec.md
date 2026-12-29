@@ -821,17 +821,18 @@ accepted on its own:
 
 Left out on purpose: slowing and stunning, burning on the player, poison from
 the rat's bags and the spider, the troll's fire, status icons, sparks, bubbles
-and any other effect beside the flashing.
+and any other effect beside the colour.
 
 ### Burning and poison
 
 - **STATUS-1** Burning and poison shall hurt whoever has them at a fixed beat
   until their time is over. Getting the same one again sets its time back to
   full and never adds up.
-- **STATUS-2** WHILE an enemy or boss burns, it shall flash red quickly; WHILE
-  poisoned, a figure shall flash green slowly. The whole figure takes the one
-  colour for a moment, in its light and dark shades. Red and green take turns within each second,
-  green for a fifth of it, so both together need one sprite palette.
+- **STATUS-2** WHILE an enemy or boss burns it shall be red, WHILE poisoned a
+  figure shall be green, in its light and dark shades. The strength of the
+  colour swells and fades softly, quicker in red than in green, and never goes
+  back to the figure's own colours. Whoever has both is red. Each colour is one
+  sprite palette for all figures.
 - **STATUS-3** The damage of a beat shall push nobody. An enemy or boss can die
   of it as of a shot. WHILE a boss is in the air it still flashes, but its burning
   waits, as no shot hurts it there. The original's boss burns on and dies as it
@@ -853,7 +854,7 @@ and any other effect beside the flashing.
 
 - **LANTERN-1** A circle around the player shall stay as bright as ever, its
   edge flickering by a pixel, while all else in the room but the status is
-  half as bright, not in the well and the courtyard. Sprites as the hardware's window
+  three tenths as bright, not in the well and the courtyard. Sprites as the hardware's window
   give the circle, the layer of the pillar of light the dark. So the circles
   under the staffs (STAFF-18) are bright instead of violet, and the dark is
   gone while the pillar stands (USE-4).
@@ -861,12 +862,14 @@ and any other effect beside the flashing.
   0.5 s after leaving it. The original's cone, which turns with the player, and
   its secrets are left out.
 - **BAG-1** WHEN the player or a standing staff shoots and 10 s have passed
-  since the last bag, one shall fall on the enemy nearest to the player or the
-  boss, with the picture, fall and sound of the rat's bag, in greys that are always loaded. The original's bag
-  follows the player and is thrown from the hand.
-- **BAG-2** It shall burst into six drops, which fly as the player's shots, do
-  the damage of a plain shot (3.5) and poison for 3 s. Fewer fly while there are
-  many other shots, as those share the twelve sprites.
+  since the last bag, the player shall throw one, ahead or towards the staff's
+  target. It tumbles straight on as far as a shot, whatever the shot items do.
+  The original's bag lies behind the player until then.
+- **BAG-2** WHEN it hits an enemy, the boss, a wall or an obstacle that stops
+  shots, or at the end of its way, it shall burst into six drops with the sound
+  of the rat's bag. Bag and drops do the damage of a plain shot (3.5) and poison
+  for 3 s. The drops look and fly as the player's shots and spare whom the bag hit.
+  Fewer fly while there are many other shots, as those share the twelve sprites.
 
 ### Stage 5 values
 
@@ -875,7 +878,7 @@ and any other effect beside the flashing.
 | Glutkäfer | shots, also those of the staffs, and the sword set enemies and bosses on fire; friends do not. The shots glow orange instead of violet, chestnuts stay as they are | original |
 | Kruzefix | one-use item: every enemy in the room and the boss burn | original, there charged by crystals |
 | Höllenlaterne | a circle of light around the player burns whoever stands in it; see LANTERN | original, there a cone |
-| Pestsack | bags fall on enemies and poison; see BAG | original, there thrown |
+| Pestsack | the player throws bags that poison; see BAG | original |
 | Faules Ei | one more heart; poisons the player once; whoever touches the player is poisoned | original |
 | Magischer Schinken | one more heart; poison on the player lasts half as long | original |
 
@@ -895,5 +898,5 @@ and any other effect beside the flashing.
 - The number of sprite palettes is measured in the fullest fights with burning
   and poisoned figures and never exceeds 16.
 - No frame is dropped in the fullest wave with every enemy burning and poisoned.
-- The developer plays a round after each step and judges the flashing on the
+- The developer plays a round after each step and judges the colours on the
   small picture.
