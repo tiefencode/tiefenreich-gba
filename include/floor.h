@@ -54,7 +54,7 @@ constexpr Find finds_by_name[] = {
     { PickupKind::item, Item::rotten_egg }, { PickupKind::item, Item::feather }, { PickupKind::item, Item::arrow }, { PickupKind::glass_ball },
     { PickupKind::item, Item::eye }, { PickupKind::item, Item::fire_beetle }, { PickupKind::herbs }, { PickupKind::item, Item::lantern },
     { PickupKind::item, Item::ball }, { PickupKind::item, Item::evergreen }, { PickupKind::item, Item::chestnut }, { PickupKind::item, Item::goblin_juice }, { PickupKind::cross }, { PickupKind::item, Item::ham },
-    { PickupKind::item, Item::ferry_coin }, { PickupKind::item, Item::music_box }, { PickupKind::item, Item::bread },
+    { PickupKind::item, Item::ferry_coin }, { PickupKind::item, Item::music_box }, { PickupKind::item, Item::plague_bag }, { PickupKind::item, Item::bread },
     { PickupKind::item, Item::key_ring }, { PickupKind::item, Item::ring }, { PickupKind::item, Item::sneakers },
     { PickupKind::item, Item::skunk }, { PickupKind::item, Item::eel }, { PickupKind::item, Item::bean }, { PickupKind::range_book }, { PickupKind::speed_book }, { PickupKind::rate_book }, { PickupKind::damage_book },
     { PickupKind::item, Item::box },

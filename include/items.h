@@ -34,9 +34,10 @@ enum class Item : unsigned char
     lantern,
     rotten_egg,
     ham,
+    plague_bag,
 };
 
-constexpr int item_count = int(Item::ham) + 1;
+constexpr int item_count = int(Item::plague_bag) + 1;
 
 // What the items found in a run make of the player and the staffs
 struct Stats

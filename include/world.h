@@ -78,6 +78,9 @@ constexpr int poison_beat = 180;
 constexpr int poison_damage = 28;
 constexpr int poison_frames = 360;                // on the player
 constexpr int egg_poison_frames = 720;            // on whoever touches the player
+constexpr int bag_interval = 600;                 // between two plague bags of the player
+constexpr int bag_drop_damage = 14;
+constexpr int bag_poison_frames = 180;
 constexpr int lantern_reach = 40;                 // px from the player to the middle of its spot
 constexpr int lantern_radius = 32;
 constexpr int lantern_linger = 30;                 // frames of burning outside the spot
@@ -287,6 +290,16 @@ struct Shot
     bool hit_boss;
     int pressed;                                   // frames it stays flat after a bounce
     bool pressed_upright;                          // by a wall beside it, not above or below
+    bool poisons;                                  // a drop of a plague bag
+};
+
+// Of the player, falling on an enemy
+struct Bag
+{
+    int wait;                                      // frames to the next one
+    int left;                                      // frames it still falls, 0 for none
+    bool lands;                                    // in this frame
+    Vec position;                                  // where it lands
 };
 
 struct EnemyShot
@@ -486,6 +499,7 @@ public:
     Enemy enemies[max_enemies];
     Shot shots[max_shots];
     EnemyShot enemy_shots[max_enemy_shots];
+    Bag bag;
     bool in_well = false;
     bool in_courtyard = false;
     int outside = 0;                               // frames since the player came there, going on in the ending
@@ -557,6 +571,8 @@ private:
     void _step_player(const Input& input);
     void _step_staffs(const Input& input);
     void _set_staff();
+    void _throw_bag();
+    void _step_bag();
     GAME_FAST void _step_shots();
     GAME_FAST void _step_enemy_shots();
     [[nodiscard]] Vec _player_size() const;

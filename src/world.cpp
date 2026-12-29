@@ -553,6 +553,7 @@ void World::start(unsigned seed)
     light = 0;
     juice_rooms = 0;
     regrowth = 0;
+    bag = Bag();
     orbit = 0;
     eye_flies = false;
     eye = Friend();
@@ -746,6 +747,8 @@ void World::enter(int new_room, Side side)
     {
         shot = EnemyShot();
     }
+
+    bag.left = 0;
 
     for(int i = 0; i < max_obstacles; ++i)
     {
@@ -978,6 +981,7 @@ void World::step(const Input& input)
     found_left -= found_left > 0;
     level_left -= level_left > 0;
     light -= light > 0;
+    bag.lands = false;
 
     // Directions are tracked at all times, so a held key acts at once after a pause in control
     _track_direction(Side::left, input.left);
@@ -1068,6 +1072,7 @@ void World::step(const Input& input)
         _step_friend(skunk, skunk_damage, false);
     }
 
+    _step_bag();
     _step_shots();
     _step_enemy_shots();
     _step_poison();
@@ -1547,6 +1552,7 @@ void World::_shoot(const Vec& from, const Vec& velocity, int lift)
 {
     int left = stats.fans ? 3 : 1;
     events |= event_shot;
+    _throw_bag();
 
     for(Shot& shot : shots)
     {
@@ -1561,6 +1567,43 @@ void World::_shoot(const Vec& from, const Vec& velocity, int lift)
             shot.lift = lift;
             shot.damage = harder ? harder_factor * stats.damage : stats.damage;
             shot.harder = harder;
+        }
+    }
+}
+
+void World::_throw_bag()
+{
+    if(items & bit(Item::plague_bag) && ! bag.wait && _nearest_enemy(player.position, bag.position))
+    {
+        bag.wait = bag_interval;
+        bag.left = fall_frames;
+    }
+}
+
+void World::_step_bag()
+{
+    bag.wait -= bag.wait > 0;
+
+    if(! bag.left || --bag.left)
+    {
+        return;
+    }
+
+    bag.lands = true;
+    int left = glob_drops;
+    const int turn = _random.draw(full_turn);
+
+    for(Shot& shot : shots)
+    {
+        if(! shot.alive && left)
+        {
+            --left;
+            shot = Shot();
+            shot.alive = true;
+            shot.position = bag.position;
+            shot.velocity = turned({ shot_speed, 0 }, turn + left * full_turn / glob_drops);
+            shot.damage = bag_drop_damage;
+            shot.poisons = true;
         }
     }
 }
@@ -1654,6 +1697,7 @@ void World::_step_shots()
                 _hurt_enemy(enemies[i], { shot.velocity.x * knockback_speed / shot_speed,
                                           shot.velocity.y * knockback_speed / shot_speed }, shot.damage);
                 ignite(enemies[i].burning, stats.ignites);
+                inflict(enemies[i].poisoned, shot.poisons, bag_poison_frames);
             }
         }
 
@@ -1664,6 +1708,7 @@ void World::_step_shots()
             events |= event_impact;
             _hurt_boss(shot.damage);
             ignite(boss.burning, stats.ignites);
+            inflict(boss.poisoned, shot.poisons, bag_poison_frames);
         }
     }
 }

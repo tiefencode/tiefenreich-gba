@@ -34,6 +34,7 @@ private:
         bn::sprite_ptr player;
         bn::sprite_ptr player_shadow;
         bn::sprite_ptr outline;                    // of the player with the moonstone ring
+        bn::sprite_ptr bag;                        // of the player, falling
         bn::sprite_ptr spot;                       // of the lantern's light
         bn::sprite_ptr eye;                        // on its round or flying
         bn::sprite_ptr eye_shadow;

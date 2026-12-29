@@ -114,6 +114,8 @@
 #include "bn_sprite_items_item_lantern.h"
 #include "bn_sprite_items_item_rotten_egg.h"
 #include "bn_sprite_items_item_ham.h"
+#include "bn_sprite_items_item_plague_bag.h"
+#include "bn_sprite_items_plague_bag.h"
 #include "bn_sprite_items_lantern_spot.h"
 #include "bn_sprite_items_item_cross.h"
 #include "bn_sprite_items_eye.h"
@@ -358,6 +360,8 @@ namespace
           { "Wer dich berührt, wird vergiftet", "Whoever touches you is poisoned" } },
         { bn::sprite_items::item_ham, { "Magischer Schinken", "Magic Ham" },
           { "Vergiftungen dauern kürzer", "Poison wears off sooner" } },
+        { bn::sprite_items::item_plague_bag, { "Pestsack", "Plague Sack" },
+          { "Säcke vergiften deine Gegner", "Sacks poison your enemies" } },
         { bn::sprite_items::item_speed_book, { "Zauberbuch: Kunst des Laufens", "Spellbook: The Art of Running" },
           { "R: Etwas schneller", "R: A bit faster" } },
         { bn::sprite_items::item_range_book, { "Zauberbuch: Auf Distanz schießen", "Spellbook: Shooting from Afar" },
@@ -539,6 +543,12 @@ namespace
         }
     }
 
+    // Of a bag or a pile of bones, some frames before it lands
+    [[nodiscard]] int falling_height(int left)
+    {
+        return 5 + bn::max(left, 0) * 20 / 9;
+    }
+
     [[nodiscard]] int player_frame(const game::Player& player, bool armed, int clock)
     {
         if(player.dead)
@@ -643,6 +653,7 @@ View::Stage::Stage(const bn::camera_ptr& camera) :
     player(placed(bn::sprite_items::player, camera)),
     player_shadow(shadow(bn::sprite_items::shadow, camera)),
     outline(shadow(bn::sprite_items::player_outline, camera)),
+    bag(placed(bn::sprite_items::plague_bag, camera)),
     spot(shadow(bn::sprite_items::lantern_spot, camera)),
     eye(placed(bn::sprite_items::eye, camera)),
     eye_shadow(shadow(bn::sprite_items::shadow, camera)),
@@ -781,6 +792,11 @@ void View::update(const game::Game& game)
     }
 
     _play(game.events, game.world.level);
+
+    if(game.screen == game::Screen::playing && game.world.bag.lands)
+    {
+        _play(game::event_glob_lands, int(game::BossKind::rat));
+    }
 }
 
 void View::_change_screen(const game::Game& game)
@@ -1808,7 +1824,7 @@ void View::_draw_shots(const game::World& world)
 
             if(! shot.harder)
             {
-                show_frame(stage.shots[i], bn::sprite_items::shot, world.stats.ignites);
+                show_frame(stage.shots[i], bn::sprite_items::shot, shot.poisons ? 2 : world.stats.ignites);
             }
 
             if(shot.pressed)
@@ -1825,6 +1841,10 @@ void View::_draw_shots(const game::World& world)
             }
         }
     }
+
+    stage.bag.set_visible(world.bag.left);
+    stage.bag.set_position(screen(world.bag.position, falling_height(world.bag.left)));
+    stage.bag.set_z_order(shot_order(world.bag.position, 0));
 
     for(int i = 0; i < game::max_enemy_shots; ++i)
     {
@@ -1868,7 +1888,7 @@ void View::_draw_shots(const game::World& world)
 
         if(shot.falls)
         {
-            height = 5 + bn::max(shot.left, 0) * 20 / 9;
+            height = falling_height(shot.left);
         }
 
         sprite.set_position(screen(shot.position, height));

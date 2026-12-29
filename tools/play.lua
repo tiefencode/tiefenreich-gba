@@ -260,7 +260,7 @@ local lingered, near_x, near_y = 0, 0, 0           -- on a few pixels, also when
 local last_missed, last_events = 0, 0
 -- The worst cases of the acceptance, forced or waited for: a blue wave of three with a mage, four slimelets with a ring, four
 -- ratlings with bags, four spiderlings with web balls, two warriors with piles of bones, the fullest pause
-local FORCED = 1 << 5 | 1 << 7 | 1 << 8 | 1 << 9 | 1 << 10 | 1 << 11 | 1 << 12 | 1 << 13 | 1 << 19 | 1 << 22 | 1 << 23 | 1 << 24 | 1 << 26 | 1 << 27
+local FORCED = 1 << 5 | 1 << 7 | 1 << 8 | 1 << 9 | 1 << 10 | 1 << 11 | 1 << 12 | 1 << 13 | 1 << 19 | 1 << 22 | 1 << 23 | 1 << 24 | 1 << 26 | 1 << 27 | 1 << 29
 local real_items, real_visited = 0, {}
 local quick, quick_done, quick_count = 0, {}, 0
 local most_enemies, seen_ring, seen_thrown, burst_at, leapt, pause_frame = 0, false, {}, nil, false, 0
@@ -456,6 +456,13 @@ local function on_frame()
                     end
                     if count >= 2 then shot("flashing" .. frame % 60 // 6) end
                 end
+                -- A bag every two seconds, though the staffs do the shooting
+                if frame % 120 == 0 then
+                    emu:write32(game + at.bag_left, 54)
+                    emu:write32(game + at.bag_position, int(at.player) + 24 * 256)
+                    emu:write32(game + at.bag_position + 4, int(at.player + 4))
+                end
+                if frame % 120 == 30 or frame % 120 == 62 then shot("bag" .. frame % 120) end
             end
         end
         -- Both friends at once, the eye on its round on the first floor

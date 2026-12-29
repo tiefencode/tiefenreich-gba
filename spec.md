@@ -858,12 +858,13 @@ and any other effect beside the flashing.
 - **LANTERN-2** Every enemy and boss standing in the spot shall burn, and for
   0.5 s after leaving it. The original's cone, its weaker lights to the sides
   and its secrets are left out.
-- **BAG-1** WHEN the player shoots and 10 s have passed since the last bag, one
-  shall fall on the nearest enemy or the boss, with the picture, fall and sound
-  of the rat's bag, in colours that are always loaded. The original's bag
+- **BAG-1** WHEN the player or a standing staff shoots and 10 s have passed
+  since the last bag, one shall fall on the enemy nearest to the player or the
+  boss, with the picture, fall and sound of the rat's bag, in greys that are always loaded. The original's bag
   follows the player and is thrown from the hand.
 - **BAG-2** It shall burst into six drops, which fly as the player's shots, do
-  the damage of a plain shot (3.5) and poison for 3 s.
+  the damage of a plain shot (3.5) and poison for 3 s. Fewer fly while there are
+  many other shots, as those share the twelve sprites.
 
 ### Stage 5 values
 
@@ -872,12 +873,14 @@ and any other effect beside the flashing.
 | Glutkäfer | shots, also those of the staffs, and the sword set enemies and bosses on fire; friends do not. The shots glow orange instead of violet, chestnuts stay as they are | original |
 | Kruzefix | one-use item: every enemy in the room and the boss burn | original, there charged by crystals |
 | Höllenlaterne | a spot of light that burns whoever stands in it; see LANTERN | original, there a cone |
+| Pestsack | bags fall on enemies and poison; see BAG | original, there thrown |
 | Faules Ei | one more heart; poisons the player once; whoever touches the player is poisoned | original |
 | Magischer Schinken | one more heart; poison on the player lasts half as long | original |
 
 | Value | Stage 5 | Source |
 |---|---|---|
 | Burning: time, beat, damage | 4.5 s, 1.5 s, 3.5 | original, there 3.375 |
+| Time between two bags | 10 s | original |
 | Lantern's spot: middle ahead of the player, radius | 40 px, 32 px | new; the original's cone reaches 96 px |
 | Poison on enemies and bosses: beat, damage | 3 s, 7 | original |
 | Poison on the player: beat | 3 s | original |

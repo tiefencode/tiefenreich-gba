@@ -50,6 +50,8 @@ int main()
     FIELD("transition", world._transition);
     FIELD("mage", world._mage);
     FIELD("colour", world._colour);
+    FIELD("bag_left", world.bag.left);
+    FIELD("bag_position", world.bag.position);
     FIELD("poisoned", world.player.poisoned);
     FIELD("boss_burning", world.boss.burning);
     FIELD("boss_poisoned", world.boss.poisoned);

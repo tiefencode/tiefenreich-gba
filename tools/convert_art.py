@@ -980,6 +980,10 @@ def main():
     write_sprite("eye", [place(friend_eye(SMALL_EYE), 16, 16, bottom=False)], (16, 16), palette)
     wings = cells(halve_figure(red_iris(read_png(assets / "items/eye_flying.png"))), 24, 16)
     write_sprite("eye_flying", [overlaid(place(f, 32, 16), friend_eye(LARGE_EYE), 11, 4) for f in wings], (32, 16), palette)
+    # The player's bag falls in every room, so it takes the greys of these colours, by their brightness
+    greys = [(16, 8, 8), (41, 24, 41), (65, 49, 65), (90, 82, 82), (156, 115, 139), (197, 172, 172)]
+    sack = place(half("enemies/projectiles/plague_bag.png"), 32, 32, bottom=False)
+    write_sprite("plague_bag", [[[p and min(greys, key=lambda g: abs(sum(g) - sum(p) * 1.15)) for p in row] for row in sack]], (32, 32), palette)
     # Three quarters as large as its sheet, as in the original
     skunk = [resize(f, 36, 36) for f in cells(read_png(assets / "items/skunk_figure.png"), 48, 48)]
     skunk = [place(halve_figure([[(*p, 255) if p else (0, 0, 0, 0) for p in row] for row in f]), 32, 32) for f in skunk]
@@ -991,6 +995,8 @@ def main():
     purple = [orb((255, 255, 255), (250, 200, 255), (222, 110, 255))]
     # The original tints them (1, 0.8, 0.55) with the ember beetle; in colours the chestnut and the red ones have
     warm = [orb((255, 255, 255), (246, 205, 98), (255, 120, 100))]
+    # The drops of the plague bag, brown as some of the original's
+    filth = [orb((246, 205, 98), (164, 131, 41), (98, 65, 24))]
     slime = [orb((255, 255, 255), (240, 240, 120), (200, 190, 40))]
     red = [orb((255, 255, 255), (255, 120, 100), (200, 20, 24))]
     # In colours the others have, as the palette is full
@@ -1014,7 +1020,7 @@ def main():
     write_sprite("drop", drops_of_water, (8, 8), palette)
     write_sprite("spark", spark(), (8, 8), palette)
     write_sprite("slash", slashes, (32, 32), palette)
-    write_sprite("shot", purple + warm, (8, 8), palette)
+    write_sprite("shot", purple + warm + filth, (8, 8), palette)
     write_sprite("lantern_spot", [lantern_spot()], (64, 64), palette)
     write_sprite("ward", [ward(step) for step in range(4)], (16, 16), palette)
     # The rows of a living, unhurt figure: first with the plain line, then with each step of the gleam
@@ -1065,13 +1071,13 @@ def main():
              "frog": "inflated_frog", "package": "package", "goblin_juice": "mate", "ferry_coin": "coin_ferryman", "key_ring": "keys",
              "evil_spell": "evil_spell", "eel": "wavy_eel", "evergreen": "evergreen_heart", "map": "map", "ring": "ring_moon",
              "eye": "eye", "skunk": "skunk", "fire_beetle": "fire_beetle",
-             "lantern": "lantern", "rotten_egg": "bad_egg", "ham": "ham"}
+             "lantern": "lantern", "rotten_egg": "bad_egg", "ham": "ham", "plague_bag": "plague_bag"}
     pictures = {name: halve_figure(read_png(assets / f"items/{file}.png")) for name, file in items.items()}
     pictures["eye"] = halve_figure(red_iris(read_png(assets / "items/eye.png")))
     # The pause shows all items at once, and their palettes nearly fill the hardware's 16
     alike = [("box", "music_box", "package", "goblin_juice", "key_ring"), ("chestnut", "ferry_coin", "frog", "evil_spell"),
              ("feather", "eel"), ("ball", "fire_beetle"), ("stew", "evergreen"), ("snake", "map"), ("arrow", "ring"),
-             ("sneakers", "eye"), ("needle", "skunk"), ("bread", "lantern"),
+             ("sneakers", "eye"), ("needle", "skunk"), ("bread", "lantern", "plague_bag"),
              ("dried_meat", "rotten_egg"), ("bean", "ham")]
     palettes = {name: shared_palette([[pictures[other] for other in group]]) for group in alike for name in group}
     for name, picture in pictures.items():
