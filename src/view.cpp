@@ -3,6 +3,7 @@
 #include "bn_bg_palette_ptr.h"
 #include "bn_bg_palettes.h"
 #include "bn_bgs_mosaic.h"
+#include "bn_bit.h"
 #include "bn_blending.h"
 #include "bn_rect_window.h"
 #include "bn_window.h"
@@ -23,7 +24,7 @@
 
 #include "common_variable_8x16_sprite_font.h"
 
-#include "bn_regular_bg_items_ending.h"
+#include "bn_regular_bg_items_courtyard.h"
 #include "bn_regular_bg_items_cistern_water.h"
 #include "bn_regular_bg_items_room_cistern.h"
 #include "bn_regular_bg_items_room_crypt.h"
@@ -184,6 +185,8 @@ namespace
     constexpr int growing_frames = 42;                 // three wobbles
     constexpr int text_order = -100;               // the text generator keeps only 8 bits
     constexpr int menu_step = 16;
+    constexpr int ending_items_x = -56;
+    constexpr int ending_figure_x = 56;
 
     // Rows of the player sheet, four frames each
     enum PlayerRow { idle_front, walk_front, shoot_front, idle_right, walk_right, shoot_right,
@@ -651,6 +654,10 @@ void View::update(const game::Game& game)
     {
         _draw_world(game.world);
     }
+    else if(game.screen == game::Screen::ending)
+    {
+        _draw_ending(game);
+    }
 
     _play(game.events, game.world.level);
 }
@@ -685,12 +692,13 @@ void View::_change_screen(const game::Game& game)
     _stage.reset();
     _falling.reset();
     _wader.reset();
+    _figure.clear();
     _drop_background();
 
     bn::sprite_palettes::set_fade_intensity(0);
     bn::blending::set_fade_alpha(0);
     bn::blending::set_transparency_alpha(0.5);
-    bn::bg_palettes::set_fade(bn::color(0, 0, 0), game.screen == game::Screen::ending ? bn::fixed(0.6) : bn::fixed(0));
+    bn::bg_palettes::set_fade_intensity(0);
 
     switch(game.screen)
     {
@@ -709,7 +717,7 @@ void View::_change_screen(const game::Game& game)
         break;
 
     case game::Screen::ending:
-        _background = bn::regular_bg_items::ending.create_bg(0, 0);
+        _make_ending(game.world);
         break;
 
     default:
@@ -736,7 +744,9 @@ void View::_drop_background()
 void View::_make_background(const game::World& world)
 {
     _in_well = world.in_well;
-    _background = (_in_well ? bn::regular_bg_items::well : level_looks[world.level].room).create_bg(0, 0);
+    _in_courtyard = world.in_courtyard;
+    _background = (_in_well ? bn::regular_bg_items::well : _in_courtyard ? bn::regular_bg_items::courtyard :
+                   level_looks[world.level].room).create_bg(0, 0);
     _background->set_camera(_camera);
     _background->set_mosaic_enabled(true);
 
@@ -814,20 +824,69 @@ void View::_draw_story(const game::Game& game)
     }
 }
 
-void View::_draw_items(unsigned items)
+void View::_draw_items(unsigned items, int columns, int left, int top, int step)
 {
-    constexpr int columns = 10;
-    constexpr int rows = 2;
-    static_assert(game::item_count <= columns * rows);
     int place = 0;
 
     for(int i = 0; i < game::item_count; ++i)
     {
         if(items & game::bit(game::Item(i)))
         {
-            _menu_icons.push_back(item_looks[i].picture.create_sprite(-99 + place % columns * 22, 32 + place / columns * 24));
+            _menu_icons.push_back(item_looks[i].picture.create_sprite(left + place % columns * 22, top + place / columns * step));
             ++place;
         }
+    }
+}
+
+// On black: the items of the run, beside them its figure, twice as large and without a shadow
+void View::_make_ending(const game::World& world)
+{
+    constexpr int columns = 4;
+    const int rows = (bn::popcount(unsigned(world.items)) + columns - 1) / columns;
+    _draw_items(world.items, columns, ending_items_x - 33, -8 - (rows - 1) * 11, 22);
+
+    bn::sprite_affine_mat_ptr twice = bn::sprite_affine_mat_ptr::create();
+    twice.set_scale(2);
+    _figure.push_back((world.armed() ? bn::sprite_items::player : bn::sprite_items::player_sword).create_sprite(ending_figure_x, 0));
+
+    for(int i = 0; i < game::max_shots; ++i)
+    {
+        _figure.push_back(bn::sprite_items::shot.create_sprite(0, 0));
+    }
+
+    for(bn::sprite_ptr& sprite : _figure)
+    {
+        sprite.set_affine_mat(twice);
+    }
+}
+
+void View::_draw_ending(const game::Game& game)
+{
+    // The figure's feet; from there on all lengths are doubled
+    constexpr int feet = 20;
+    const game::World& world = game.world;
+    const bool armed = world.armed();
+    show_frame(_figure[0], armed ? bn::sprite_items::player : bn::sprite_items::player_sword, player_frame(world.player, armed, _clock));
+    _figure[0].set_y(feet - 2 * 12);
+
+    for(int i = 0; i < game::max_shots; ++i)
+    {
+        const game::Shot& shot = world.shots[i];
+        bn::sprite_ptr& sprite = _figure[1 + i];
+        sprite.set_visible(shot.alive);
+
+        if(shot.alive)
+        {
+            show_frame(sprite, bn::sprite_items::shot, 0);
+            sprite.set_position((screen(shot.position, game::orb_height + shot.lift) - screen(world.player.position)) * 2 +
+                                bn::fixed_point(ending_figure_x, feet));
+            sprite.set_z_order(-1);
+        }
+    }
+
+    if(game.ending_asks() && _text_sprites.empty())
+    {
+        _write(game);
     }
 }
 
@@ -845,7 +904,9 @@ void View::_write_menu(const game::Game& game)
     else
     {
         _draw_map(game.world);
-        _draw_items(game.world.items);
+        constexpr int columns = 10;
+        static_assert(game::item_count <= columns * 2);
+        _draw_items(game.world.items, columns, -99, 32, 24);
     }
 
     bn::string<16> floor("Etage ");
@@ -910,9 +971,10 @@ void View::_write(const game::Game& game)
         break;
 
     case game::Screen::ending:
-        _text.generate(0, -20, _english ? "The troll is defeated." : "Der Troll ist besiegt.", _text_sprites);
-        _text.generate(0, 0, _english ? "You have escaped the depths." : "Du bist den Tiefen entkommen.", _text_sprites);
-        _text.generate(0, 40, "START", _text_sprites);
+        if(game.ending_asks())
+        {
+            _text.generate(0, 70, _english ? "Title Screen" : "Titelbild", _text_sprites);
+        }
         break;
 
     default:
@@ -973,9 +1035,9 @@ void View::_draw_map(const game::World& world)
 
 void View::_draw_world(const game::World& world)
 {
-    if(_in_well != world.in_well)
+    if(_in_well != world.in_well || _in_courtyard != world.in_courtyard)
     {
-        // In and out of the well, in the dark: what showed goes before the new pictures come
+        // In and out of the well or out into the courtyard, in the dark: what showed goes before the new pictures come
         _wader.reset();
         _stage.reset();
         _drop_background();
@@ -984,7 +1046,12 @@ void View::_draw_world(const game::World& world)
         _stage->slash.set_bg_priority(3);
     }
 
-    if(! _in_well)
+    if(_in_courtyard)
+    {
+        // Shut behind the player
+        _stage->doors[int(world.wave_side)].set_visible(true);
+    }
+    else if(! _in_well)
     {
         _draw_room(world);
         _draw_drop(world);
@@ -1016,8 +1083,11 @@ void View::_draw_world(const game::World& world)
     const bn::fixed black = bn::fixed(world.fade()) / game::fade_frames;
     bn::bgs_mosaic::set_stretch(world.climbs ? black : bn::fixed(0));
     bn::sprites_mosaic::set_stretch(world.climbs ? black : bn::fixed(0));
-    bn::bg_palettes::set_fade(bn::color(0, 0, 0), black);
-    bn::sprite_palettes::set_fade(bn::color(0, 0, 0), black);
+    const bool brightens = world.white();
+    const bn::color colour = brightens ? bn::color(31, 31, 31) : bn::color(0, 0, 0);
+    const bn::fixed strength = brightens ? bn::fixed(world.white()) / game::courtyard_fade : black;
+    bn::bg_palettes::set_fade(colour, strength);
+    bn::sprite_palettes::set_fade(colour, strength);
 }
 
 void View::_draw_room(const game::World& world)

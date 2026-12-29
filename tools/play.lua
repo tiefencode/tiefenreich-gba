@@ -384,10 +384,18 @@ local function on_frame()
                 emu:read32(probe + 4) / emu:read32(probe + 8)))
         end
         mask = well < 100 and 1 << DOWN or well < 160 and 1 << B or 1 << UP
+    elseif screen == 1 and emu:read8(game + at.in_courtyard) == 1 then
+        -- Across the courtyard, then every item at once in the ending
+        local outside = int(at.outside)
+        mask = outside < 90 and 1 << LEFT | 1 << DOWN or 1 << B
+        if outside == 60 then shot("courtyard") end
+        if outside == 350 then shot("white") end
+        emu:write32(game + at.items, (1 << at.item_count) - 1)
     elseif screen == 3 then
         pressed = pressed + 1
-        if pressed == 20 then
-            shot("ending")
+        if pressed == 20 then shot("ending") end
+        if pressed == 200 then
+            shot("choice")
             local function value(i) return emu:read32(probe + 4 * i) end
             log:write(string.format("playing: highest load %d %% in room %d with %d enemy shots and events %x, mean %.1f %%, missed %d of %d frames\n",
                 value(0), value(5), value(6), value(7), value(1) / value(2), value(3), value(2)))

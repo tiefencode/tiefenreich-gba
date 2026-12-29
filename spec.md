@@ -169,10 +169,26 @@ the floor is said in stage 2, Random floor.
   at once in place of the room (Pause screen).
 - **SCREEN-3** WHEN the player dies without the Münze für den Fährmann, a new
   run shall start in room 01 after the death animation.
-- **SCREEN-4** WHEN the player leaves through the exit of the last floor, one
-  closing picture with a short text shall appear. Start leads back to the title.
+- **SCREEN-4** WHEN the player leaves through the exit of the last floor, the
+  ending shall follow (Ending).
 - **SCREEN-5** All texts shall show in German or English (LANG-1). The debug
   menu's stay German.
+
+### Ending
+
+The original's, without its facts about the run.
+
+- **END-1** The last exit shall lead into a courtyard under the open sky, its
+  door shut behind the player, who can walk there but neither attack, set a
+  staff, use an item nor pause.
+- **END-2** WHEN 5 s have passed there, the picture shall fade to white within
+  1.5 s, then the ending shall show on black.
+- **END-3** The ending shall show the items of the run and beside them the
+  player's figure, twice as large, which shoots downwards for 1 s and then
+  stands. The figure leaves out what the bean and the frog enlarge, and its
+  chestnuts look like other shots.
+- **END-4** WHEN the ending has shown for 3 s, it shall offer the title; A or
+  Start leads there. The original's bonus round is left out.
 
 ### Pause screen
 
@@ -204,7 +220,8 @@ not used.
   every 4 to 8 s, the boss and slimelets every 2 to 4 s.
 - **SOUND-3** Every hit on the player shall be heard: when all channels are
   taken, less important sounds give way first.
-- **SOUND-2** Title, pause and ending shall be silent apart from a menu sound.
+- **SOUND-2** Title, pause and ending shall be silent apart from a menu sound
+  and the shots of the ending's figure.
 
 ### Values
 
@@ -660,7 +677,7 @@ troll's cauldron, coloured bosses, the blocked door on arrival.
   items, as SCREEN-3 and ITEM-7 say.
 - **LEVEL-9** Lasting items shall lie only in item rooms and where a boss died
   (BOSS-6), so a run has twelve.
-- **LEVEL-10** The exit of the last floor built shall lead to the ending.
+- **LEVEL-10** The exit of the last floor built shall lead to the ending (Ending).
 
 ### Mood
 

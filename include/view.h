@@ -82,7 +82,9 @@ private:
     bn::optional<bn::sprite_ptr> _wader;           // what shows of the player above the water
     bn::optional<bn::regular_bg_ptr> _light;       // over everything but the status, seen only through a window
     bool _in_well = false;
+    bool _in_courtyard = false;
     bn::optional<Stage> _stage;
+    bn::vector<bn::sprite_ptr, 1 + game::max_shots> _figure;    // of the ending, and its shots
     bn::optional<bn::sprite_ptr> _falling;         // the figure in the shaft of the story
     game::Screen _screen = game::Screen::playing;
     bool _english = false;
@@ -96,7 +98,9 @@ private:
     void _draw_story(const game::Game& game);
     void _write(const game::Game& game);
     void _write_menu(const game::Game& game);
-    void _draw_items(unsigned items);
+    void _draw_items(unsigned items, int columns, int left, int top, int step);
+    void _make_ending(const game::World& world);
+    void _draw_ending(const game::Game& game);
     void _draw_map(const game::World& world);
     void _draw_world(const game::World& world);
     void _draw_room(const game::World& world);

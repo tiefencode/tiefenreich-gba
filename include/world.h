@@ -130,6 +130,13 @@ constexpr int story_break = 2;                     // the picture in which the g
 constexpr int story_shake_start = story_fade_frames + 60;  // time to look at the picture first
 constexpr int story_shake_frames = 48;
 constexpr int found_frames = 180;
+
+// The courtyard behind the last exit, then the ending
+constexpr int courtyard_stay = 5 * 60;
+constexpr int courtyard_fade = 90;                 // to white
+constexpr int ending_shoot_frames = 60;
+constexpr int ending_choice_frames = 3 * 60;       // until the way to the title shows
+constexpr int ending_y = 128;                      // where the figure stands: its shots end at the screen's lower edge
 constexpr int light_frames = 60;
 
 constexpr int max_enemies = 8;
@@ -381,6 +388,7 @@ public:
     [[nodiscard]] GAME_FAST bool is_free(const Rect& body) const;
     [[nodiscard]] int helpers() const;             // of the boss, alive
     [[nodiscard]] int fade() const;                // 0 clear to fade_frames black
+    [[nodiscard]] int white() const;               // 0 clear to courtyard_fade white, on the way out of the courtyard
     [[nodiscard]] int staffs_held() const;
     [[nodiscard]] bool armed() const;              // with a staff in hand, else with the sword
     [[nodiscard]] const RoomLayout& layout() const { return room_layouts[floor.rooms[room].layout]; }
@@ -412,8 +420,10 @@ public:
     Shot shots[max_shots];
     EnemyShot enemy_shots[max_enemy_shots];
     bool in_well = false;
+    bool in_courtyard = false;
+    int outside = 0;                               // frames since the player came there, going on in the ending
     int room;
-    bool finished;                                 // left through the exit
+    bool finished;                                 // the courtyard is all white, the ending shows
     bool invincible = false;                       // switched in the debug menu, also for the next runs
     Side wave_side;
     int wave_left;
@@ -453,6 +463,7 @@ private:
     Side _next_side;
     bool _laid_out = false;                        // the floor, once the player has left the well
     bool _to_well = false;                         // the way leads back there
+    bool _to_courtyard = false;                    // or out of the last floor
     bool _resets;                                  // the room, instead of going to the next
     Vec _arrival;                                  // where and through which door the player came in
     Side _arrived;
@@ -470,6 +481,7 @@ private:
     void _track_direction(Side direction, bool held);
     void _step_transition();
     void _leave_well();
+    void _step_outside(Input input);
     void _return_to_well();
     [[nodiscard]] bool _leads_to_well(Side side) const;
     void _enter_floor(int next);
@@ -550,6 +562,8 @@ public:
     [[nodiscard]] int story_shown() const;         // frames since the picture came
     [[nodiscard]] int story_fade() const;          // 0 clear to story_fade_frames black
     [[nodiscard]] int story_shake() const;         // frames left of it, 0 when the picture is still
+
+    [[nodiscard]] bool ending_asks() const;        // whether the ending offers the title
 
     Screen screen = Screen::title;
     bool english = false;                          // else German

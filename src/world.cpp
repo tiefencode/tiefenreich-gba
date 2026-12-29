@@ -487,8 +487,10 @@ void World::start(unsigned seed)
     _frame = 0;
     _transition = 0;
     in_well = false;
+    in_courtyard = false;
     _laid_out = true;
     _to_well = false;
+    _to_courtyard = false;
     _resets = false;
     climbs = false;
     _staff_used = false;
@@ -784,6 +786,11 @@ bool World::is_free(const Rect& body) const
         return x * x + y * y <= well_radius * well_radius && ! overlaps(body, well_blocks[0]) && ! overlaps(body, well_blocks[1]);
     }
 
+    if(in_courtyard)
+    {
+        return inside(body, playfield);
+    }
+
     if(! inside(body, playfield))
     {
         bool in_door = false;
@@ -865,6 +872,11 @@ int World::fade() const
     return _transition > fade_frames ? 2 * fade_frames - _transition + 1 : _transition;
 }
 
+int World::white() const
+{
+    return in_courtyard ? limited(outside - courtyard_stay, 0, courtyard_fade) : 0;
+}
+
 // From one attack of the boss to the next
 int World::_boss_pause()
 {
@@ -921,6 +933,12 @@ void World::step(const Input& input)
             start(unsigned(_random.draw(1 << 24)));
         }
 
+        return;
+    }
+
+    if(in_courtyard)
+    {
+        _step_outside(input);
         return;
     }
 
@@ -987,6 +1005,9 @@ void World::_step_transition()
     {
         const Vec before = _arrival;
         enter(_next_room, _next_side);
+        in_courtyard = _to_courtyard;
+        _to_courtyard = false;
+        outside = 0;
 
         if(_resets)
         {
@@ -2986,9 +3007,11 @@ void World::_step_doors()
 
     if(door(side) == DoorState::exit)
     {
-        finished = level == level_count - 1;
-        climbs = ! finished;
-        _transition = finished ? 0 : 2 * fade_frames;
+        _to_courtyard = level == level_count - 1;
+        climbs = ! _to_courtyard;
+        _next_room = room;
+        _next_side = opposite(side);
+        _transition = 2 * fade_frames;
         return;
     }
 
@@ -2996,6 +3019,31 @@ void World::_step_doors()
     _next_room = floor.rooms[room].next[int(side)];
     _next_side = opposite(side);
     _transition = 2 * fade_frames;
+}
+
+// The player only walks here. Once all is white, the figure of the ending stands still and shoots for a moment
+void World::_step_outside(Input input)
+{
+    ++outside;
+
+    if(white() == courtyard_fade && ! finished)
+    {
+        finished = true;
+        player.position = { door_x * unit, ending_y * unit };
+        player.facing = Side::down;
+        _order_size = 0;
+        player.since_shot = stats.fire_interval;
+    }
+
+    input = finished ? Input() : input;
+    input.shoot = finished && outside < courtyard_stay + courtyard_fade + ending_shoot_frames;
+    _step_player(input);
+    _step_shots();
+}
+
+bool Game::ending_asks() const
+{
+    return screen == Screen::ending && world.outside > courtyard_stay + courtyard_fade + ending_choice_frames;
 }
 
 int Game::story_picture() const
@@ -3033,7 +3081,7 @@ void Game::step(const Input& input)
     switch(screen)
     {
     case Screen::playing:
-        if(start)
+        if(start && ! world.in_courtyard)
         {
             screen = Screen::paused;
             choice = 0;
@@ -3156,7 +3204,10 @@ void Game::step(const Input& input)
     }
 
     case Screen::ending:
-        if(start)
+        world.step(Input());
+        events = world.events;
+
+        if(confirm && ending_asks())
         {
             screen = Screen::title;
             events = event_menu;
