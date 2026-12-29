@@ -804,7 +804,8 @@ void World::enter(int new_room, Side side)
     {
         waiting = true;
         wave_left = layout().enemies;
-        _mage = _random.draw(2 * wave_left);
+        const int mage = _random.draw(2 * wave_left);
+        _mage = level ? mage : -1;
         _colour = _random.draw(2) ? EnemyColour(1 + _random.draw(4)) : EnemyColour::none;
         _carriers = 1u << _random.draw(wave_left);
 
@@ -3085,7 +3086,8 @@ void World::_boss_attack()
             const int angle = (2 * i + 1) * cone / (2 * count) - cone / 2 + _random.draw(35) - 17;
             const int percent = 80 + _random.draw(41);
             const Vec velocity = turned(aim, angle);
-            _shoot_enemy(boss.position, { velocity.x * percent / 100, velocity.y * percent / 100 }, boss_shot_range);
+            _shoot_enemy(boss.position, { velocity.x * percent / 100, velocity.y * percent / 100 }, boss_shot_range,
+                         1, boss.kind == BossKind::spider);
         }
         break;
     }

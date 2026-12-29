@@ -638,9 +638,10 @@ struct Wave
     int colours[5] = {};
 };
 
-static Wave wave_of(unsigned seed, int layout = 3)
+static Wave wave_of(unsigned seed, int layout = 3, int level = 1)
 {
     World world = around(layout, seed);
+    world.level = level;
     world.enter(0, Side::down);
     start_wave(world);
     Wave wave;
@@ -672,6 +673,11 @@ static void test_waves_mix_zombies_and_warriors_with_one_mage_at_most()
     CHECK(mages > 70 && mages < 130);
     CHECK(std::abs(kinds[int(EnemyKind::zombie)] - kinds[int(EnemyKind::warrior)]) < both / 8);
     CHECK(kinds[int(EnemyKind::slimelet)] == 0);
+}
+
+static void test_nobody_shoots_on_the_first_floor()
+{
+    for(unsigned seed = 1; seed <= 200; ++seed) CHECK(wave_of(seed, 3, 0).kinds[int(EnemyKind::mage)] == 0);
 }
 
 static void test_half_of_the_waves_wear_one_colour()
@@ -1888,6 +1894,7 @@ int main()
     test_shots_wear_a_zombie_down();
     test_an_enemy_right_at_the_player_can_be_shot();
     test_waves_mix_zombies_and_warriors_with_one_mage_at_most();
+    test_nobody_shoots_on_the_first_floor();
     test_half_of_the_waves_wear_one_colour();
     test_yellow_enemies_ratlings_and_spiderlings_share_the_fast_pace();
     test_a_red_enemy_costs_a_full_heart();

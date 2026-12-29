@@ -426,8 +426,8 @@ The rules are the original's. They extend the rules for the staff in stage 1.
   speed and hit points. The original's skeletons hold out less, and its
   warrior is faster.
 - **ENEMY-3** At most one enemy at a time shall be a skeleton mage. It walks
-  like a zombie and fires single shots at the player or the nearer staff. The
-  original has mages only from its second floor on.
+  like a zombie and fires single shots at the player or the nearer staff. As in
+  the original, mages come only from the second floor on.
 - **ENEMY-4** Obstacles that stop the player's shots shall stop the mage's
   shots, too.
 - **ENEMY-5** Half of all waves shall have one colour, worn by at least one
@@ -792,8 +792,8 @@ green (STATUS-7).
 - **SPIDER-2** WHEN it leaps, it shall leave the room upwards. Its shadow
   follows the target, holds still as a warning, and the spider lands there with
   a ring of shots. In the air it can neither hurt nor be hurt.
-- **SPIDER-3** Web balls shall burst as globs do, and spit is the slime's burst.
-  The spider dies with the voice of the original's small one, as it has none.
+- **SPIDER-3** Web balls shall burst as globs do, and spit is the slime's burst,
+  but poisons (STATUS-7). The spider dies with the voice of the original's small one, as it has none.
 - **TROLL-1** The troll shall walk and attack at a fixed interval, choosing at
   random among ring, burst, bone balls, bone piles and summoning a skeleton
   warrior.
@@ -844,9 +844,8 @@ accepted on its own:
   Schinken.
 - **5c, lantern and bag:** Höllenlaterne, Pestsack.
 
-Left out on purpose: slowing and stunning, burning on the player, poison from
-the spider, the troll's fire, status icons, sparks, bubbles
-and any other effect beside the colour.
+Left out on purpose: slowing and stunning, burning on the player, the troll's
+fire, status icons, sparks, bubbles and any other effect beside the colour.
 
 ### Burning and poison
 
@@ -869,7 +868,8 @@ and any other effect beside the colour.
   or adds a heart ends it, as in the original.
 - **STATUS-6** Staffs shall be neither poisoned nor burnt.
 - **STATUS-7** Every shot that poisons shall be green, and no other: the drops of
-  the player's and the rat's bags and the shots of a green mage.
+  the player's and the rat's bags, the spider's spit and the shots of a green
+  mage. Nothing else of a boss poisons.
 
 ### 5b: Green enemies
 
@@ -922,7 +922,7 @@ and any other effect beside the colour.
 | Poison on enemies and bosses: beat, damage | 3 s, 7 | original |
 | Poison on the player: beat | 3 s | original |
 | Poison by touching the player with the Faules Ei | 12 s | original |
-| Poison of the Faules Ei on the player, of a green enemy, of the rat's bags | 6 s, a whole heart | original |
+| Poison of the Faules Ei on the player, of a green enemy, of the rat's bags, of the spider's spit | 6 s, a whole heart | original |
 
 ### Stage 5 acceptance
 
