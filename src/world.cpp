@@ -24,7 +24,6 @@ namespace
     constexpr int glob_speed = 384;
     constexpr int glob_min_frames = 30;
     constexpr int glob_spread = 30;
-    constexpr int glob_drops = 6;
     constexpr int glob_drop_range = 40 * unit;
     constexpr int full_turn = 1024;
     constexpr int idle_min_frames = 120;
@@ -560,7 +559,6 @@ void World::_revive()
 {
     items &= ~bit(Item::ferry_coin);
     player.dead = 0;
-    player.knockback = 0;
     player.half_hearts = stats.half_hearts;
     _enter_first_room();
     _transition = fade_frames;
@@ -640,6 +638,7 @@ void World::enter(int new_room, Side side)
     _arrived = side;
     _arrival = inside_door(side);
     player.position = _arrival;
+    player.knockback = 0;
     wave_left = 0;
     wave_side = side;
     _wave_timer = spawn_interval;
@@ -1202,7 +1201,7 @@ bool World::_push(int x, int y, const Vec& size)
     return against;
 }
 
-// The step aside of a player who is stopped by less than half the body
+// The step aside of a player who is stopped by at most half the body
 Vec World::_around_corner(int x, int y, const Vec& size) const
 {
     for(int aside = 1; aside <= (y ? size.x : size.y); ++aside)
@@ -1211,8 +1210,8 @@ Vec World::_around_corner(int x, int y, const Vec& size) const
         {
             const Vec beside = { player.position.x + (y ? side * aside * unit : 0), player.position.y + (x ? side * aside * unit : 0) };
 
-            if(is_free(body_at(beside, size.x, size.y)) &&
-                    is_free(body_at({ beside.x + x * stats.speed, beside.y + y * stats.speed }, size.x, size.y)))
+            if(is_free(body_at({ beside.x + x * stats.speed, beside.y + y * stats.speed }, size.x, size.y)) &&
+                    is_free(body_at(beside, size.x, size.y)))
             {
                 const int step = side * std::min(stats.speed, aside * unit);
                 return { y ? step : 0, x ? step : 0 };
@@ -1249,8 +1248,11 @@ void World::_step_player(const Input& input)
     else if(x && y)
     {
         // Both axes cross into the next pixel in the same frame, or the figure would walk in stairs
-        const int part = player.position.x & (unit - 1);
-        player.position.y = (player.position.y & ~(unit - 1)) | (x == y ? part : unit - 1 - part);
+        if(is_free(body_at({ player.position.x + movement.x, player.position.y }, size.x, size.y)))
+        {
+            const int part = player.position.x & (unit - 1);
+            player.position.y = (player.position.y & ~(unit - 1)) | (x == y ? part : unit - 1 - part);
+        }
     }
     else if(! pushes && (x || y) && ! is_free(body_at({ player.position.x + movement.x, player.position.y + movement.y }, size.x, size.y)))
     {
@@ -2588,9 +2590,9 @@ void World::_boss_attack()
 
     case BossAttack::ring:
     case BossAttack::leap:
-        for(int i = 0; i < 16; ++i)
+        for(int i = 0; i < ring_shots; ++i)
         {
-            const Vec velocity = turned(aim, i * full_turn / 16);
+            const Vec velocity = turned(aim, i * full_turn / ring_shots);
             _shoot_enemy(boss.position, { velocity.x * 3 / 4, velocity.y * 3 / 4 }, boss_shot_range);
         }
         break;
@@ -2615,7 +2617,7 @@ void World::_boss_attack()
             {
                 spot = { (near_x + _random.draw(far_x - near_x + 1)) * unit, (near_y + _random.draw(far_y - near_y + 1)) * unit };
             }
-            while(distance_squared(spot, player.position) < 2 * pile_reach * pile_reach);
+            while(distance_squared(spot, player.position) < fall_distance * fall_distance);
 
             _add({ true, false, spot, {}, fall_frames + i * fall_interval, 0, 0, true });
         }
@@ -2664,14 +2666,18 @@ void World::_add(const EnemyShot& added)
     }
 }
 
-bool World::_sets_off(const EnemyShot& pile) const
+bool World::_sets_off(const EnemyShot& pile)
 {
     const Rect bones = body_at(pile.position, 9, 8);
     bool hit = boss.kind == BossKind::rat || pile.left < -pile_stay_frames || distance_squared(pile.position, player.position) < pile_reach * pile_reach;
 
-    for(const Shot& shot : shots)
+    for(Shot& shot : shots)
     {
-        hit = hit || (shot.alive && overlaps(orb_at(shot.position), bones));
+        if(! hit && shot.alive && overlaps(orb_at(shot.position), bones))
+        {
+            hit = true;
+            shot.alive = stats.pierces;
+        }
     }
 
     return hit;

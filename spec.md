@@ -40,7 +40,7 @@ A native GBA demake for a physical small run of 10 to 25 cartridges.
 - The facing stays while its direction is held, also diagonally, as in The
   Minish Cap; the original turns to the newest one, which flickers on a cross pad.
 - Diagonally the figure moves on both axes in the same frames, never in stairs.
-- WHEN less than half the player's body is stopped by a wall or an obstacle
+- WHEN at most half the player's body is stopped by a wall or an obstacle
   while walking straight, the player shall glide around its corner, as the
   original's round footprint does. Crates and barrels are pushed instead.
 - A shot starts in the player's figure and its range counts from there. The
@@ -293,6 +293,7 @@ effects; enemy sizes.
   would come all the time.
 - **ITEM-3** WHEN the player touches an item, it shall take effect until the
   end of the run, and its name and effect shall show at the lower edge for 3 s.
+  In a very full fight they may come up to 2 s late.
 - **ITEM-4** Damage, fire rate, range and shot items shall also apply to the
   standing staff.
 - **ITEM-5** Shot items shall work together: a fan of bouncing, piercing shots
@@ -436,10 +437,10 @@ The rules are the original's. They extend the rules for the staff in stage 1.
   stay as they are.
 - **PUSH-13** WHEN the player enters a room, every crate and barrel shall have
   at least 16 px beside it and 12 px above and below it to walls, doors and
-  everything else that stands there, so it can be pushed from each side. Where
-  the original leaves less, it stands at the nearest place that has the room;
-  four crates in room 01 and a barrel in room 07 of the Schwelle find none and
-  are left out.
+  everything else that stands or lies there at first, so it can be pushed from
+  each side. Where the original leaves less, it stands at the nearest place that
+  has the room; four crates in room 01 of the Depths and a barrel in room 07 of
+  the Schwelle find none and are left out.
 
 ### Stage 2 values
 
@@ -680,8 +681,8 @@ troll's cauldron, coloured bosses, the blocked door on arrival.
 ### Bosses
 
 BOSS-1, 3, 4, 5 and 6 hold for every boss; its helpers count as slimelets do. Each
-new boss has one trait of its own and otherwise uses the slime's attacks with
-its own pictures and sounds. The slime's shots are yellow, the rat's red as those
+new boss has one trait of its own and otherwise uses the slime's attacks, or lets
+things fall, with its own pictures and sounds. The slime's shots are yellow, the rat's red as those
 of every enemy, the spider's white, the troll's like fire.
 
 - **RAT-1** The rat shall run at its target for 2 to 3 s, then stand and attack
@@ -722,6 +723,7 @@ of every enemy, the spider's white, the troll's like fire.
 |---|---|---|
 | Spider's shadow: follows, holds still | 1.2 s at 50 px per s, 0.6 s | original |
 | Distance that sets off a bone pile | 28 px | original |
+| Bags and piles: distance from the player, time between two | at least 40 px, 0.4 s | distance new, as they fall without a shadow; time original |
 | Enemies in a wave for the original's 2 to 4, 5 and 6 | 2, 3, 3 | as in the Depths |
 | Crystal as a room reward on the new floors | 10 %, the other 10 % nothing | new; about 4 a run |
 | Damage of every boss, helper and shot | half a heart | as the slime |

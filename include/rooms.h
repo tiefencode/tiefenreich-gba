@@ -270,7 +270,7 @@ constexpr Obstacle cistern_room_06_obstacles[] = {
     { Look::pillar_vine, { 100, 38, 24, 12 }, false },
     { Look::column_stump, { 100, 54, 24, 12 }, false },
     { Look::crate, { 104, 78, 18, 12 }, true },
-    { Look::crate, { 140, 90, 18, 12 }, true },
+    { Look::crate, { 66, 90, 18, 12 }, true },
     { Look::block_overgrown, { 100, 106, 24, 12 }, false },
     { Look::pillar_cross, { 100, 122, 24, 12 }, false },
     { Look::pots, { 220, 54, 24, 12 }, true },
@@ -567,9 +567,9 @@ constexpr Obstacle threshold_room_04_obstacles[] = {
     { Look::crate, { 76, 82, 18, 12 }, true },
     { Look::crate, { 116, 94, 18, 12 }, true },
     { Look::crate, { 200, 78, 18, 12 }, true },
-    { Look::crate, { 100, 42, 18, 12 }, true },
+    { Look::crate, { 234, 94, 18, 12 }, true },
     { Look::barrel, { 204, 134, 16, 12 }, false },
-    { Look::barrel, { 150, 82, 16, 12 }, false },
+    { Look::barrel, { 118, 42, 16, 12 }, false },
 };
 
 constexpr Obstacle threshold_room_05_obstacles[] = {
