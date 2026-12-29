@@ -985,7 +985,8 @@ def main():
     purple = [orb((255, 255, 255), (250, 200, 255), (222, 110, 255))]
     # The original tints them (1, 0.8, 0.55) with the ember beetle; in colours the chestnut and the red ones have
     warm = [orb((255, 255, 255), (246, 205, 98), (255, 120, 100))]
-    slime = [orb((255, 255, 255), (240, 240, 120), (200, 190, 40))]
+    # Golden: the original's yellow looks like the green of whatever poisons in the dark green room
+    slime = [orb((255, 255, 255), (231, 206, 132), (189, 156, 74))]
     red = [orb((255, 255, 255), (255, 120, 100), (200, 20, 24))]
     # In colours the others have, as the palette is full
     white = [orb((255, 255, 255), (235, 235, 245), (150, 170, 180))]
@@ -1000,7 +1001,7 @@ def main():
     slashes = [slash(direction, width) for direction in ((1, 0), (0, 1)) for width in (5, 3)]
     drops_of_water = water_drop()
     # The lights and the drops need 12 colours, the chestnut takes the rest
-    lights = shared_palette([purple, slime, red, poison, health, slashes, drops_of_water])
+    lights = shared_palette([purple, red, poison, health, slashes, drops_of_water])
     chestnut = halve_figure(read_png(assets / "items/chestnut.png"))
     # Only in its own colours and the lights' black: their yellow and green would speckle it
     dark = min(lights, key=sum)

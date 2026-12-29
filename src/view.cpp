@@ -616,7 +616,7 @@ namespace
         return (enemy.facing == game::Side::down ? 0 : enemy.facing == game::Side::up ? 2 : 1) * 3 + step;
     }
 
-    // The slime's shots are yellow, the rat's red as every enemy's, the spider's white, the troll's of fire
+    // The slime's shots are golden, the rat's red as every enemy's, the spider's white, the troll's of fire
     [[nodiscard]] int shot_frame(const game::World& world)
     {
         return world.room == world.floor.boss ? world.level : 1;
@@ -1336,7 +1336,7 @@ void View::_draw_room(const game::World& world)
         stage.boss.set_item(boss_here ? level_looks[world.level].boss : bn::sprite_items::zombie);
         stage.boss_shadow.set_item(boss_here ? bn::sprite_items::boss_shadow : bn::sprite_items::shadow);
 
-        // The boss spits yellow, a mage shoots red
+        // The slime spits gold, a mage shoots red
         const bn::sprite_item& thrown = boss_here ? level_looks[world.level].thrown : bn::sprite_items::enemy_shot;
         stage.flying[0].set_item(bn::sprite_items::enemy_shot, shot_frame(world));
         stage.flying[1].set_item(thrown);
