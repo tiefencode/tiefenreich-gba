@@ -989,7 +989,7 @@ def main():
     red = [orb((255, 255, 255), (255, 120, 100), (200, 20, 24))]
     # In colours the others have, as the palette is full
     white = [orb((255, 255, 255), (235, 235, 245), (150, 170, 180))]
-    fire = [orb((255, 255, 255), (240, 240, 120), (200, 20, 24))]
+    fire = [orb((240, 240, 120), (246, 205, 98), (255, 120, 100))]
     # Whatever poisons
     poison = [orb((240, 240, 120), (90, 214, 66), (90, 214, 66))]
     # Its yellow is the slime's, as the palette is full
