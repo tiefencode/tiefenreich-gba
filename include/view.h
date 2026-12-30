@@ -63,6 +63,7 @@ private:
         bn::vector<bn::sprite_ptr, game::max_hearts> hearts;
         bn::vector<bn::sprite_ptr, game::max_staffs> staffs;
         bn::vector<bn::sprite_ptr, game::max_staffs> masks;     // of the light under them
+        bn::vector<bn::sprite_ptr, game::max_staffs> rings;     // the same in violet, for the lantern
         Tint tints[2];                             // red and green
         bn::vector<bn::sprite_ptr, 4> circle;      // of the lantern's light, a quarter each
         bn::vector<bn::sprite_ptr, game::max_staffs> crystals;

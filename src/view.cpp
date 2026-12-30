@@ -494,6 +494,15 @@ namespace
         sprite.set_palette(other.palette());
     }
 
+    // Cheaper than finding them again
+    void share_tiles(bn::sprite_ptr& sprite, const bn::sprite_ptr& other)
+    {
+        if(sprite.tiles() != other.tiles())
+        {
+            sprite.set_tiles(other.tiles());
+        }
+    }
+
     // Puts an obstacle where its footprint lies. A low one sorts by its back edge: figures behind it stay behind,
     // shots over it are in front
     void stand(bn::sprite_ptr& sprite, const game::Rect& footprint, bool low)
@@ -690,6 +699,8 @@ View::Stage::Stage(const bn::camera_ptr& camera) :
         staffs.push_back(placed(bn::sprite_items::staff, camera));
         masks.push_back(placed(bn::sprite_items::staff_mask, camera));
         masks.back().set_window_enabled(true);
+        rings.push_back(shadow(bn::sprite_items::staff_mask, camera));
+        rings.back().set_z_order(door_order + 1);
         crystals.push_back(fixed_icon(bn::sprite_items::crystal, -110 + i * 13, -56));
     }
 
@@ -2140,11 +2151,13 @@ void View::_draw_circles(const game::World& world)
         {
             show_frame(quarter, bn::sprite_items::lantern_mask, _clock / 6 % 5 == 0);
         }
-        else if(quarter.tiles() != _stage->circle[0].tiles())
+        else
         {
-            quarter.set_tiles(_stage->circle[0].tiles());
+            share_tiles(quarter, _stage->circle[0]);
         }
     }
+
+    show_frame(_stage->masks[0], bn::sprite_items::staff_mask, (_clock / 6) % 8);
 
     for(int i = 0; i < game::max_staffs; ++i)
     {
@@ -2157,7 +2170,17 @@ void View::_draw_circles(const game::World& world)
         if(visible)
         {
             mask.set_position(screen(staff.position));
-            show_frame(mask, bn::sprite_items::staff_mask, (_clock / 6) % 8);
+            share_tiles(mask, _stage->masks[0]);
+        }
+
+        // The masks only keep the lantern's dark away, so sprites give the colour
+        bn::sprite_ptr& ring = _stage->rings[i];
+        ring.set_visible(visible && darkens);
+
+        if(visible && darkens)
+        {
+            ring.set_position(mask.position());
+            share_tiles(ring, mask);
         }
     }
 
