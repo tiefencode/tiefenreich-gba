@@ -570,9 +570,9 @@ comes filled.
 | Pickup in a chest: key, half heart, heart | 46 %, 26 %, 28 % | original, without coins |
 | Room reward: crystal | 20 % | new; about 1.8 crystals a run, about as many as in a run over the original's four floors. On the later floors stage 4 sets it |
 | Room reward: nothing, key, half heart, heart, one-use item | 18 %, 21 %, 21 %, 13 %, 7 % | the original's shares of what the crystals leave, without coins |
-| Zombie, skeleton warrior, skeleton mage: hit points, speed | 21, 30 px per s | the original's zombie |
+| Zombie, skeleton warrior, skeleton mage, spider: hit points, speed | 21, 30 px per s | the original's zombie |
 | Mage shot: pace, speed, range, damage | every 2 s give or take 0.3 s, 90 px per s, 120 px, half a heart | original |
-| Spider's spit: pace, speed, range, damage | every 2.5 s give or take 0.3 s, 64 to 96 px per s, 80 px, half a heart | original, but at one speed all the way |
+| Spider's spit: pace, speed, range, damage | every 2.5 s give or take 0.3 s, 64 to 96 px per s, 80 px, half a heart | original, but at one speed all the way and spread as the boss's burst |
 | Spider: reach, distance it keeps | 56 px, 32 px | original |
 | Waves with a costly enemy | 50 % | new |
 | Enemies of a coloured wave that wear the colour | 60 % each, at least one | original |
@@ -591,7 +591,7 @@ comes filled.
 - A scripted run in mGBA goes from the title through a shuffled floor to the
   ending.
 - No frame is dropped in the fullest room with the snake, range and fire rate
-  items, three standing staffs and a mage, nor while the plan is built or the
+  items, three standing staffs and a costly enemy, nor while the plan is built or the
   player pushes a crate in the fullest wave. The delay before the first enemy
   is measured.
 - A host test pushes crates at random in every room; the enemies always reach

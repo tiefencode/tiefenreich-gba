@@ -873,6 +873,26 @@ static void test_a_spider_against_a_wall_keeps_spitting()
     CHECK(spat >= 3);
 }
 
+static void test_a_spider_beside_a_wall_hits_whoever_stands_above_it()
+{
+    World world = arena();
+    world.player.position = at(290, 60);
+    put_enemy(world, EnemyKind::spider, at(290, 60 + small_spider_reach - 6)).reload = 1;
+    CHECK(run_until(world, 120, "", [&]{ return world.player.poisoned.left > 0; }));
+}
+
+static void test_a_spider_takes_its_whole_time_before_the_first_spit()
+{
+    World world = arena();
+    world.player.position = at(280, 150);
+    Enemy& spider = put_enemy(world, EnemyKind::spider, at(280 - small_spider_reach + 6, 150), EnemyColour::blue);
+    put_deadly_shot(world, spider.position);
+    world.step(Input());
+    CHECK(spider.state == EnemyState::dying);
+    CHECK(run_until(world, dying_frames + 1, "", [&]{ return spider.state == EnemyState::chasing; }));
+    CHECK(! run_until(world, small_spider_interval - 10, "", [&]{ return alive(world.enemy_shots) > 0; }));
+}
+
 static void test_a_spider_spits_poison_only_from_near()
 {
     World world = arena();
@@ -1992,6 +2012,8 @@ int main()
     test_a_mage_shoots_at_the_player_or_the_nearer_staff();
     test_a_spider_keeps_its_distance_and_faces_its_target();
     test_a_spider_against_a_wall_keeps_spitting();
+    test_a_spider_beside_a_wall_hits_whoever_stands_above_it();
+    test_a_spider_takes_its_whole_time_before_the_first_spit();
     test_a_spider_spits_poison_only_from_near();
     test_only_high_obstacles_stop_enemy_shots();
     test_the_one_after_a_blue_mage_does_not_shoot_at_once();

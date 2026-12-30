@@ -351,8 +351,7 @@ enum class EnemyKind : unsigned char { zombie, warrior, mage, spider, slimelet, 
 // Yellow is fast, red hits hard, another one stands up after blue, green poisons
 enum class EnemyColour : unsigned char { none, yellow, red, blue, green };
 
-// Whoever costs much time per frame: at most one is in a room. The first comes from the second floor on, each further
-// one a floor later
+// At most one is in a wave, as they cost much time; the first from the second floor on, each further one a floor later
 constexpr EnemyKind costly_kinds[] = { EnemyKind::mage, EnemyKind::spider };
 
 // Summoned by a boss

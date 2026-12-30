@@ -525,6 +525,12 @@ namespace
         }
     }
 
+    // Between two attacks of whoever shoots
+    [[nodiscard]] int interval_of(EnemyKind kind)
+    {
+        return kind == EnemyKind::spider ? small_spider_interval : mage_interval;
+    }
+
     [[nodiscard]] int speed_of(const Enemy& enemy)
     {
         return enemy.kind >= EnemyKind::ratling || enemy.colour == EnemyColour::yellow ? fast_speed : enemy_speed;
@@ -2415,7 +2421,7 @@ void World::_spawn(EnemyKind kind, const Vec& position, EnemyColour colour)
             enemy.hit_points = kind == EnemyKind::slimelet ? slimelet_hit_points :
                                kind == EnemyKind::ratling ? ratling_hit_points :
                                kind == EnemyKind::spiderling ? spiderling_hit_points : zombie_hit_points;
-            enemy.reload = mage_interval;
+            enemy.reload = interval_of(enemy.kind);
             enemy.voice = _pause(kind);
             return;
         }
@@ -2563,7 +2569,7 @@ void World::_stand_up(Enemy& enemy)
     enemy.hit_points = zombie_hit_points;
     enemy.knockback = 0;
     enemy.burning = enemy.poisoned = {};
-    enemy.reload = mage_interval;
+    enemy.reload = interval_of(enemy.kind);
     enemy.way = {};
 }
 
@@ -2579,7 +2585,7 @@ void World::_cast(Enemy& enemy)
         return;
     }
 
-    enemy.reload = (spits ? small_spider_interval : mage_interval) - mage_jitter + _random.draw(2 * mage_jitter + 1);
+    enemy.reload = interval_of(enemy.kind) - mage_jitter + _random.draw(2 * mage_jitter + 1);
 
     if(! velocity.x && ! velocity.y)
     {
@@ -2591,7 +2597,8 @@ void World::_cast(Enemy& enemy)
 
     if(spits)
     {
-        const Vec head = { enemy.position.x + outwards(enemy.facing).x * 12 * unit, enemy.position.y };
+        const Vec ahead = towards(enemy.position, goal, 12 * unit);
+        const Vec head = { enemy.position.x + ahead.x, enemy.position.y + ahead.y };
         _spray(head, velocity, small_spider_shots, small_spider_range, damage_of(enemy), true, false);
     }
     else
@@ -2732,6 +2739,7 @@ void World::_chase(int index)
 
         if(enemy.stands)
         {
+            enemy.breaks = false;
             const Vec ahead = towards(enemy.position, goal, speed_of(enemy));
 
             if(! enemy.attack)
