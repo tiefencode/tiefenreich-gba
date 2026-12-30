@@ -889,9 +889,10 @@ other effect beside the colour.
   three tenths as bright, not in the well and the courtyard. As the hardware
   has one strength for all that is half transparent, water, shadows and piercing
   shots are denser meanwhile, and in the dark the floor under water is hidden. Sprites as the hardware's window
-  give the circle, the layer of the pillar of light the dark. So the circles
-  under the staffs (STAFF-18) are bright instead of violet, and the dark is
-  gone while the pillar stands (USE-4).
+  give the circle, the layer of the pillar of light the dark. So
+  half transparent sprites draw the circles under the staffs (STAFF-18)
+  meanwhile, as bright in the dark as in the light, and the dark is gone while
+  the pillar stands (USE-4).
 - **LANTERN-2** Every enemy and boss whose feet are within the circle's radius of the
   player's shall burn, and for
   0.5 s after leaving it. The original's cone, which turns with the player, and
