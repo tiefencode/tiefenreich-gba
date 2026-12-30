@@ -422,13 +422,13 @@ The rules are the original's. They extend the rules for the staff in stage 1.
 
 - **ENEMY-1** Each enemy of a wave shall be a zombie or a skeleton warrior with
   equal chance, as in the original's Depths.
-- **ENEMY-2** Zombies, skeleton warriors and skeleton mages shall have the same
-  speed and hit points. The original's skeletons hold out less, and its
-  warrior is faster.
-- **ENEMY-3** At most one enemy at a time shall be a skeleton mage. It walks
-  like a zombie and fires single shots at the player or the nearer staff. As in
-  the original, mages come only from the second floor on.
-- **ENEMY-4** Obstacles that stop the player's shots shall stop the mage's
+- **ENEMY-2** Zombies, skeleton warriors, skeleton mages and spiders shall have the same
+  speed and hit points. The original's skeletons and spider hold out less, and its
+  warrior and spider are faster.
+- **ENEMY-3** At most one enemy of a wave shall be a costly one, as these take the
+  most time per frame: a skeleton mage from the second floor on, a spider from the
+  third on, each of those a floor has equally likely.
+- **ENEMY-4** Obstacles that stop the player's shots shall stop the enemies'
   shots, too.
 - **ENEMY-5** Half of all waves shall have one colour, worn by at least one
   enemy:
@@ -438,13 +438,19 @@ The rules are the original's. They extend the rules for the staff in stage 1.
     with full hit points, by chance blue again, otherwise plain. The original
     splits it into two or three weaker ones. Blue enemies are hard on purpose,
     as in the original, and are not weakened to make the game easier.
-- **ENEMY-6** Skeletons shall have the original's voice of their own: now and
+- **ENEMY-6** Skeletons and spiders shall have the original's voices of their own: now and
   then, when hurt and when dying.
 - **ENEMY-7** WHEN the last enemy of a wave dies, all enemy shots shall vanish.
 - **ENEMY-8** No enemy, helper or boss on any floor shall walk faster than one
   and a half times an ordinary enemy (45 px per s), so the player at 60 px per s
   gets away. Whatever is faster in the original walks at this pace or slower.
-  Only the spider dashes faster, as it rests long after it (SPIDER-1).
+  Only the boss spider dashes faster, as it rests long after it (SPIDER-1).
+- **ENEMY-9** The mage shall walk like a zombie and fire single shots at the player
+  or the nearer staff.
+- **ENEMY-10** The spider shall come within reach of the player or the nearer staff,
+  stand there facing it and spit five poisonous shots at once from before its head. WHILE
+  its target is closer than the distance it keeps, it shall back off. The original
+  spits 8 to 10 shots of different sizes, which slow down.
 
 ### 2b: Music
 
@@ -565,7 +571,9 @@ comes filled.
 | Room reward: nothing, key, half heart, heart, one-use item | 18 %, 21 %, 21 %, 13 %, 7 % | the original's shares of what the crystals leave, without coins |
 | Zombie, skeleton warrior, skeleton mage: hit points, speed | 21, 30 px per s | the original's zombie |
 | Mage shot: pace, speed, range, damage | every 2 s give or take 0.3 s, 90 px per s, 120 px, half a heart | original |
-| Waves with a mage | 50 % | new |
+| Spider's spit: pace, speed, range, damage | every 2.5 s give or take 0.3 s, 64 to 96 px per s, 80 px, half a heart | original, but at one speed all the way |
+| Spider: reach, distance it keeps | 56 px, 32 px | original |
+| Waves with a costly enemy | 50 % | new |
 | Enemies of a coloured wave that wear the colour | 60 % each, at least one | original |
 | Yellow | speed x 1.5 | slower than the original's 2.2 |
 | Red | damage x 2 | original |
@@ -725,7 +733,7 @@ each playable and accepted on its own:
 - **4b, Krypta:** the cages and the spider.
 - **4c, Schwelle:** the light and the troll.
 
-Left out on purpose: the original's spider, bone thrower and alchemist as
+Left out on purpose: the original's bone thrower and alchemist as
 regular enemies, trickles and puddles, swinging cages, the rat's cheese and
 scratch, the spider's thread, slowing, eggs that can be shot, the
 troll's cauldron, coloured bosses, the blocked door on arrival.
@@ -869,7 +877,7 @@ other effect beside the colour.
   or adds a heart ends the poison, as in the original, but not the burning.
 - **STATUS-6** Staffs shall be neither poisoned nor burnt.
 - **STATUS-7** Every shot that poisons shall be green, and no other: the drops of
-  the player's and the rat's bags, the spider's spit and the shots of a green
+  the player's and the rat's bags, the spit of both spiders and the shots of a green
   mage. Nothing else of a boss poisons.
 - **STATUS-8** The shots of the troll's ring and burst shall set the player on
   fire, as in the original. Its bones do not burn.
@@ -926,7 +934,7 @@ other effect beside the colour.
 | Poison on the player: beat | 3 s | original |
 | Burning of the player by a troll's shot: time, beat | 1.5 s, 1.5 s, so half a heart | original |
 | Poison by touching the player with the Faules Ei | 12 s | original |
-| Poison of the Faules Ei on the player, of a green enemy, of the rat's bags, of the spider's spit | 6 s, a whole heart | original |
+| Poison of the Faules Ei on the player, of a green enemy, of the rat's bags, of both spiders' spit | 6 s, a whole heart | original |
 
 ### Stage 5 acceptance
 

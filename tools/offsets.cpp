@@ -48,7 +48,8 @@ int main()
     FIELD("obstacles", world.obstacles);
     FIELD("plan_step", world._plan_step);
     FIELD("transition", world._transition);
-    FIELD("mage", world._mage);
+    FIELD("costly", world._costly);
+    FIELD("costly_kind", world._costly_kind);
     FIELD("colour", world._colour);
     FIELD("bag_left", world.bag.left);
     FIELD("bag_wait", world.bag.wait);
@@ -57,8 +58,8 @@ int main()
     FIELD("boss_poisoned", world.boss.poisoned);
     FIELD("carriers", world._carriers);
     std::printf("max_enemies = %d,\n", max_enemies);
-    std::printf("enemy_size = %zu, enemy_state = %zu, enemy_position = %zu, enemy_hit_points = %zu, enemy_burning = %zu, enemy_poisoned = %zu,\n", sizeof(Enemy), offsetof(Enemy, state),
-                offsetof(Enemy, position), offsetof(Enemy, hit_points), offsetof(Enemy, burning), offsetof(Enemy, poisoned));
+    std::printf("enemy_size = %zu, enemy_state = %zu, enemy_position = %zu, enemy_hit_points = %zu, enemy_burning = %zu, enemy_poisoned = %zu, enemy_attack = %zu,\n", sizeof(Enemy), offsetof(Enemy, state),
+                offsetof(Enemy, position), offsetof(Enemy, hit_points), offsetof(Enemy, burning), offsetof(Enemy, poisoned), offsetof(Enemy, attack));
     std::printf("max_obstacles = %d, obstacle_size = %zu, footprint = %zu, movable = %zu, broken = %zu,\n", max_obstacles,
                 sizeof(Standing), offsetof(Standing, footprint), offsetof(Standing, movable), offsetof(Standing, broken));
     std::printf("staff_size = %zu, staff_position = %zu,\n", sizeof(Staff), offsetof(Staff, position));

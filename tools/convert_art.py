@@ -905,6 +905,8 @@ def main():
     for name, figure in figures.items():
         write_sprite(name, figure, (32, 32), palette)
         write_sprite(f"{name}_wet", wet(figure), (32, 32), palette)
+    # In their colours, as it comes among them: so it takes no palette more. No water where it lives
+    write_sprite("small_spider", cells(half("enemies/spider.png"), 32, 32), (32, 32), palette)
     # The water keeps its colour on them
     dry = {min(palette, key=lambda c: distance(p, c)) for figure in figures.values() for p in histogram(p for f in figure for row in f for p in row)}
     water = set(palette) - dry

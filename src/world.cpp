@@ -494,9 +494,35 @@ namespace
         return due;
     }
 
-    [[nodiscard]] bool is_skeleton(const Enemy& enemy)
+    struct Voice
     {
-        return enemy.kind == EnemyKind::warrior || enemy.kind == EnemyKind::mage;
+        Event idle;
+        Event hurt;
+        Event dies;
+    };
+
+    constexpr Voice skeleton_voice = { event_skeleton_idle, event_skeleton_hurt, event_skeleton_dies };
+    constexpr Voice helper_voice = { event_slimelet_idle, event_enemy_hurt, event_slimelet_dies };
+
+    // In the order of EnemyKind
+    constexpr Voice voices[] = {
+        { event_enemy_idle, event_enemy_hurt, event_enemy_dies }, skeleton_voice, skeleton_voice,
+        { event_spider_idle, event_spider_hurt, event_spider_dies }, helper_voice, helper_voice, helper_voice
+    };
+    static_assert(sizeof(voices) / sizeof(voices[0]) == int(EnemyKind::spiderling) + 1);
+
+    // On a slant it keeps its facing until the other axis clearly leads
+    void turn(Enemy& enemy, const Vec& movement)
+    {
+        const Side side = facing_of(movement, enemy.facing);
+        const bool sideways = enemy.facing == Side::left || enemy.facing == Side::right;
+        const int along = absolute(sideways ? movement.x : movement.y);
+        const int across = absolute(sideways ? movement.y : movement.x);
+
+        if(side == opposite(enemy.facing) || across > along + along / 2)
+        {
+            enemy.facing = side;
+        }
     }
 
     [[nodiscard]] int speed_of(const Enemy& enemy)
@@ -662,7 +688,7 @@ void World::start_in_well(unsigned seed)
 void World::_return_to_well()
 {
     enter(start_room, Side::down);
-    events &= ~unsigned(event_door_closes);
+    events &= ~static_cast<unsigned long long>(event_door_closes);
     level_left = 0;
     _to_well = false;
     in_well = true;
@@ -804,8 +830,10 @@ void World::enter(int new_room, Side side)
     {
         waiting = true;
         wave_left = layout().enemies;
-        const int mage = _random.draw(2 * wave_left);
-        _mage = level ? mage : -1;
+        const int costly = _random.draw(2 * wave_left);
+        constexpr int costly_count = sizeof(costly_kinds) / sizeof(costly_kinds[0]);
+        _costly = level ? costly : -1;
+        _costly_kind = level ? costly_kinds[_random.draw(level < costly_count ? level : costly_count)] : EnemyKind::zombie;
         _colour = _random.draw(2) ? EnemyColour(1 + _random.draw(4)) : EnemyColour::none;
         _carriers = 1u << _random.draw(wave_left);
 
@@ -1067,7 +1095,7 @@ void World::step(const Input& input)
     if(items & bit(Item::evergreen) && ++regrowth >= regrowth_frames)
     {
         regrowth = 0;
-        events |= player.half_hearts < stats.half_hearts ? event_heal : 0u;
+        events |= player.half_hearts < stats.half_hearts ? event_heal : Event();
         player.half_hearts += player.half_hearts < stats.half_hearts;
         player.poisoned = {};
     }
@@ -1973,11 +2001,11 @@ void World::_hurt_enemy(Enemy& enemy, const Vec& push, int damage)
 
     if(enemy.hit_points > 0)
     {
-        events |= is_skeleton(enemy) ? event_skeleton_hurt : event_enemy_hurt;
+        events |= voices[int(enemy.kind)].hurt;
         return;
     }
 
-    events |= is_skeleton(enemy) ? event_skeleton_dies : enemy.kind == EnemyKind::zombie ? event_enemy_dies : event_slimelet_dies;
+    events |= voices[int(enemy.kind)].dies;
 
     enemy.state = EnemyState::dying;
     enemy.timer = dying_frames;
@@ -2093,7 +2121,7 @@ void World::_check_cleared()
         shot.alive = false;
     }
 
-    events |= floor.rooms[room].layout == boss_layout ? event_exit_appears : 0u;
+    events |= floor.rooms[room].layout == boss_layout ? event_exit_appears : Event();
     _reward_wait = 2;
 }
 
@@ -2363,7 +2391,7 @@ void World::_step_wave()
     --wave_left;
     const Vec inner = inside_door(wave_side);
     const Vec out = outwards(wave_side);
-    const EnemyKind kind = wave_left == _mage ? EnemyKind::mage : EnemyKind(_random.draw(2));
+    const EnemyKind kind = wave_left == _costly ? _costly_kind : EnemyKind(_random.draw(2));
     _spawn(kind, { inner.x + out.x * 24 * unit, inner.y + out.y * 24 * unit },
            _carriers & (1u << wave_left) ? _colour : EnemyColour::none);
 
@@ -2466,7 +2494,7 @@ void World::_step_enemy(int index)
     case EnemyState::chasing:
         _chase(index);
 
-        if(enemy.kind == EnemyKind::mage && --enemy.reload <= 0)
+        if((enemy.kind == EnemyKind::mage || enemy.kind == EnemyKind::spider) && --enemy.reload <= 0)
         {
             _cast(enemy);
         }
@@ -2491,7 +2519,7 @@ void World::_step_enemy(int index)
     if(--enemy.voice <= 0)
     {
         enemy.voice = _pause(enemy.kind);
-        events |= is_skeleton(enemy) ? event_skeleton_idle : enemy.kind == EnemyKind::zombie ? event_enemy_idle : event_slimelet_idle;
+        events |= voices[int(enemy.kind)].idle;
     }
 
     _break_obstacles(enemy);
@@ -2543,13 +2571,31 @@ void World::_cast(Enemy& enemy)
 {
     const int staff = _target_of(enemy.position);
     const Vec goal = staff >= 0 ? staffs[staff].position : player.position;
-    const Vec velocity = towards(enemy.position, goal, mage_shot_speed);
-    enemy.reload = mage_interval - mage_jitter + _random.draw(2 * mage_jitter + 1);
+    const bool spits = enemy.kind == EnemyKind::spider;
+    const Vec velocity = towards(enemy.position, goal, spits ? boss_shot_speed : mage_shot_speed);
 
-    if(velocity.x || velocity.y)
+    if(spits && distance_squared(enemy.position, goal) > small_spider_reach * small_spider_reach)
     {
-        enemy.attack = attack_frames;
-        enemy.facing = velocity.x < 0 ? Side::left : Side::right;
+        return;
+    }
+
+    enemy.reload = (spits ? small_spider_interval : mage_interval) - mage_jitter + _random.draw(2 * mage_jitter + 1);
+
+    if(! velocity.x && ! velocity.y)
+    {
+        return;
+    }
+
+    enemy.attack = attack_frames;
+    enemy.facing = velocity.x < 0 ? Side::left : Side::right;
+
+    if(spits)
+    {
+        const Vec head = { enemy.position.x + outwards(enemy.facing).x * 12 * unit, enemy.position.y };
+        _spray(head, velocity, small_spider_shots, small_spider_range, damage_of(enemy), true, false);
+    }
+    else
+    {
         _shoot_enemy(enemy.position, velocity, mage_shot_range, damage_of(enemy), enemy.colour == EnemyColour::green);
     }
 }
@@ -2678,6 +2724,30 @@ void World::_chase(int index)
 
     const int staff = _target_of(enemy.position);
     const Vec goal = staff >= 0 ? staffs[staff].position : player.position;
+
+    if(enemy.kind == EnemyKind::spider)
+    {
+        const int distance = distance_squared(enemy.position, goal);
+        enemy.stands = distance <= small_spider_reach * small_spider_reach;
+
+        if(enemy.stands)
+        {
+            const Vec ahead = towards(enemy.position, goal, speed_of(enemy));
+
+            if(! enemy.attack)
+            {
+                turn(enemy, ahead);
+            }
+
+            if(distance < small_spider_retreat * small_spider_retreat)
+            {
+                enemy.stands = false;
+                _slide(enemy.position, { -ahead.x, -ahead.y }, enemy_walk_half_width, enemy_walk_half_height);
+            }
+            return;
+        }
+    }
+
     const Rect body = body_at(enemy.position, enemy_half_width, enemy_half_height);
     const auto near = [&](const Enemy& other)
     {
@@ -2815,17 +2885,7 @@ void World::_chase(int index)
     }
 
     const Vec before = enemy.position;
-    const Side side = facing_of(movement, enemy.facing);
-    const bool sideways = enemy.facing == Side::left || enemy.facing == Side::right;
-    const int along = absolute(sideways ? movement.x : movement.y);
-    const int across = absolute(sideways ? movement.y : movement.x);
-
-    // On a slant it keeps its facing until the other axis clearly leads
-    if(side == opposite(enemy.facing) || across > along + along / 2)
-    {
-        enemy.facing = side;
-    }
-
+    turn(enemy, movement);
     _slide(enemy.position, movement, enemy_walk_half_width, enemy_walk_half_height);
 
     const bool leads = absolute(movement.x) >= absolute(movement.y);
@@ -3084,20 +3144,9 @@ void World::_boss_attack()
     switch(boss.attack)
     {
     case BossAttack::burst:
-    {
-        constexpr int cone = full_turn * 50 / 360;
-        const int count = 6 + _random.draw(3);
-
-        for(int i = 0; i < count; ++i)
-        {
-            const int angle = (2 * i + 1) * cone / (2 * count) - cone / 2 + _random.draw(35) - 17;
-            const int percent = 80 + _random.draw(41);
-            const Vec velocity = turned(aim, angle);
-            _shoot_enemy(boss.position, { velocity.x * percent / 100, velocity.y * percent / 100 }, boss_shot_range,
-                         1, boss.kind == BossKind::spider, boss.kind == BossKind::troll);
-        }
+        _spray(boss.position, aim, 6 + _random.draw(3), boss_shot_range, 1,
+               boss.kind == BossKind::spider, boss.kind == BossKind::troll);
         break;
-    }
 
     case BossAttack::ring:
     case BossAttack::leap:
@@ -3157,6 +3206,19 @@ void World::_shoot_enemy(const Vec& from, const Vec& velocity, int range, int da
 {
     const int frames = range / square_root(velocity.x * velocity.x + velocity.y * velocity.y);
     _add({ true, false, from, velocity, frames, frames, damage, false, 0, poisons, burns });
+}
+
+void World::_spray(const Vec& from, const Vec& aim, int count, int range, int damage, bool poisons, bool burns)
+{
+    constexpr int cone = full_turn * 50 / 360;
+
+    for(int i = 0; i < count; ++i)
+    {
+        const int angle = (2 * i + 1) * cone / (2 * count) - cone / 2 + _random.draw(35) - 17;
+        const int percent = 80 + _random.draw(41);
+        const Vec velocity = turned(aim, angle);
+        _shoot_enemy(from, { velocity.x * percent / 100, velocity.y * percent / 100 }, range, damage, poisons, burns);
+    }
 }
 
 void World::_throw_glob(const Vec& from, const Vec& to)

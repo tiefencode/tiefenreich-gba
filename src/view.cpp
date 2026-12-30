@@ -154,6 +154,7 @@
 #include "bn_sprite_items_item_stew.h"
 #include "bn_sprite_items_key.h"
 #include "bn_sprite_items_mage.h"
+#include "bn_sprite_items_small_spider.h"
 #include "bn_sprite_items_map.h"
 #include "bn_sprite_items_pickup.h"
 #include "bn_sprite_items_pillar_cross.h"
@@ -522,10 +523,10 @@ namespace
     {
         // In the order of game::EnemyKind
         static constexpr const bn::sprite_item* items[] = { &bn::sprite_items::zombie, &bn::sprite_items::warrior,
-                                                            &bn::sprite_items::mage, &bn::sprite_items::slimelet,
+                                                            &bn::sprite_items::mage, &bn::sprite_items::small_spider, &bn::sprite_items::slimelet,
                                                             &bn::sprite_items::ratling, &bn::sprite_items::spiderling };
         static constexpr const bn::sprite_item* wet_items[] = { &bn::sprite_items::zombie_wet, &bn::sprite_items::warrior_wet,
-                                                                &bn::sprite_items::mage_wet, &bn::sprite_items::slimelet,
+                                                                &bn::sprite_items::mage_wet, &bn::sprite_items::small_spider, &bn::sprite_items::slimelet,
                                                                 &bn::sprite_items::ratling, &bn::sprite_items::spiderling };
         static_assert(sizeof(items) / sizeof(items[0]) == int(game::EnemyKind::spiderling) + 1);
         static_assert(sizeof(wet_items) == sizeof(items));
@@ -601,7 +602,7 @@ namespace
     [[nodiscard]] int enemy_frame(const game::Enemy& enemy, int clock)
     {
         constexpr int cycle[] = { 0, 1, 2, 1 };
-        const int step = cycle[(clock / 10) % 4];
+        const int step = enemy.stands ? 0 : cycle[(clock / 10) % 4];
 
         if(game::is_helper(enemy.kind))
         {
@@ -2341,7 +2342,7 @@ void View::_write_words()
     }
 }
 
-void View::_play(unsigned events, int level)
+void View::_play(unsigned long long events, int level)
 {
     // Most important first: that sound keeps its channel longest when all are taken.
     // Several takes of one sound change by chance, and speed varies a little, as in the original.
@@ -2385,6 +2386,7 @@ void View::_play(unsigned events, int level)
         { game::event_boss_shot, 1, { troll_shot, troll_shot, troll_shot }, 0.8, 1, 3 },
         { game::event_enemy_dies, 1, { enemy_dies, enemy_dies, enemy_dies }, 0.8, 1 },
         { game::event_skeleton_dies, 1, { skeleton_dies, skeleton_dies, skeleton_dies }, 0.8, 1 },
+        { game::event_spider_dies, 1, { spider_dies, spider_dies, spider_dies }, 0.8, 1 },
         { game::event_slimelet_dies, 1, { slimelet_dies, slimelet_dies, slimelet_dies }, 0.7, 1, 0 },
         { game::event_slimelet_dies, 1, { ratling_dies, ratling_dies, ratling_dies }, 0.7, 1, 1 },
         { game::event_slimelet_dies, 1, { spiderling_dies, spiderling_dies, spiderling_dies }, 0.7, 1, 2 },
@@ -2398,11 +2400,13 @@ void View::_play(unsigned events, int level)
         { game::event_boss_idle, 2, { troll_idle_1, troll_idle_2, troll_idle_1 }, 0.7, 1, 3 },
         { game::event_enemy_idle, 2, { enemy_idle_1, enemy_idle_2, enemy_idle_1 }, 0.6, 1 },
         { game::event_skeleton_idle, 2, { skeleton_idle_1, skeleton_idle_2, skeleton_idle_1 }, 0.6, 1 },
+        { game::event_spider_idle, 2, { small_spider_idle_1, small_spider_idle_2, small_spider_idle_1 }, 0.6, 1 },
         { game::event_slimelet_idle, 2, { boss_idle_1, boss_idle_2, boss_idle_1 }, 0.4, 2, 0 },
         { game::event_slimelet_idle, 2, { rat_idle_1, rat_idle_2, rat_idle_1 }, 0.4, 2, 1 },
         { game::event_slimelet_idle, 2, { spider_idle_1, spider_idle_2, spider_idle_1 }, 0.4, 2, 2 },
         { game::event_enemy_hurt, 1, { enemy_hurt, enemy_hurt, enemy_hurt }, 0.6, 1 },
         { game::event_skeleton_hurt, 1, { skeleton_hurt, skeleton_hurt, skeleton_hurt }, 0.6, 1 },
+        { game::event_spider_hurt, 1, { small_spider_hurt, small_spider_hurt, small_spider_hurt }, 0.6, 1 },
         { game::event_impact, 3, { impact_1, impact_2, impact_3 }, 0.8, 1 },
         { game::event_shot, 1, { shot, shot, shot }, 0.6, 1 },
         { game::event_menu, 1, { menu, menu, menu }, 0.8, 1 },

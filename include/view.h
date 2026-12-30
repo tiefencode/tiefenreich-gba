@@ -155,5 +155,5 @@ private:
     void _draw_opening(const game::World& world);
     void _draw_status(const game::World& world);
     void _write_words();
-    void _play(unsigned events, int level);
+    void _play(unsigned long long events, int level);
 };

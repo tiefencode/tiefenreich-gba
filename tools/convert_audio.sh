@@ -62,6 +62,9 @@ spider_idle_2 boss_spider_idle_2.ogg
 spider_shot_1 boss_spider_shoot_1.ogg
 spider_shot_2 boss_spider_shoot_2.ogg
 spider_dies spider_dies.ogg
+small_spider_idle_1 spider_idle_1.ogg
+small_spider_idle_2 spider_idle_2.ogg
+small_spider_hurt spider_hurt.ogg
 spiderling_dies spiderling_dies.ogg
 web_rip web_rip_1.ogg
 troll_idle_1 boss_troll_idle_1.ogg

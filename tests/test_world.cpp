@@ -634,7 +634,7 @@ static void test_an_enemy_right_at_the_player_can_be_shot()
 
 struct Wave
 {
-    int kinds[4] = {};
+    int kinds[int(EnemyKind::spiderling) + 1] = {};
     int colours[5] = {};
 };
 
@@ -659,25 +659,32 @@ static Wave wave_of(unsigned seed, int layout = 3, int level = 1)
     return wave;
 }
 
-static void test_waves_mix_zombies_and_warriors_with_one_mage_at_most()
+static void test_half_of_the_waves_have_one_costly_enemy_drawn_from_those_of_the_floor()
 {
-    int kinds[4] = {};
-    for(unsigned seed = 1; seed <= 200; ++seed)
+    constexpr int waves = 400;
+    for(int level = 0; level < level_count; ++level)
     {
-        const Wave wave = wave_of(seed);
-        for(int i = 0; i < 4; ++i) kinds[i] += wave.kinds[i];
-        CHECK(wave.kinds[int(EnemyKind::mage)] <= 1);
+        int kinds[int(EnemyKind::spiderling) + 1] = {};
+        for(unsigned seed = 1; seed <= waves; ++seed)
+        {
+            const Wave wave = wave_of(seed, 3, level);
+            int costly = 0;
+            for(EnemyKind kind : costly_kinds) costly += wave.kinds[int(kind)];
+            CHECK(costly <= 1);
+            for(int i = 0; i <= int(EnemyKind::spiderling); ++i) kinds[i] += wave.kinds[i];
+        }
+        const int zombies = kinds[int(EnemyKind::zombie)];
+        const int warriors = kinds[int(EnemyKind::warrior)];
+        CHECK(std::abs(zombies - warriors) < (zombies + warriors) / 8);
+        CHECK(kinds[int(EnemyKind::slimelet)] == 0);
+        // None in the Depths, only mages in the Zisterne, then as many spiders
+        const int here = std::min(level, int(std::size(costly_kinds)));
+        for(int i = 0; i < int(std::size(costly_kinds)); ++i)
+        {
+            const int expected = i < here ? waves / 2 / here : 0;
+            CHECK(std::abs(kinds[int(costly_kinds[i])] - expected) <= expected * 3 / 10);
+        }
     }
-    const int mages = kinds[int(EnemyKind::mage)];
-    const int both = kinds[int(EnemyKind::zombie)] + kinds[int(EnemyKind::warrior)];
-    CHECK(mages > 70 && mages < 130);
-    CHECK(std::abs(kinds[int(EnemyKind::zombie)] - kinds[int(EnemyKind::warrior)]) < both / 8);
-    CHECK(kinds[int(EnemyKind::slimelet)] == 0);
-}
-
-static void test_nobody_shoots_on_the_first_floor()
-{
-    for(unsigned seed = 1; seed <= 200; ++seed) CHECK(wave_of(seed, 3, 0).kinds[int(EnemyKind::mage)] == 0);
 }
 
 static void test_half_of_the_waves_wear_one_colour()
@@ -716,6 +723,7 @@ static void test_yellow_enemies_ratlings_and_spiderlings_share_the_fast_pace()
     const int pace = pace_of(EnemyKind::zombie);
     CHECK(pace_of(EnemyKind::warrior) == pace);
     CHECK(pace_of(EnemyKind::mage) == pace);
+    CHECK(pace_of(EnemyKind::spider) == pace);
     const int yellow = pace_of(EnemyKind::zombie, EnemyColour::yellow);
     CHECK(yellow > pace * 5 / 4 && yellow < pace * 7 / 4);
     CHECK(pace_of(EnemyKind::ratling) == yellow);
@@ -817,6 +825,84 @@ static void test_a_mage_shoots_at_the_player_or_the_nearer_staff()
     CHECK(run_until(world, 300, "", [&]{ return world.staffs[0].half_hearts < staff_half_hearts; }));
 }
 
+static int distance_to(const World& world, const Vec& place)
+{
+    return int(std::hypot(world.enemies[0].position.x - place.x, world.enemies[0].position.y - place.y) / unit);
+}
+
+static void test_a_spider_keeps_its_distance_and_faces_its_target()
+{
+    for(bool staff : { false, true })
+    {
+        for(int from : { 60, 100, 145, 175, 220, 260 })
+        {
+            World world = arena();
+            world.player.half_hearts = 100000;
+            const Vec goal = at(160, 90);
+            world.player.position = staff ? at(160, 30) : goal;
+            if(staff) world.staffs[0] = { true, goal, 100000, 0, -100000, 0 };
+            const Enemy& spider = put_enemy(world, EnemyKind::spider, at(from, 90));
+            const int start = distance_to(world, goal);
+            // Its spit throws the player back
+            world.invincible = true;
+            run(world, 4 * 60);
+            const int distance = distance_to(world, goal);
+            CHECK(distance >= small_spider_retreat - 1 && distance <= small_spider_reach + 1);
+            if(start > small_spider_retreat && start < small_spider_reach) CHECK(distance == start);
+            CHECK(spider.facing == (from < 160 ? Side::right : Side::left));
+            const Vec stood = spider.position;
+            run(world, 60);
+            CHECK(spider.position.x == stood.x && spider.position.y == stood.y);
+        }
+    }
+}
+
+static void test_a_spider_against_a_wall_keeps_spitting()
+{
+    World world = arena();
+    world.player.half_hearts = 100000;
+    world.player.position = at(50, 90);
+    const Enemy& spider = put_enemy(world, EnemyKind::spider, at(30, 90));
+    int spat = 0;
+    for(int i = 0; i < 10 * 60; ++i)
+    {
+        world.step(Input());
+        CHECK(world.is_free(body_at(spider.position, enemy_walk_half_width, enemy_walk_half_height)));
+        spat += spider.attack == attack_frames;
+    }
+    CHECK(spat >= 3);
+}
+
+static void test_a_spider_spits_poison_only_from_near()
+{
+    World world = arena();
+    world.player.position = at(200, 90);
+    Enemy& spider = put_enemy(world, EnemyKind::spider, at(200 - small_spider_reach + 6, 90));
+    spider.reload = 1;
+    world.step(Input());
+    CHECK(alive(world.enemy_shots) == small_spider_shots);
+    for(const EnemyShot& shot : world.enemy_shots)
+    {
+        if(! shot.alive) continue;
+        CHECK(shot.poisons && shot.velocity.x > std::abs(shot.velocity.y));
+        // Before its head, so its attack shows
+        CHECK(shot.position.x > spider.position.x + 8 * unit);
+    }
+    CHECK(run_until(world, 120, "", [&]{ return world.player.poisoned.left > 0; }));
+
+    World far = arena();
+    far.player.position = at(280, 90);
+    Enemy& away = put_enemy(far, EnemyKind::spider, at(60, 90));
+    away.reload = 1;
+    while(distance_to(far, far.player.position) > small_spider_reach + 2)
+    {
+        far.step(Input());
+        CHECK(alive(far.enemy_shots) == 0);
+    }
+    // Ready since long, it spits as soon as it is near enough
+    CHECK(run_until(far, 10, "", [&]{ return alive(far.enemy_shots) > 0; }));
+}
+
 static void test_only_high_obstacles_stop_enemy_shots()
 {
     for(int layout = 0; layout < layout_count; ++layout)
@@ -866,27 +952,31 @@ static void test_the_shots_of_a_beaten_wave_vanish()
     CHECK(alive(world.enemy_shots) == 0);
 }
 
-static void test_skeletons_have_their_own_voice()
+static void test_skeletons_and_spiders_have_their_own_voice()
 {
-    for(EnemyKind kind : { EnemyKind::warrior, EnemyKind::mage })
+    struct { EnemyKind kind; Event idle, hurt, dies; } voices[] = {
+        { EnemyKind::warrior, event_skeleton_idle, event_skeleton_hurt, event_skeleton_dies },
+        { EnemyKind::mage, event_skeleton_idle, event_skeleton_hurt, event_skeleton_dies },
+        { EnemyKind::spider, event_spider_idle, event_spider_hurt, event_spider_dies } };
+    for(const auto& voice : voices)
     {
         World world = arena();
         world.player.half_hearts = 100000;
-        put_enemy(world, kind, at(250, 140)).hit_points = 100000;
-        unsigned heard = 0;
+        put_enemy(world, voice.kind, at(250, 140)).hit_points = 100000;
+        unsigned long long heard = 0;
         for(int i = 0; i < 20 * 60; ++i) { world.step(Input()); heard |= world.events; }
-        CHECK(heard & event_skeleton_idle);
-        CHECK(! (heard & event_enemy_idle));
+        CHECK(heard & voice.idle);
+        CHECK(! (heard & (event_enemy_idle | event_slimelet_idle)));
         world.shots[0] = Shot();
         world.shots[0].alive = true;
         world.shots[0].position = world.enemies[0].position;
         world.shots[0].damage = 1;
         world.step(Input());
-        CHECK(world.events & event_skeleton_hurt);
+        CHECK(world.events & voice.hurt);
         put_deadly_shot(world, world.enemies[0].position);
         world.shots[0].damage = 200000;
         world.step(Input());
-        CHECK(world.events & event_skeleton_dies);
+        CHECK(world.events & voice.dies);
     }
 }
 
@@ -1893,18 +1983,20 @@ int main()
     test_a_hit_costs_half_a_heart_and_protects_for_a_while();
     test_shots_wear_a_zombie_down();
     test_an_enemy_right_at_the_player_can_be_shot();
-    test_waves_mix_zombies_and_warriors_with_one_mage_at_most();
-    test_nobody_shoots_on_the_first_floor();
+    test_half_of_the_waves_have_one_costly_enemy_drawn_from_those_of_the_floor();
     test_half_of_the_waves_wear_one_colour();
     test_yellow_enemies_ratlings_and_spiderlings_share_the_fast_pace();
     test_a_red_enemy_costs_a_full_heart();
     test_another_one_stands_up_where_a_blue_enemy_died();
     test_one_that_stands_up_in_the_door_still_comes_in();
     test_a_mage_shoots_at_the_player_or_the_nearer_staff();
+    test_a_spider_keeps_its_distance_and_faces_its_target();
+    test_a_spider_against_a_wall_keeps_spitting();
+    test_a_spider_spits_poison_only_from_near();
     test_only_high_obstacles_stop_enemy_shots();
     test_the_one_after_a_blue_mage_does_not_shoot_at_once();
     test_the_shots_of_a_beaten_wave_vanish();
-    test_skeletons_have_their_own_voice();
+    test_skeletons_and_spiders_have_their_own_voice();
     test_the_player_does_not_shoot_while_the_staff_stands();
     test_the_staff_shoots_at_enemies_in_any_direction();
     test_holding_the_button_takes_the_staff_back();

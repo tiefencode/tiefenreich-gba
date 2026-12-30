@@ -69,6 +69,11 @@ constexpr int mage_interval = 120;
 constexpr int mage_jitter = 18;
 constexpr int mage_shot_speed = 384;               // 180 px/s in the original
 constexpr int mage_shot_range = 120 * unit;
+constexpr int small_spider_interval = 150;
+constexpr int small_spider_shots = 5;              // 8 to 10 in the original
+constexpr int small_spider_range = 80 * unit;
+constexpr int small_spider_reach = 56;             // from there it stands and spits
+constexpr int small_spider_retreat = 32;           // any closer and it backs off
 constexpr int blue_again = 30;                     // percent of those after a blue one
 constexpr int flash_frames = 6;
 constexpr int burn_frames = 270;
@@ -200,7 +205,7 @@ struct Input
 
 enum class DoorState : unsigned char { none, closed, locked, open, exit };
 
-enum Event : unsigned
+enum Event : unsigned long long
 {
     event_shot = 1 << 0,
     event_impact = 1 << 1,
@@ -233,7 +238,10 @@ enum Event : unsigned
     event_skeleton_idle = 1 << 28,
     event_skeleton_hurt = 1 << 29,
     event_skeleton_dies = 1 << 30,
-    event_obstacle_breaks = 1u << 31
+    event_obstacle_breaks = 1u << 31,
+    event_spider_idle = 1ull << 32,
+    event_spider_hurt = 1ull << 33,
+    event_spider_dies = 1ull << 34
 };
 
 // Burning or poison, which hurts at a fixed beat
@@ -339,9 +347,13 @@ struct EnemyShot
     bool burns = false;
 };
 
-enum class EnemyKind : unsigned char { zombie, warrior, mage, slimelet, ratling, spiderling };
+enum class EnemyKind : unsigned char { zombie, warrior, mage, spider, slimelet, ratling, spiderling };
 // Yellow is fast, red hits hard, another one stands up after blue, green poisons
 enum class EnemyColour : unsigned char { none, yellow, red, blue, green };
+
+// Whoever costs much time per frame: at most one is in a room. The first comes from the second floor on, each further
+// one a floor later
+constexpr EnemyKind costly_kinds[] = { EnemyKind::mage, EnemyKind::spider };
 
 // Summoned by a boss
 [[nodiscard]] constexpr bool is_helper(EnemyKind kind)
@@ -370,7 +382,8 @@ struct Enemy
     Vec knockback_direction;
     int attack;
     int voice;                                     // frames to its next sound
-    int reload;                                    // frames to a mage's next shot
+    int reload;                                    // frames to the next shot of whoever shoots
+    bool stands;                                   // a spider at its distance
     bool breaks;                                   // whatever was moved, as no other way is left
 };
 
@@ -537,7 +550,7 @@ public:
     bool waiting = false;                          // the wave, until the countdown is over
     int countdown = 0;                             // frames left, 0 before the player stands at a door
     Standing obstacles[max_obstacles] = {};
-    unsigned events;
+    unsigned long long events;
 
 private:
     // Walking distances to one goal, in cells
@@ -563,7 +576,8 @@ private:
     bool _use_held = false;
     int _frame;
     int _wave_timer;
-    int _mage;                                     // which enemy of the wave is one, counted down, or none of them
+    int _costly;                                   // which enemy of the wave is one, counted down, or none of them
+    EnemyKind _costly_kind;
     EnemyColour _colour;                           // of the wave
     unsigned _carriers;                            // who wears it, as bits
     int _transition;
@@ -639,6 +653,7 @@ private:
     void _hurt_enemy(Enemy& enemy, const Vec& push, int damage);
     void _hurt_boss(int damage);
     GAME_FAST void _shoot_enemy(const Vec& from, const Vec& velocity, int range, int damage = 1, bool poisons = false, bool burns = false);
+    void _spray(const Vec& from, const Vec& aim, int count, int range, int damage, bool poisons, bool burns);
     void _throw_glob(const Vec& from, const Vec& to);
     void _add(const EnemyShot& added);
     void _spawn(EnemyKind kind, const Vec& position, EnemyColour colour = EnemyColour::none);
@@ -693,7 +708,7 @@ public:
     int choice = 0;                                // in the pause, a PauseChoice
     int chosen_level = 0;                          // in the debug menu
     int chosen_item = 0;                           // there, in finds_by_name
-    unsigned events = 0;
+    unsigned long long events = 0;
     World world;
 
 private:
