@@ -639,11 +639,11 @@ void World::_revive()
     events |= event_heal;
 }
 
-void World::start_in_well(unsigned seed)
+void World::start_in_well(unsigned seed, bool after_story)
 {
     start(seed);
     in_well = true;
-    opening = well_dark_frames + well_open_frames;
+    opening = well_open_frames + (after_story ? well_dark_frames : 0);
     level_left = 0;
     _laid_out = false;
     _transition = fade_frames;
@@ -3851,7 +3851,7 @@ void Game::step(const Input& input)
 
         if(start || _story == story_fall * story_picture_frames + story_fall_frames - 1)
         {
-            world.start_in_well(_clock);
+            world.start_in_well(_clock, ! start);
             screen = Screen::playing;
             _story = 0;
             events = start ? unsigned(event_menu) : 0;
