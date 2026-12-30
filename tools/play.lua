@@ -398,6 +398,12 @@ local function on_frame()
         write_items((1 << at.item_count) - 1)
     elseif screen == 3 then
         pressed = pressed + 1
+        -- With the barrel and the chestnut, both fly: every other shot is made the one, then the other
+        for i = 0, at.max_shots - 1 do
+            local base = game + at.shots + i * at.shot_size
+            emu:write8(base + at.shot_harder, i % 2)
+            emu:write8(base + at.shot_barrel, 1 - i % 2)
+        end
         if pressed == 20 then shot("ending") end
         if pressed == 200 then
             shot("choice")
