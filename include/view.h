@@ -84,7 +84,7 @@ private:
         bn::sprite_affine_mat_ptr swollen;         // shared by all shots with the frog
         bn::sprite_affine_mat_ptr pressed_beside;  // shared by all shots that have just bounced
         bn::sprite_affine_mat_ptr pressed_above;
-        int thrown[game::max_enemy_shots] = {};        // 0 for a shot, 1 for a glob, 2 for a pile of bones, 3 for one that poisons, 4 for one going out
+        int thrown[game::max_enemy_shots] = {};        // 0 for a shot, 1 for a glob, 2 for a pile of bones, 3 for one that poisons or a bone, 4 for one going out
         int shot_looks[game::max_shots] = {};      // 0 for an orb, 1 for a chestnut, 2 for a barrel, 3 for one that ignites, 4 for one that poisons
         int lying[game::max_loot] = { -1, -1, -1, -1 }; // what each sprite of loot shows
         bool eye_winged = false;                   // whether its sprite shows the flying one

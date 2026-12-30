@@ -3333,7 +3333,7 @@ void World::_step_enemy_shots()
                 for(int i = 0; i < glob_drops; ++i)
                 {
                     _shoot_enemy(shot.position, turned({ boss_shot_speed, 0 }, turn + i * full_turn / glob_drops),
-                                 glob_drop_range, 1, boss.kind == BossKind::rat, boss.kind == BossKind::troll);
+                                 glob_drop_range, 1, boss.kind == BossKind::rat);
                 }
             }
             continue;
