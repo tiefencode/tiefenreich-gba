@@ -349,11 +349,12 @@ effects (green ones came with stage 5); enemy sizes.
 - **DART-1** With the Dartscheibe a shot shall turn by up to 60° per second towards
   the nearest enemy or boss that is less than 90° off its way and that it has not
   hit yet.
-- **BARREL-1** With the Weinfass every shot shall be a barrel that tumbles and breaks
-  into three splinters where it ends, with the sound of a breaking crate. It hits
-  in an area 1.5 times as wide, on top of the Frosch's and the Kastanie's.
-- **BARREL-2** A barrel that is a chestnut (Kastanie) shall look as any barrel and do
-  double damage. The Glutkäfer changes no barrel's look.
+- **BARREL-1** With the Weinfass every shot but a chestnut shall be a barrel that
+  tumbles and breaks into three splinters where it ends, with the sound of a breaking
+  crate. It hits in an area 1.5 times as wide, on top of the Frosch's.
+- **BARREL-2** With the Kastanie, too, a chestnut shall fly in a barrel's place, look,
+  hit and end as any chestnut, and do double a barrel's damage. The Glutkäfer changes
+  no barrel's look.
 - **RING-1** WHILE the player has the Schutzring mit Mondstein, a pale blue, half
   transparent line shall run around the figure, and a gleam shall cross it every
   3 s, as in the original. It does not show in the well, on a hurt or a dying
@@ -768,10 +769,10 @@ troll's cauldron, coloured bosses, the blocked door on arrival.
   1 to 3 s after the last one and end in a small splash, without a sound.
 - **MOOD-2** In the Zisterne, shallow water shall cover the floor, half
   transparent, 6 px up every wall and door, still with a few wandering streaks
-  of light. It is clearly bluer than the stone, with a bright line along the walls, and runs
-  into the doorways. Figures and obstacles stand in it with their lowest
-  8 px, a third of small ones, below a bright line, and cast no shadow; shots and
-  pickups are dry. It moves as the well's (WELL-6).
+  of light. It is clearly bluer than the stone and runs into the doorways.
+  Figures and obstacles stand in it with their lowest 8 px, a third of small
+  ones, and cast no shadow; a bright line marks the water on obstacles, but not
+  on figures, walls and doors. Shots and pickups are dry. It moves as the well's (WELL-6).
   Sheets already mixed with its colour show them, so no figure takes a second
   sprite as in the well.
 - **MOOD-3** In the Krypta, two cages shall hang still from the upper edge, part

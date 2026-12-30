@@ -445,7 +445,7 @@ def noise(generator, cells):
 
 WELL_WATER = (26, 46, 52), (78, 112, 118)          # still, and its streaks of light
 CISTERN_WATER = (20, 70, 96), (84, 142, 158)
-WATER_LINE = (88, 136, 150)                       # where the Zisterne's water meets figures, obstacles and doors
+WATER_LINE = (88, 136, 150)                       # where the Zisterne's water meets obstacles
 UNDER_WATER = (22, 54, 70)                         # its water over the floor, as it shows
 
 
@@ -454,8 +454,8 @@ def under_water(pixel):
 
 
 def wet(frames, depth=8, follow=False):
-    """The same figures standing in water: their lowest rows take its colour below a bright line, which reaches a
-    little beside them. With follow the line runs along the lower edge, for what stands on a wide foot."""
+    """The same figures standing in water: their lowest rows take its colour. With follow, for obstacles, it runs along
+    their lower edge, below a bright line that reaches a little beside them."""
     bottom = max(y for y, row in enumerate(frames[0]) if any(row))
     top = min(y for y, row in enumerate(frames[0]) if any(row))
     depth = min(depth, (bottom + 1 - top) // 3)
@@ -470,8 +470,8 @@ def wet(frames, depth=8, follow=False):
                 continue
             for y in range(line, len(frame)):
                 if frame[y][x]:
-                    picture[y][x] = WATER_LINE if y == line else under_water(frame[y][x])
-                elif y == line and any(frame[y][max(x - 2, 0):x + 3]):
+                    picture[y][x] = WATER_LINE if follow and y == line else under_water(frame[y][x])
+                elif follow and y == line and any(frame[y][max(x - 2, 0):x + 3]):
                     picture[y][x] = WATER_LINE
         soaked.append(picture)
     return soaked
@@ -495,17 +495,11 @@ def write_water(name, covers, colours):
     (OUT / f"{name}.json").write_text(json.dumps({"type": "regular_bg", "bpp_mode": "bpp_4"}, indent=4) + "\n")
 
 
-def write_flooded(room, place, picture, covers, colours, line=None):
+def write_flooded(room, place, picture, covers, colours):
     """A room in three layers: what stands out of the water where covers(x, y) says so, the water, and the floor. The
     game shifts the lines of the floor by up to 1 px, so it reaches as far below the first."""
-    def dry(x, y):
-        if not covers(x, y):
-            return picture[y][x]
-        ends = not all(covers(x + a, y + b) for a, b in ((-1, 0), (1, 0), (0, -1), (0, 1)))
-        return line if ends else None
-
     cells = [[(x, y) for x in range(320)] for y in range(180)]
-    write_background(f"{place}_walls", [[dry(*c) for c in row] for row in cells], 512)
+    write_background(f"{place}_walls", [[None if covers(x, y) else picture[y][x] for x, y in row] for row in cells], 512)
     floor = [[picture[y][x] if any(covers(x + d, y) for d in (-1, 0, 1)) else None for x, y in row] for row in cells]
     write_background(room, floor, 512, most_palettes=4)
     write_water(f"{place}_water", covers, colours)
@@ -890,6 +884,11 @@ def main():
     staff_plain, sword_plain = (cells(half(f"player/{name}.png"), 32, 32) for name in ("player", "player_sword"))
     crystal = [[[p for p in row if p and p[2] > p[1] + 50] for row in frame] for frame in staff_plain]
     palette = shared_palette([staff_plain, wet(staff_plain)] + [crystal] * 6)
+    # Two of its own under water, or the legs there become one patch; the two the dry figure misses least make room
+    dry = histogram(p for f in staff_sheet for row in f for p in row)
+    while len(palette) > 13:
+        palette.remove(min(palette, key=lambda out: sum(n * min(distance(c, p) for p in palette if p != out) for c, n in dry.items())))
+    palette += quantise(histogram(under_water(p) for f in staff_plain for row in f[-9:] for p in row if p), 2)
     write_sprite("player", staff_sheet, (32, 32), palette)
     write_sprite("player_wet", wet(staff_sheet), (32, 32), palette)
     palette = shared_palette([sword_plain, wet(sword_plain)])
@@ -930,7 +929,7 @@ def main():
     ratling = [place(c, 32, 32) for c in cells(half("enemies/ratling.png"), 24, 16)]
     bag = [place(half("enemies/projectiles/plague_bag.png"), 32, 32, bottom=False)]
     (rat, ratling, bag), palette = settle([rat, ratling, bag], 11, "WD")
-    palette += quantise(histogram(under_water(p) for f in rat for row in f[-12:] for p in row if p), 3) + [gba(WATER_LINE)]
+    palette += quantise(histogram(under_water(p) for f in rat for row in f[-12:] for p in row if p), 3)
     palette.sort(key=sum)                          # so the water stays darker than the fur while it burns
     write_sprite("rat", wet(rat), (64, 64), palette)
     write_sprite("ratling", wet(ratling, 4), (32, 32), palette)
@@ -1052,8 +1051,8 @@ def main():
 
     doors = [half(f"rooms/door_{state}.png") for state in ("closed", "locked", "open", "stairs")]
     # The water runs into the doorway from where it ends at the wall; the side doors stand 2 px further from the floor
-    wet_doors, wet_side_doors = ([[[p and (p if y < line else WATER_LINE if y == line else under_water(p)) for p in row]
-                                   for y, row in enumerate(d)] for d in doors] for line in (14, 16))
+    wet_doors, wet_side_doors = ([[[p and (p if y < edge else under_water(p)) for p in row]
+                                   for y, row in enumerate(d)] for d in doors] for edge in (14, 16))
     palette = shared_palette([doors, wet_doors])
     for name, upright, side in (("", doors, doors), ("_wet", wet_doors, wet_side_doors)):
         write_sprite(f"door{name}", [place(d, 64, 32, bottom=False) for d in upright], (64, 32), palette)
@@ -1116,7 +1115,7 @@ def main():
                 shine(picture, x, y)
         if theme == "cistern":
             # 6 px up every wall, over a floor from (22, 22) to (297, 157)
-            write_flooded("room_cistern", "cistern", picture, lambda x, y: 16 <= x < 304 and 16 <= y < 164, CISTERN_WATER, WATER_LINE)
+            write_flooded("room_cistern", "cistern", picture, lambda x, y: 16 <= x < 304 and 16 <= y < 164, CISTERN_WATER)
         else:
             write_background(f"room_{theme}", picture, 512)
     title = solid(resize(read_png(assets / "ui/title_background.png"), 284, 160))

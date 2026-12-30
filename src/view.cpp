@@ -1607,7 +1607,7 @@ void View::_move_water()
 {
     // The light wanders through the first colours, the last one is the still water
     constexpr int steps = 13;
-    constexpr int step_frames = 8;
+    constexpr int step_frames = 5;
 
     if(_clock % step_frames == 0)
     {
@@ -1632,7 +1632,7 @@ void View::_wave_floor()
 
     uint16_t* const table = tables[_clock % 2];    // the other one is on screen
     const int x = (512 - bn::display::width()) / 2 + _camera.x().shift_integer();
-    const unsigned y = unsigned((256 - lines) / 2 + _camera.y().shift_integer() + _clock / 12 * 4);
+    const unsigned y = unsigned((256 - lines) / 2 + _camera.y().shift_integer() + _clock / 2);
     uint16_t offsets[16];
 
     for(int i = 0; i < 16; ++i)
