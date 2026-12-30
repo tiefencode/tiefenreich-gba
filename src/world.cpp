@@ -2540,7 +2540,8 @@ void World::_step_enemy(int index)
         break;
 
     case EnemyState::dying:
-        if(--enemy.timer <= 0)
+        // The search for the reward's place and a black one's ring are too much for one frame
+        if(--enemy.timer <= 0 && ! _reward_wait && ! (events & event_item_drops))
         {
             enemy.state = EnemyState::none;
 
@@ -2555,7 +2556,7 @@ void World::_step_enemy(int index)
                 for(int i = 0; i < black_shots; ++i)
                 {
                     _shoot_enemy(enemy.position, turned({ mage_shot_speed, 0 }, turn + i * full_turn / black_shots), boss_shot_range,
-                                 1, false, false, false, true);
+                                 1, false, false, true);
                 }
             }
         }
@@ -2664,7 +2665,7 @@ void World::_cast(Enemy& enemy)
     else
     {
         _shoot_enemy(enemy.position, velocity, mage_shot_range, damage_of(enemy), enemy.colour == EnemyColour::green,
-                     false, false, enemy.colour == EnemyColour::black);
+                     false, enemy.colour == EnemyColour::black);
     }
 }
 
@@ -3222,7 +3223,7 @@ void World::_boss_attack()
         {
             const Vec velocity = turned(aim, i * full_turn / ring_shots);
             _shoot_enemy(boss.position, { velocity.x * 3 / 4, velocity.y * 3 / 4 }, boss_shot_range,
-                         1, false, boss.kind == BossKind::troll, false, boss.kind == BossKind::spider);
+                         1, false, boss.kind == BossKind::troll, boss.kind == BossKind::spider);
         }
         break;
 
@@ -3274,10 +3275,10 @@ void World::_boss_attack()
     events |= event_boss_shot;
 }
 
-void World::_shoot_enemy(const Vec& from, const Vec& velocity, int range, int damage, bool poisons, bool burns, bool cauldron, bool slows)
+void World::_shoot_enemy(const Vec& from, const Vec& velocity, int range, int damage, bool poisons, bool burns, bool slows)
 {
     const int frames = range / square_root(velocity.x * velocity.x + velocity.y * velocity.y);
-    _add({ true, false, from, velocity, frames, frames, damage, false, 0, poisons, burns, cauldron, slows });
+    _add({ true, false, from, velocity, frames, frames, damage, false, 0, poisons, burns, false, slows });
 }
 
 void World::_spray(const Vec& from, const Vec& aim, int count, int range, int damage, bool poisons, bool burns)
@@ -3473,16 +3474,16 @@ void World::_step_enemy_shots()
             if(shot.left <= 0 && (shot.glob || _sets_off(shot)))
             {
                 shot.alive = false;
-                // The first piece may take its place
+                // The first of its shots may take its place
                 const EnemyShot landed = shot;
-                const int pieces = landed.cauldron ? cauldron_pieces : glob_drops;
+                const int drops = landed.cauldron ? cauldron_shots : glob_drops;
                 events |= landed.cauldron ? event_cauldron_breaks : event_glob_lands;
                 const int turn = _random.draw(full_turn);
 
-                for(int i = 0; i < pieces; ++i)
+                for(int i = 0; i < drops; ++i)
                 {
-                    _shoot_enemy(landed.position, turned({ boss_shot_speed, 0 }, turn + i * full_turn / pieces), glob_drop_range,
-                                 landed.cauldron ? landed.damage : 1, boss.kind == BossKind::rat, landed.cauldron, landed.cauldron,
+                    _shoot_enemy(landed.position, turned({ boss_shot_speed, 0 }, turn + i * full_turn / drops), glob_drop_range,
+                                 landed.cauldron ? landed.damage : 1, boss.kind == BossKind::rat, landed.cauldron,
                                  boss.kind == BossKind::spider);
                 }
             }

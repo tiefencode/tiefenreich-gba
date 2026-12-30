@@ -750,11 +750,6 @@ def bar(width, share, colour, left=1, right=1):
     return result
 
 
-# Mostly glowing, or nobody would see them coming over the dark floor
-CAULDRON_PIECES = [["........", "..ooo...", ".oiigo..", "oiigggo.", "oiggggo.", ".ogggo..", "..ooo...", "........"],
-                   ["........", "...ooo..", "..ogggo.", ".ogggio.", ".oggiio.", "..ogio..", "...oo...", "........"]]
-
-
 # Of its letters and their shade, counted from 0 without the transparent one
 FONT_PLACES = 11, 13
 
@@ -1132,8 +1127,6 @@ def main():
     letters = font(OUT.parent / "third_party/butano/common/graphics/common_variable_8x16_font.bmp", font_colours)
     write_sprite("alchemist", [[[p and min(greys, key=lambda c: distance(p, c)) for p in row] for row in f] for f in wizard], (32, 32), letters)
     write_sprite("cauldron", [place(picture, 32, 32, bottom=False) for picture in pots], (32, 32), letters)
-    colours = {"o": (0, 0, 0), "i": (106, 98, 115), "g": (238, 106, 8)}
-    write_sprite("cauldron_piece", [[[colours.get(c) for c in row] for row in rows] for rows in CAULDRON_PIECES], (8, 8), letters)
 
     def solid(picture):
         return [[p or (0, 0, 0) for p in row] for row in picture]

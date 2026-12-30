@@ -954,11 +954,11 @@ static void test_an_alchemist_throws_a_cauldron_to_where_its_target_stood()
     }));
     CHECK(std::abs(last.x - at(200, 90).x) < 3 * unit && std::abs(last.y - at(200, 90).y) < 3 * unit);
     CHECK(! (world.events & event_glob_lands));
-    CHECK(alive(world.enemy_shots) == cauldron_pieces);
-    for(const EnemyShot& shot : world.enemy_shots) CHECK(! shot.alive || (shot.cauldron && ! shot.glob && shot.burns && ! shot.poisons && shot.damage == 1));
+    CHECK(alive(world.enemy_shots) == 5);
+    for(const EnemyShot& shot : world.enemy_shots) CHECK(! shot.alive || (! shot.cauldron && ! shot.glob && shot.burns && ! shot.poisons && shot.damage == 1));
 }
 
-static void test_the_pieces_of_a_cauldron_hurt_and_burn()
+static void test_the_shots_of_a_cauldron_hurt_and_burn()
 {
     for(EnemyColour colour : { EnemyColour::none, EnemyColour::red, EnemyColour::green })
     {
@@ -2204,7 +2204,7 @@ int main()
     test_a_spider_takes_its_whole_time_before_the_first_spit();
     test_a_spider_spits_poison_only_from_near();
     test_an_alchemist_throws_a_cauldron_to_where_its_target_stood();
-    test_the_pieces_of_a_cauldron_hurt_and_burn();
+    test_the_shots_of_a_cauldron_hurt_and_burn();
     test_an_alchemist_walks_up_to_its_target_and_throws_at_a_pace();
     test_a_thrower_throws_a_bone_to_one_side();
     test_a_bone_curves_into_whoever_stands_still();
