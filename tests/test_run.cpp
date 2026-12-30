@@ -2272,6 +2272,44 @@ static void test_a_black_enemy_leaves_a_ring_of_slowing_shots_half_a_second_afte
     }
 }
 
+static void test_the_ring_of_a_black_enemy_never_meets_the_costly_reward_in_a_frame()
+{
+    int rewards = 0;
+
+    for(unsigned seed = 1; seed <= 20; ++seed)
+    {
+        for(int left = 3; left <= 8; ++left)
+        {
+            World world = around(3, seed);
+            world.enter(0, Side::down);
+            world.wave_left = 0;
+            world.waiting = false;
+            put_enemy(world, EnemyKind::zombie, at(200, 90), EnemyColour::black);
+            world.enemies[0].state = EnemyState::dying;
+            world.enemies[0].timer = left;
+            world.enemies[1] = world.enemies[0];
+            world.enemies[1].colour = EnemyColour::none;
+            world.enemies[1].state = EnemyState::chasing;
+            world.enemies[1].hit_points = burn_damage;
+            world.enemies[1].burning = { burn_frames, burn_beat - 2 };
+            bool ring = false;
+
+            for(int i = 0; i < 12; ++i)
+            {
+                run(world, 1);
+                const bool fires = ! ring && alive(world.enemy_shots);
+                ring = ring || fires;
+                rewards += (world.events & event_item_drops) != 0;
+                CHECK(! (fires && (world.events & event_item_drops)));
+            }
+
+            CHECK(ring);
+        }
+    }
+
+    CHECK(rewards > 60);
+}
+
 static void test_the_ring_of_a_black_enemy_is_turned_at_random()
 {
     int turns = 0;
@@ -2640,6 +2678,7 @@ int main()
     test_slowing_stays_through_doors_and_healing_and_ends_with_a_death();
     test_a_black_enemy_leaves_a_ring_of_slowing_shots_half_a_second_after_its_death();
     test_the_ring_of_a_black_enemy_is_turned_at_random();
+    test_the_ring_of_a_black_enemy_never_meets_the_costly_reward_in_a_frame();
     test_a_burning_shot_costs_another_half_heart_a_beat_later();
     test_the_player_can_die_of_fire_and_wakes_without_it();
     test_a_beat_of_poison_waits_for_the_end_of_the_invulnerability_and_pushes_nobody();

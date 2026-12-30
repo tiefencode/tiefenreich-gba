@@ -2523,7 +2523,8 @@ void World::_step_enemy(int index)
         break;
 
     case EnemyState::dying:
-        if(--enemy.timer <= 0)
+        // The search for the reward's place and a black one's ring are too much for one frame
+        if(--enemy.timer <= 0 && ! _reward_wait && ! (events & event_item_drops))
         {
             enemy.state = EnemyState::none;
 

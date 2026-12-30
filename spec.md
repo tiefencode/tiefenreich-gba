@@ -945,7 +945,8 @@ other effect beside the colour.
 - **BLACK-2** WHEN a black enemy has fallen, a ring of shots that slow shall fly from its
   spot, turned at random. The original fires at the moment of death; here the fall
   is the warning, and the death alone already costs much time. Whoever falls in the
-  doorway leaves none, as walls stop shots.
+  doorway leaves none, as walls stop shots. WHILE the reward of a cleared room is being laid
+  down, the ring waits up to two frames, as both are too much for one.
 - **BLACK-3** The ring of a wave's last enemy shall fly as well, though the
   doors are open by then, as in the original.
 - **BLACK-4** The shots of black enemies that slow shall be dark with a light rim. The
