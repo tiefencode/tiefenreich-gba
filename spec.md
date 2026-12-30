@@ -448,7 +448,7 @@ The rules are the original's. They extend the rules for the staff in stage 1.
 - **ENEMY-9** The mage shall walk like a zombie and fire single shots at the player
   or the nearer staff.
 - **ENEMY-10** The spider shall come within reach of the player or the nearer staff,
-  stand there facing it and spit five poisonous shots at once from before its head. WHILE
+  stand there facing it and spit three poisonous shots at once from before its head. WHILE
   its target is closer than the distance it keeps, it shall back off. The original
   spits 8 to 10 shots of different sizes, which slow down.
 
