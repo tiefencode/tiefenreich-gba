@@ -3219,10 +3219,10 @@ void World::_boss_attack()
     events |= event_boss_shot;
 }
 
-void World::_shoot_enemy(const Vec& from, const Vec& velocity, int range, int damage, bool poisons, bool burns, bool cauldron)
+void World::_shoot_enemy(const Vec& from, const Vec& velocity, int range, int damage, bool poisons, bool burns)
 {
     const int frames = range / square_root(velocity.x * velocity.x + velocity.y * velocity.y);
-    _add({ true, false, from, velocity, frames, frames, damage, false, 0, poisons, burns, cauldron });
+    _add({ true, false, from, velocity, frames, frames, damage, false, 0, poisons, burns });
 }
 
 void World::_spray(const Vec& from, const Vec& aim, int count, int range, int damage, bool poisons, bool burns)
@@ -3413,16 +3413,16 @@ void World::_step_enemy_shots()
             if(shot.left <= 0 && (shot.glob || _sets_off(shot)))
             {
                 shot.alive = false;
-                // The first piece may take its place
+                // The first of its shots may take its place
                 const EnemyShot landed = shot;
-                const int pieces = landed.cauldron ? cauldron_pieces : glob_drops;
+                const int drops = landed.cauldron ? cauldron_shots : glob_drops;
                 events |= landed.cauldron ? event_cauldron_breaks : event_glob_lands;
                 const int turn = _random.draw(full_turn);
 
-                for(int i = 0; i < pieces; ++i)
+                for(int i = 0; i < drops; ++i)
                 {
-                    _shoot_enemy(landed.position, turned({ boss_shot_speed, 0 }, turn + i * full_turn / pieces), glob_drop_range,
-                                 landed.cauldron ? landed.damage : 1, boss.kind == BossKind::rat, landed.cauldron, landed.cauldron);
+                    _shoot_enemy(landed.position, turned({ boss_shot_speed, 0 }, turn + i * full_turn / drops), glob_drop_range,
+                                 landed.cauldron ? landed.damage : 1, boss.kind == BossKind::rat, landed.cauldron);
                 }
             }
             continue;

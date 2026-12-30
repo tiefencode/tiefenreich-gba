@@ -157,7 +157,6 @@
 #include "bn_sprite_items_small_spider.h"
 #include "bn_sprite_items_alchemist.h"
 #include "bn_sprite_items_cauldron.h"
-#include "bn_sprite_items_cauldron_piece.h"
 #include "bn_sprite_items_map.h"
 #include "bn_sprite_items_pickup.h"
 #include "bn_sprite_items_pillar_cross.h"
@@ -1366,8 +1365,7 @@ void View::_draw_room(const game::World& world)
         // Nothing poisons in the troll's room, there it holds his bones
         stage.flying[3].set_item(bn::sprite_items::enemy_shot, boss_here && game::BossKind(world.level) == game::BossKind::troll ? 5 : 4);
         stage.flying[4].set_item(bn::sprite_items::cauldron, boss_here);
-        stage.flying[5].set_item(bn::sprite_items::cauldron_piece, 0);
-        stage.flying[6].set_item(bn::sprite_items::cauldron_piece, 1);
+        stage.flying[5].set_item(bn::sprite_items::enemy_shot, 3);
 
         for(int i = 0; i < game::max_enemy_shots; ++i)
         {
@@ -2051,7 +2049,7 @@ void View::_draw_shots(const game::World& world)
         }
 
         const bool bone = world.boss.kind == game::BossKind::troll && ! shot.burns;
-        const int thrown = shot.warded ? 7 : shot.cauldron ? (shot.glob ? 4 : 5 + i % 2) :
+        const int thrown = shot.warded ? 6 : shot.cauldron ? 4 : shot.burns ? 5 :
                            shot.falls ? 2 : shot.glob ? 1 : shot.poisons || bone ? 3 : 0;
 
         if(thrown != stage.thrown[i])
@@ -2068,7 +2066,7 @@ void View::_draw_shots(const game::World& world)
                 take_look(sprite, stage.flying[thrown]);
             }
 
-            if(thrown >= 4 && ! shot.warded)
+            if(shot.cauldron)
             {
                 sprite.set_affine_mat(stage.turning);
             }
