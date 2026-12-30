@@ -77,6 +77,9 @@ constexpr int small_spider_retreat = 32;           // any closer and it backs of
 constexpr int alchemist_interval = 132;
 constexpr int cauldron_speed = 320;                // 51 px/s would be the original's 103
 constexpr int cauldron_pieces = 6;                 // 12 to 16 drops in the original
+constexpr int thrower_interval = 60;
+constexpr int bone_speed = 224;                    // 105 px/s in the original
+constexpr int bone_frames = 240;
 constexpr int black_shots = 6;                      // of the ring of a dead one, 8 in the original
 constexpr int blue_again = 30;                     // percent of those after a blue one
 constexpr int flash_frames = 6;
@@ -358,14 +361,16 @@ struct EnemyShot
     bool burns = false;
     bool cauldron = false;                         // or one of its pieces, if it is no glob
     bool slows = false;
+    bool bone = false;                             // seeks its target, unlike the troll's
 };
 
-enum class EnemyKind : unsigned char { zombie, warrior, mage, spider, alchemist, slimelet, ratling, spiderling };
+enum class EnemyKind : unsigned char { zombie, warrior, mage, spider, alchemist, thrower, slimelet, ratling, spiderling };
 // Yellow is fast, red hits hard, another one stands up after blue, green poisons, black slows and leaves a ring of shots
 enum class EnemyColour : unsigned char { none, yellow, red, blue, green, black };
 
-// At most one is in a wave, as they cost much time; the first from the second floor on, each further one a floor later
-constexpr EnemyKind costly_kinds[] = { EnemyKind::mage, EnemyKind::spider, EnemyKind::alchemist };
+// At most one is in a wave, as they cost much time; each floor has the first few of them
+constexpr EnemyKind costly_kinds[] = { EnemyKind::mage, EnemyKind::spider, EnemyKind::thrower, EnemyKind::alchemist };
+constexpr int costly_kinds_on[level_count] = { 0, 1, 3, 4 };
 
 // Summoned by a boss
 [[nodiscard]] constexpr bool is_helper(EnemyKind kind)
@@ -691,6 +696,8 @@ private:
     void _slide(Vec& position, const Vec& movement, int half_width, int half_height) const;
     [[nodiscard]] int _nearest_staff(const Vec& position) const;
     [[nodiscard]] int _target_of(const Vec& position) const;
+    [[nodiscard]] Vec _goal_of(const Vec& position) const;
+    [[nodiscard]] bool _bone_flies() const;
     [[nodiscard]] bool _nearest_enemy(const Vec& from, Vec& position) const;
 };
 

@@ -677,8 +677,9 @@ static void test_half_of_the_waves_have_one_costly_enemy_drawn_from_those_of_the
         const int warriors = kinds[int(EnemyKind::warrior)];
         CHECK(std::abs(zombies - warriors) < (zombies + warriors) / 8);
         CHECK(kinds[int(EnemyKind::slimelet)] == 0);
-        // None in the Depths, only mages in the Zisterne, then as many spiders, in the Schwelle as many alchemists
-        const int here = std::min(level, int(std::size(costly_kinds)));
+        // None in the Depths, only mages in the Zisterne, then as many spiders and throwers, in the Schwelle as many alchemists
+        constexpr int kinds_on[] = { 0, 1, 3, 4 };
+        const int here = kinds_on[level];
         for(int i = 0; i < int(std::size(costly_kinds)); ++i)
         {
             const int expected = i < here ? waves / 2 / here : 0;
@@ -725,6 +726,7 @@ static void test_yellow_enemies_ratlings_and_spiderlings_share_the_fast_pace()
     CHECK(pace_of(EnemyKind::mage) == pace);
     CHECK(pace_of(EnemyKind::spider) == pace);
     CHECK(pace_of(EnemyKind::alchemist) == pace);
+    CHECK(pace_of(EnemyKind::thrower) == pace);
     const int yellow = pace_of(EnemyKind::zombie, EnemyColour::yellow);
     CHECK(yellow > pace * 5 / 4 && yellow < pace * 7 / 4);
     CHECK(pace_of(EnemyKind::ratling) == yellow);
@@ -991,6 +993,107 @@ static void test_an_alchemist_walks_up_to_its_target_and_throws_at_a_pace()
         last = i;
     }
     CHECK(thrown >= 3 && touched);
+}
+
+// Lets the thrower throw at the player, who stands to the right of it and is not hurt
+static World with_a_bone(EnemyColour colour = EnemyColour::none, unsigned seed = 1)
+{
+    World world = around(boss_layout, seed);
+    world.enter(0, Side::left);
+    world.boss = Boss();
+    world.player.position = at(200, 90);
+    put_enemy(world, EnemyKind::thrower, at(60, 90), colour).reload = 1;
+    world.step(Input());
+    return world;
+}
+
+static void test_a_thrower_throws_a_bone_to_one_side()
+{
+    int up = 0;
+    for(unsigned seed = 1; seed <= 100; ++seed)
+    {
+        const World world = with_a_bone(EnemyColour::none, seed);
+        CHECK(alive(world.enemy_shots) == 1);
+        const EnemyShot& bone = world.enemy_shots[0];
+        CHECK(bone.bone && ! bone.glob && ! bone.poisons && ! bone.burns && ! bone.slows && bone.damage == 1);
+        CHECK(world.enemies[0].attack && world.enemies[0].facing == Side::right);
+        const double angle = std::atan2(bone.velocity.y, bone.velocity.x) * 180 / 3.14159265;
+        CHECK(std::abs(std::abs(angle) - 60) < 3);
+        up += angle < 0;
+    }
+    CHECK(up > 30 && up < 70);
+}
+
+static void test_a_bone_curves_into_whoever_stands_still()
+{
+    for(EnemyColour colour : { EnemyColour::none, EnemyColour::red, EnemyColour::green, EnemyColour::black })
+    {
+        World world = with_a_bone(colour);
+        double before = std::atan2(world.enemy_shots[0].velocity.y, world.enemy_shots[0].velocity.x);
+        const bool hit = run_until(world, bone_frames, "", [&]
+        {
+            const Vec velocity = world.enemy_shots[0].velocity;
+            const double angle = std::atan2(velocity.y, velocity.x);
+            CHECK(std::abs(angle - before) * 180 / 3.14159265 < 2);
+            CHECK(std::abs(std::hypot(velocity.x, velocity.y) - bone_speed) < 4);
+            before = angle;
+            return world.player.half_hearts < player_half_hearts;
+        });
+        CHECK(hit);
+        CHECK(alive(world.enemy_shots) == 0);
+        CHECK(player_half_hearts - world.player.half_hearts == (colour == EnemyColour::red ? 2 : 1));
+        CHECK((world.player.poisoned.left > 0) == (colour == EnemyColour::green));
+        CHECK((world.player.slowed > 0) == (colour == EnemyColour::black));
+    }
+    World world = with_a_bone();
+    world.staffs[0] = { true, at(160, 90), staff_half_hearts, 0, -100000, 0 };
+    world.player.position = at(280, 150);
+    CHECK(run_until(world, bone_frames, "", [&]{ return world.staffs[0].half_hearts < staff_half_hearts; }));
+}
+
+static void test_a_bone_turns_back_to_whoever_is_behind_it_and_ends_after_four_seconds()
+{
+    World world = with_a_bone();
+    world.invincible = true;
+    world.enemy_shots[0].position = at(200, 140);
+    world.enemy_shots[0].velocity = { bone_speed, 0 };
+    world.player.position = at(100, 140);
+    run(world, 160);
+    CHECK(world.enemy_shots[0].alive && world.enemy_shots[0].velocity.x < 0);
+
+    World away = with_a_bone();
+    const int left = away.enemy_shots[0].left;
+    CHECK(std::abs(left - bone_frames) <= 1);
+    // Always out of its reach
+    for(int i = 1; i < left; ++i)
+    {
+        away.player.position = away.enemy_shots[0].position.x < at(160, 0).x ? at(280, 90) : at(40, 90);
+        away.enemies[0] = Enemy();
+        away.step(Input());
+        CHECK(away.enemy_shots[0].alive);
+    }
+    away.step(Input());
+    CHECK(! away.enemy_shots[0].alive);
+}
+
+static void test_a_thrower_throws_again_a_second_after_its_bone_is_gone()
+{
+    World world = with_a_bone();
+    for(int i = 0; i < 3 * thrower_interval; ++i)
+    {
+        world.enemy_shots[0].left = bone_frames;
+        world.enemy_shots[0].position = at(160, 40);
+        world.step(Input());
+        CHECK(alive(world.enemy_shots) == 1);
+    }
+    world.enemy_shots[0].alive = false;
+    int pause = 0;
+    while(! alive(world.enemy_shots) && pause < 200)
+    {
+        world.step(Input());
+        ++pause;
+    }
+    CHECK(std::abs(pause - thrower_interval) <= mage_jitter + 1);
 }
 
 static void test_only_high_obstacles_stop_enemy_shots()
@@ -2103,6 +2206,10 @@ int main()
     test_an_alchemist_throws_a_cauldron_to_where_its_target_stood();
     test_the_pieces_of_a_cauldron_hurt_and_burn();
     test_an_alchemist_walks_up_to_its_target_and_throws_at_a_pace();
+    test_a_thrower_throws_a_bone_to_one_side();
+    test_a_bone_curves_into_whoever_stands_still();
+    test_a_bone_turns_back_to_whoever_is_behind_it_and_ends_after_four_seconds();
+    test_a_thrower_throws_again_a_second_after_its_bone_is_gone();
     test_only_high_obstacles_stop_enemy_shots();
     test_the_one_after_a_blue_mage_does_not_shoot_at_once();
     test_the_shots_of_a_beaten_wave_vanish();

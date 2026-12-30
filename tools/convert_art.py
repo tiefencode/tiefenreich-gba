@@ -918,6 +918,10 @@ def main():
         write_sprite(f"{name}_wet", wet(figure), (32, 32), palette)
     # In their colours, as it comes among them: so it takes no palette more. No water where it lives
     write_sprite("small_spider", cells(half("enemies/spider.png"), 32, 32), (32, 32), palette)
+    write_sprite("thrower", cells(half("enemies/skeleton.png"), 32, 32), (32, 32), palette)
+    # As large as the original's skeleton throws it
+    bone = [[(*p, 255) if p else (0, 0, 0, 0) for p in row] for row in resize(read_png(assets / "enemies/projectiles/bone_0.png"), 20, 20)]
+    write_sprite("bone", [place(halve_figure(bone), 16, 16, bottom=False)], (16, 16), palette)
     # The water keeps its colour on them
     dry = {min(palette, key=lambda c: distance(p, c)) for figure in figures.values() for p in histogram(p for f in figure for row in f for p in row)}
     water = set(palette) - dry

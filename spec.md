@@ -422,12 +422,12 @@ The rules are the original's. They extend the rules for the staff in stage 1.
 
 - **ENEMY-1** Each enemy of a wave shall be a zombie or a skeleton warrior with
   equal chance, as in the original's Depths.
-- **ENEMY-2** Zombies, skeleton warriors, skeleton mages, spiders and alchemists shall have the same
+- **ENEMY-2** Zombies, skeleton warriors, skeleton mages, spiders, alchemists and bone throwers shall have the same
   speed and hit points. The original's skeletons and spider hold out less, and its
   warrior and spider are faster.
 - **ENEMY-3** At most one enemy of a wave shall be a costly one, as these take the
-  most time per frame: a skeleton mage from the second floor on, a spider from the
-  third on, an alchemist from the fourth on, each of those a floor has equally likely.
+  most time per frame: a skeleton mage from the second floor on, a spider and a bone
+  thrower from the third on, an alchemist from the fourth on, each of those a floor has equally likely.
 - **ENEMY-4** Obstacles that stop the player's shots shall stop the enemies'
   shots, too.
 - **ENEMY-5** Half of all waves shall have one colour, worn by at least one
@@ -460,6 +460,13 @@ The rules are the original's. They extend the rules for the staff in stage 1.
   fly out of it and its pieces are only seen.
 - **ENEMY-13** The alchemist, the cauldron and its pieces shall live in the places of the
   font's sprite palette that no text uses, as the fullest wave can need all 16 palettes.
+- **ENEMY-14** The bone thrower shall walk like a zombie and throw one bone at a time at the
+  player or the nearer staff, the next one only after its last one is gone.
+- **ENEMY-15** The bone shall leave to the left or right of its target by chance, spin and
+  turn towards the player or the nearer staff as it flies. It is slower than the player, who
+  can walk away from it, and ends when its time is over. The original's breaks into splinters.
+- **ENEMY-16** The bone shall keep the colour of bone, also a black one's (it slows), as a dark
+  one would hardly show. Only a green one's is green, as it poisons (STATUS-7).
 
 ### 2b: Music
 
@@ -578,13 +585,16 @@ comes filled.
 | Pickup in a chest: key, half heart, heart | 46 %, 26 %, 28 % | original, without coins |
 | Room reward: crystal | 20 % | new; about 1.8 crystals a run, about as many as in a run over the original's four floors. On the later floors stage 4 sets it |
 | Room reward: nothing, key, half heart, heart, one-use item | 18 %, 21 %, 21 %, 13 %, 7 % | the original's shares of what the crystals leave, without coins |
-| Zombie, skeleton warrior, skeleton mage, spider, alchemist: hit points, speed | 21, 30 px per s | the original's zombie |
+| Zombie, skeleton warrior, skeleton mage, spider, alchemist, bone thrower: hit points, speed | 21, 30 px per s | the original's zombie |
 | Mage shot: pace, speed, range, damage | every 2 s give or take 0.3 s, 90 px per s, 120 px, half a heart | original |
 | Spider's spit: pace, speed, range, damage | every 2.5 s give or take 0.3 s, 64 to 96 px per s, 80 px, half a heart | original, but at one speed all the way and spread as the boss's burst |
 | Spider: reach, distance it keeps | 56 px, 32 px | original |
 | Alchemist: pace | every 2.2 s give or take 0.3 s | original |
 | Cauldron: speed, width | 75 px per s, 16 px, the troll's 21 px | faster than the original's 51 px per s, or the player just walks away from it; width original |
 | Pieces of a cauldron: number, range, damage | 6, 40 px, half a heart | as a glob's; the original's drops fly about 28 px |
+| Bone thrower: pause before a throw | 1 s give or take 0.3 s | original |
+| Bone: speed, turning, angle to the side at the throw | 52 px per s, 72° per s, 60° | original |
+| Bone: time in flight, length, damage | 4 s, 10 px, half a heart | original |
 | Waves with a costly enemy | 50 % | new |
 | Enemies of a coloured wave that wear the colour | 60 % each, at least one | original |
 | Yellow | speed x 1.5 | slower than the original's 2.2 |
@@ -746,8 +756,7 @@ each playable and accepted on its own:
 - **4b, Krypta:** the cages and the spider.
 - **4c, Schwelle:** the light and the troll.
 
-Left out on purpose: the original's bone thrower as a
-regular enemy, trickles and puddles, swinging cages, the rat's cheese and
+Left out on purpose: trickles and puddles, swinging cages, the rat's cheese and
 scratch, the spider's thread, eggs that can be shot, coloured bosses,
 the blocked door on arrival.
 
@@ -892,15 +901,15 @@ other effect beside the colour.
 - **STATUS-6** Staffs shall be neither poisoned nor burnt.
 - **STATUS-7** Every shot that poisons shall be green, and no other: the drops of
   the player's and the rat's bags, the spit of both spiders and the shots of a green
-  mage. Nothing else of a boss poisons.
+  mage and the bone of a green bone thrower. Nothing else of a boss poisons.
 - **STATUS-8** The shots of the troll's ring and burst shall set the player on
   fire and be orange, and so shall the pieces of every cauldron. The shots of its bones shall
   be white and not burn.
 
 ### 5b: Green enemies
 
-- **GREEN-1** A coloured wave (ENEMY-5) can also be green: a touch or a mage's
-  shot that hurts the player shall also poison. All five colours are equally
+- **GREEN-1** A coloured wave (ENEMY-5) can also be green: a touch, a mage's
+  shot or a bone that hurts the player shall also poison. All five colours are equally
   likely, and half of all waves stay coloured.
 
 ### 5c: Lantern and bag
@@ -941,15 +950,15 @@ other effect beside the colour.
   none is left.
 - **SLOW-4** The shots of the boss spider's web balls and of the ring at its landing
   shall slow and stay white.
-- **BLACK-1** A coloured wave can also be black, as GREEN-1 says. A touch or a
-  mage's shot of a black enemy that hurts the player shall also slow.
+- **BLACK-1** A coloured wave can also be black, as GREEN-1 says. A touch, a
+  mage's shot or a bone of a black enemy that hurts the player shall also slow.
 - **BLACK-2** WHEN a black enemy has fallen, a ring of shots that slow shall fly from its
   spot, turned at random. The original fires at the moment of death; here the fall
   is the warning, and the death alone already costs much time. Whoever falls in the
   doorway leaves none, as walls stop shots.
 - **BLACK-3** The ring of a wave's last enemy shall fly as well, though the
   doors are open by then, as in the original.
-- **BLACK-4** The shots of black enemies that slow shall be dark with a light rim. The
+- **BLACK-4** The shots of black enemies that slow, but for the bone (ENEMY-16), shall be dark with a light rim. The
   original's have no rim and hardly show on the small dark picture.
 
 ### Stage 5 values

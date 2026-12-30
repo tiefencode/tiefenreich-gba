@@ -22,6 +22,7 @@ namespace
     constexpr int shot_half = 2;
     constexpr int circle_growth = unit / 4;         // px per frame, as a shot comes or goes
     constexpr int seek_slope = 57;                 // a degree per frame, as in the original
+    constexpr int bone_slope = 48;                 // 72 degrees per second, as in the original
     constexpr int diagonal = 181;                  // unit / sqrt(2)
     constexpr int glob_speed = 384;
     constexpr int glob_min_frames = 30;
@@ -508,7 +509,7 @@ namespace
     constexpr Voice voices[] = {
         { event_enemy_idle, event_enemy_hurt, event_enemy_dies }, skeleton_voice, skeleton_voice,
         { event_spider_idle, event_spider_hurt, event_spider_dies },
-        { event_alchemist_idle, event_alchemist_hurt, event_alchemist_dies }, helper_voice, helper_voice, helper_voice
+        { event_alchemist_idle, event_alchemist_hurt, event_alchemist_dies }, skeleton_voice, helper_voice, helper_voice, helper_voice
     };
     static_assert(sizeof(voices) / sizeof(voices[0]) == int(EnemyKind::spiderling) + 1);
 
@@ -526,10 +527,27 @@ namespace
         }
     }
 
+    // Turns a flying thing towards its goal, by up to 1 / slope per frame
+    [[nodiscard]] Vec steered(const Vec& position, const Vec& velocity, const Vec& goal, int speed, int slope)
+    {
+        const Vec way = { (goal.x - position.x) / 16, (goal.y - position.y) / 16 };
+        const int ahead = way.x * velocity.x + way.y * velocity.y;
+        const int aside = way.y * velocity.x - way.x * velocity.y;
+
+        if(absolute(aside) <= ahead / slope)
+        {
+            return towards(position, goal, speed);
+        }
+
+        const int side = aside > 0 ? 64 : -64;
+        return towards({}, { velocity.x * 64 - velocity.y * side / slope, velocity.y * 64 + velocity.x * side / slope }, speed);
+    }
+
     // Between two attacks of whoever shoots
     [[nodiscard]] int interval_of(EnemyKind kind)
     {
-        return kind == EnemyKind::spider ? small_spider_interval : kind == EnemyKind::alchemist ? alchemist_interval : mage_interval;
+        return kind == EnemyKind::spider ? small_spider_interval : kind == EnemyKind::alchemist ? alchemist_interval :
+               kind == EnemyKind::thrower ? thrower_interval : mage_interval;
     }
 
     [[nodiscard]] int speed_of(const Enemy& enemy)
@@ -839,9 +857,8 @@ void World::enter(int new_room, Side side)
         waiting = true;
         wave_left = layout().enemies;
         const int costly = _random.draw(2 * wave_left);
-        constexpr int costly_count = sizeof(costly_kinds) / sizeof(costly_kinds[0]);
         _costly = level ? costly : -1;
-        _costly_kind = level ? costly_kinds[_random.draw(level < costly_count ? level : costly_count)] : EnemyKind::zombie;
+        _costly_kind = level ? costly_kinds[_random.draw(costly_kinds_on[level])] : EnemyKind::zombie;
         _colour = _random.draw(2) ? EnemyColour(1 + _random.draw(5)) : EnemyColour::none;
         _carriers = 1u << _random.draw(wave_left);
 
@@ -1847,21 +1864,14 @@ void World::_seek(Shot& shot, int index)
     const Vec& goal = shot.target == max_enemies ? boss.position : enemies[shot.target].position;
     const Vec way = { (goal.x - shot.position.x) / 16, (goal.y - shot.position.y) / 16 };
     const int ahead = way.x * shot.velocity.x + way.y * shot.velocity.y;
-    const int aside = way.y * shot.velocity.x - way.x * shot.velocity.y;
 
     if(ahead <= 0)
     {
         shot.target = -1;
     }
-    else if(absolute(aside) <= ahead / seek_slope)
-    {
-        shot.velocity = towards(shot.position, goal, shot_speed);
-    }
     else
     {
-        const int side = aside > 0 ? 64 : -64;
-        shot.velocity = towards({}, { shot.velocity.x * 64 - shot.velocity.y * side / seek_slope,
-                                      shot.velocity.y * 64 + shot.velocity.x * side / seek_slope }, shot_speed);
+        shot.velocity = steered(shot.position, shot.velocity, goal, shot_speed, seek_slope);
     }
 }
 
@@ -2470,6 +2480,12 @@ int World::_target_of(const Vec& position) const
     return nearer ? staff : -1;
 }
 
+Vec World::_goal_of(const Vec& position) const
+{
+    const int staff = _target_of(position);
+    return staff >= 0 ? staffs[staff].position : player.position;
+}
+
 void World::_step_enemy(int index)
 {
     Enemy& enemy = enemies[index];
@@ -2516,7 +2532,8 @@ void World::_step_enemy(int index)
     case EnemyState::chasing:
         _chase(index);
 
-        if((enemy.kind == EnemyKind::mage || enemy.kind == EnemyKind::spider || enemy.kind == EnemyKind::alchemist) && --enemy.reload <= 0)
+        if((enemy.kind == EnemyKind::mage || enemy.kind == EnemyKind::spider || enemy.kind == EnemyKind::alchemist ||
+            (enemy.kind == EnemyKind::thrower && ! _bone_flies())) && --enemy.reload <= 0)
         {
             _cast(enemy);
         }
@@ -2599,10 +2616,14 @@ void World::_stand_up(Enemy& enemy)
     enemy.way = {};
 }
 
+bool World::_bone_flies() const
+{
+    return std::any_of(enemy_shots, enemy_shots + max_enemy_shots, [](const EnemyShot& shot) { return shot.alive && shot.bone; });
+}
+
 void World::_cast(Enemy& enemy)
 {
-    const int staff = _target_of(enemy.position);
-    const Vec goal = staff >= 0 ? staffs[staff].position : player.position;
+    const Vec goal = _goal_of(enemy.position);
     const bool spits = enemy.kind == EnemyKind::spider;
     const Vec velocity = towards(enemy.position, goal, spits ? boss_shot_speed : mage_shot_speed);
 
@@ -2630,6 +2651,15 @@ void World::_cast(Enemy& enemy)
     else if(enemy.kind == EnemyKind::alchemist)
     {
         _throw_cauldron(enemy.position, goal, damage_of(enemy));
+    }
+    else if(enemy.kind == EnemyKind::thrower)
+    {
+        EnemyShot bone = { true, false, enemy.position, {}, bone_frames, bone_frames, damage_of(enemy) };
+        bone.velocity = turned(towards(enemy.position, goal, bone_speed), _random.draw(2) ? full_turn / 6 : -full_turn / 6);
+        bone.poisons = enemy.colour == EnemyColour::green;
+        bone.slows = enemy.colour == EnemyColour::black;
+        bone.bone = true;
+        _add(bone);
     }
     else
     {
@@ -3094,8 +3124,7 @@ void World::_step_boss()
     }
 
     const BossRules& rules = boss_rules[int(boss.kind)];
-    const int staff = _target_of(boss.position);
-    const Vec goal = staff >= 0 ? staffs[staff].position : player.position;
+    const Vec goal = _goal_of(boss.position);
     boss.faces_left = goal.x < boss.position.x;
 
     if(--boss.idle <= 0)
@@ -3172,8 +3201,7 @@ bool World::_boss_on_floor() const
 void World::_boss_attack()
 {
     const BossRules& rules = boss_rules[int(boss.kind)];
-    const int staff = _target_of(boss.position);
-    const Vec goal = staff >= 0 ? staffs[staff].position : player.position;
+    const Vec goal = _goal_of(boss.position);
     Vec aim = towards(boss.position, goal, boss_shot_speed);
 
     if(! aim.x && ! aim.y)
@@ -3429,6 +3457,11 @@ void World::_step_enemy_shots()
         {
             shot.alive = --shot.warded;
             continue;
+        }
+
+        if(shot.bone)
+        {
+            shot.velocity = steered(shot.position, shot.velocity, _goal_of(shot.position), bone_speed, bone_slope);
         }
 
         shot.position.x += shot.velocity.x;

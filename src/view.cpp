@@ -156,6 +156,8 @@
 #include "bn_sprite_items_mage.h"
 #include "bn_sprite_items_small_spider.h"
 #include "bn_sprite_items_alchemist.h"
+#include "bn_sprite_items_thrower.h"
+#include "bn_sprite_items_bone.h"
 #include "bn_sprite_items_cauldron.h"
 #include "bn_sprite_items_cauldron_piece.h"
 #include "bn_sprite_items_map.h"
@@ -537,11 +539,11 @@ namespace
         // In the order of game::EnemyKind
         static constexpr const bn::sprite_item* items[] = { &bn::sprite_items::zombie, &bn::sprite_items::warrior,
                                                             &bn::sprite_items::mage, &bn::sprite_items::small_spider,
-                                                            &bn::sprite_items::alchemist, &bn::sprite_items::slimelet,
+                                                            &bn::sprite_items::alchemist, &bn::sprite_items::thrower, &bn::sprite_items::slimelet,
                                                             &bn::sprite_items::ratling, &bn::sprite_items::spiderling };
         static constexpr const bn::sprite_item* wet_items[] = { &bn::sprite_items::zombie_wet, &bn::sprite_items::warrior_wet,
                                                                 &bn::sprite_items::mage_wet, &bn::sprite_items::small_spider,
-                                                                &bn::sprite_items::alchemist, &bn::sprite_items::slimelet,
+                                                                &bn::sprite_items::alchemist, &bn::sprite_items::thrower, &bn::sprite_items::slimelet,
                                                                 &bn::sprite_items::ratling, &bn::sprite_items::spiderling };
         static_assert(sizeof(items) / sizeof(items[0]) == int(game::EnemyKind::spiderling) + 1);
         static_assert(sizeof(wet_items) == sizeof(items));
@@ -1373,6 +1375,7 @@ void View::_draw_room(const game::World& world)
         stage.flying[6].set_item(bn::sprite_items::cauldron_piece, 1);
         // The boss spider's stay white
         stage.flying[7].set_item(bn::sprite_items::enemy_shot, boss_here ? shot_frame(world) : 6);
+        stage.flying[8].set_item(bn::sprite_items::bone);
 
         for(int i = 0; i < game::max_enemy_shots; ++i)
         {
@@ -2056,7 +2059,7 @@ void View::_draw_shots(const game::World& world)
         }
 
         const bool bone = world.boss.kind == game::BossKind::troll && ! shot.burns;
-        const int thrown = shot.warded ? 8 : shot.cauldron ? (shot.glob ? 4 : 5 + i % 2) :
+        const int thrown = shot.warded ? 10 : shot.bone ? 8 + shot.poisons : shot.cauldron ? (shot.glob ? 4 : 5 + i % 2) :
                            shot.falls ? 2 : shot.glob ? 1 : shot.slows ? 7 : shot.poisons || bone ? 3 : 0;
 
         if(thrown != stage.thrown[i])
@@ -2070,18 +2073,24 @@ void View::_draw_shots(const game::World& world)
             }
             else
             {
-                take_look(sprite, stage.flying[thrown]);
+                take_look(sprite, stage.flying[bn::min(thrown, 8)]);
             }
 
-            if(shot.cauldron && ! shot.warded)
+            // Its thrower's palette, as no other is left
+            if(thrown == 9)
+            {
+                sprite.set_palette(bn::sprite_palette_items::enemy_green);
+            }
+
+            if((shot.cauldron || shot.bone) && ! shot.warded)
             {
                 sprite.set_affine_mat(stage.turning);
             }
         }
 
-        if(shot.cauldron)
+        if(shot.cauldron || shot.bone)
         {
-            stage.turning.set_rotation_angle(_clock * 6 % 360);
+            stage.turning.set_rotation_angle(_clock * (shot.bone ? 12 : 6) % 360);
         }
 
         if(shot.warded)

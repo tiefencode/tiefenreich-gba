@@ -260,7 +260,7 @@ local left_by_boss = 0
 local lingered, near_x, near_y = 0, 0, 0           -- on a few pixels, also when it trembles between two crates
 local last_missed, last_events = 0, 0
 local black, ring_at = 0, nil
--- The worst cases of the acceptance, forced or waited for: waves of three in blue, green and black, all black ones falling at once, with a mage or, in the Krypta, a spider, in the Schwelle an alchemist, four slimelets with a ring, four
+-- The worst cases of the acceptance, forced or waited for: waves of three in blue, green and black, all black ones falling at once, with a mage or, in the Krypta, a spider, in the Schwelle an alchemist, in every other room of both a bone thrower, four slimelets with a ring, four
 -- ratlings with bags, four spiderlings with web balls, two warriors with piles of bones, the fullest pause
 local FORCED = 1 << 5 | 1 << 7 | 1 << 8 | 1 << 9 | 1 << 10 | 1 << 11 | 1 << 12 | 1 << 13 | 1 << 19 | 1 << 22 | 1 << 23 | 1 << 24 | 1 << 27 | 1 << 28 | 1 << 29 | 1 << 30 | 1 << 32
 local real_items, real_visited = 0, {}
@@ -470,6 +470,7 @@ local function on_frame()
         for i = 0, at.max_enemies - 1 do
             local base = game + at.enemies + i * at.enemy_size
             if emu:read8(base + at.enemy_state) == 2 then
+                if emu:read8(base) == 5 and int(at.enemies + i * at.enemy_size + at.enemy_attack) == 1 then shot("bone" .. room) end
                 if emu:read8(base) == 3 and int(at.enemies + i * at.enemy_size + at.enemy_attack) == 10 then shot("spit" .. room) end
                 if room % 2 == 0 and not (ring_at and frame < ring_at + 4) then
                     -- Every other one burns or is poisoned for good, so both colours show, elsewhere the items do it
@@ -538,7 +539,7 @@ local function on_frame()
         if count > most_enemies then most_enemies = count end
         if int(at.wave_left) == 3 then
             emu:write32(game + at.costly, 2)
-            emu:write8(game + at.costly_kind, level > 0 and level + 1 or 2)
+            emu:write8(game + at.costly_kind, level > 1 and room % 2 == 1 and 5 or level > 0 and level + 1 or 2)
             emu:write8(game + at.colour, 3 + (room + level) % 3)
             emu:write32(game + at.carriers, 7)
         end
