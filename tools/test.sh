@@ -17,3 +17,4 @@ for test in test_world test_run test_prepare test_levels; do
 done
 for job in $jobs; do wait "$job"; done
 python3 -B tools/check_sounds.py
+python3 -B tools/check_palettes.py
