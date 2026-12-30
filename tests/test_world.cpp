@@ -1469,27 +1469,41 @@ static void test_a_title_left_alone_tells_the_story()
     CHECK(game.world.in_well);
 }
 
-static void test_a_run_in_the_well_starts_black_and_opens()
+static void test_a_run_in_the_well_opens_at_once_and_after_the_story_from_black()
 {
-    static World world;
-    world.start_in_well(3);
-    CHECK(world.opening == well_dark_frames + well_open_frames);
-    run(world, well_dark_frames, "u");
+    static Game game;
+    const World& world = game.world;
+    run(game, title_idle_frames + story_fall * story_picture_frames + story_fall_frames);
+    CHECK(world.in_well && world.opening == well_dark_frames + well_open_frames);
+    run(game, well_dark_frames, "u");
     CHECK(world.opening == well_open_frames && world.fade() == fade_frames);
     CHECK(world.player.position.y == well_y * unit);
-    run(world, fade_frames + 5, "u");
+    run(game, fade_frames + 5, "u");
     CHECK(! world.fade() && world.player.position.y < well_y * unit);
-    run(world, well_open_frames - fade_frames - 5);
+    run(game, well_open_frames - fade_frames - 5);
     CHECK(! world.opening && world.in_well);
 
-    // Out before it is all open: the first room shows at once
-    world.start_in_well(3);
-    for(int i = 0; i < 400 && world.in_well; ++i) run(world, 1, "u");
-    CHECK(! world.in_well && ! world.opening);
+    // From the title, out of the story and by the restart of the menu
+    game = Game();
+    run(game, 1, "s");
+    CHECK(world.in_well && world.opening == well_open_frames && world.keys == 1);
+    run(game, fade_frames + 5, "u");
+    CHECK(! world.fade() && world.player.position.y < well_y * unit);
+    game = Game();
+    run(game, title_idle_frames + 30);
+    run(game, 1, "s");
+    CHECK(world.in_well && world.opening == well_open_frames);
+    run(game, fade_frames + 1);
+    game.world.keys = 0;
+    run(game, 1, "s");
+    run(game, 1);
+    game.choice = choice_yes;
+    run(game, 1, "a");
+    CHECK(game.screen == Screen::playing && world.in_well && world.opening == well_open_frames && world.keys == 1);
 
-    // Nor does a run that starts in the first room open
-    world.start(3);
-    CHECK(! world.opening);
+    // Out before it is all open: the first room shows at once
+    for(int i = 0; i < 400 && world.in_well; ++i) run(game, 1, "u");
+    CHECK(! world.in_well && ! world.opening);
 }
 
 static void test_the_well_holds_the_player_until_the_door()
@@ -1553,9 +1567,9 @@ static void test_the_time_in_the_well_draws_the_floor()
     {
         first.start_in_well(3);
         second.start_in_well(3);
-        run(second, well_dark_frames + fade_frames + wait);
-        run(first, well_dark_frames + 200, "u");
-        run(second, well_dark_frames + 200, "u");
+        run(second, fade_frames + wait);
+        run(first, 200, "u");
+        run(second, 200, "u");
         CHECK(! first.in_well && ! second.in_well);
         bool equal = true;
 
@@ -1574,7 +1588,7 @@ static void test_a_death_starts_in_the_first_room()
 {
     static World world;
     world.start_in_well(5);
-    run(world, well_dark_frames + 200, "u");
+    run(world, 200, "u");
     world.player.half_hearts = 0;
     world.player.dead = 1;
     run(world, death_frames + 1);
@@ -1848,7 +1862,7 @@ static void test_the_well_keeps_the_run_after_a_jump_of_the_debug_menu()
     {
         World world(1);
         world.start_in_well(3);
-        run(world, well_dark_frames + fade_frames + 1);
+        run(world, fade_frames + 1);
         if(boss) world.go_to_boss();
         else world.go_to_floor(0);
         run(world, 2 * fade_frames);
@@ -1936,7 +1950,7 @@ int main()
     test_the_fall_darkens_after_two_seconds();
     test_the_breaking_ground_shakes_once();
     test_start_skips_the_story();
-    test_a_run_in_the_well_starts_black_and_opens();
+    test_a_run_in_the_well_opens_at_once_and_after_the_story_from_black();
     test_the_well_holds_the_player_until_the_door();
     test_the_time_in_the_well_draws_the_floor();
     test_the_staff_of_the_first_room_is_marked_until_it_is_taken();
