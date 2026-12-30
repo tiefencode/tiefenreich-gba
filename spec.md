@@ -288,8 +288,8 @@ it. Built in three parts, each playable and accepted on its own:
   enemies' ways are known.
 
 Left out on purpose: Luck, Madness, coins, consumables and rusty or white
-chests of the original; purple and black enemies, which need status
-effects (green ones came with stage 5); enemy sizes.
+chests of the original; purple enemies, which need status
+effects (green and black ones came with stage 5); enemy sizes.
 
 ### 2a: Random floor
 
@@ -945,7 +945,8 @@ other effect beside the colour.
   mage's shot of a black enemy that hurts the player shall also slow.
 - **BLACK-2** WHEN a black enemy has fallen, a ring of shots that slow shall fly from its
   spot, turned at random. The original fires at the moment of death; here the fall
-  is the warning, and the death alone already costs much time.
+  is the warning, and the death alone already costs much time. Whoever falls in the
+  doorway leaves none, as walls stop shots.
 - **BLACK-3** The ring of a wave's last enemy shall fly as well, though the
   doors are open by then, as in the original.
 - **BLACK-4** The shots of black enemies that slow shall be dark with a light rim. The

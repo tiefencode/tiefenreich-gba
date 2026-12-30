@@ -471,7 +471,7 @@ local function on_frame()
             local base = game + at.enemies + i * at.enemy_size
             if emu:read8(base + at.enemy_state) == 2 then
                 if emu:read8(base) == 3 and int(at.enemies + i * at.enemy_size + at.enemy_attack) == 10 then shot("spit" .. room) end
-                if room % 2 == 0 then
+                if room % 2 == 0 and not (ring_at and frame < ring_at + 4) then
                     -- Every other one burns or is poisoned for good, so both colours show, elsewhere the items do it
                     for _, status in ipairs({ base + (i % 2 == 0 and at.enemy_burning or at.enemy_poisoned), game + at.poisoned, game + at.boss_burning }) do
                         emu:write32(status, 100)
@@ -519,7 +519,7 @@ local function on_frame()
             held = holds
         end
         if count >= 3 then shot("wave" .. room) end
-        if count >= 3 and emu:read8(game + at.colour) == 5 and not taken["ring" .. room] and int(at.wave_left) == 0 then
+        if count >= 3 and not held and emu:read8(game + at.colour) == 5 and not taken["ring" .. room] and int(at.wave_left) == 0 then
             black = black + 1
             if black == 60 then
                 for i = 0, at.max_enemies - 1 do

@@ -2261,6 +2261,8 @@ static void test_a_black_enemy_leaves_a_ring_of_slowing_shots_half_a_second_afte
         {
             if(! shot.alive) continue;
             CHECK(shot.slows && ! shot.poisons && ! shot.burns && ! shot.glob && shot.damage == 1);
+            CHECK(std::abs(std::hypot(shot.velocity.x, shot.velocity.y) - mage_shot_speed) < 4);
+            CHECK(std::abs(shot.duration * mage_shot_speed - boss_shot_range) < 2 * mage_shot_speed);
             sum.x += shot.velocity.x;
             sum.y += shot.velocity.y;
         }
@@ -2268,6 +2270,27 @@ static void test_a_black_enemy_leaves_a_ring_of_slowing_shots_half_a_second_afte
         CHECK(std::abs(sum.x) < 16 && std::abs(sum.y) < 16);
         CHECK(alive(world.enemy_shots) == (colour == EnemyColour::black ? black_shots : 0));
     }
+}
+
+static void test_the_ring_of_a_black_enemy_is_turned_at_random()
+{
+    int turns = 0;
+    Vec last = {};
+
+    for(unsigned seed = 1; seed <= 10; ++seed)
+    {
+        World world = around(item_layout, seed);
+        world.player.position = at(40, 90);
+        Enemy& enemy = put_enemy(world, EnemyKind::zombie, at(200, 90), EnemyColour::black);
+        enemy.state = EnemyState::dying;
+        enemy.timer = 1;
+        run(world, 1);
+        const Vec& first = world.enemy_shots[0].velocity;
+        turns += first.x != last.x || first.y != last.y;
+        last = first;
+    }
+
+    CHECK(turns > 7);
 }
 
 static World hit_by_fire(int half_hearts)
@@ -2616,6 +2639,7 @@ int main()
     test_slowing_again_starts_over_and_never_adds_up();
     test_slowing_stays_through_doors_and_healing_and_ends_with_a_death();
     test_a_black_enemy_leaves_a_ring_of_slowing_shots_half_a_second_after_its_death();
+    test_the_ring_of_a_black_enemy_is_turned_at_random();
     test_a_burning_shot_costs_another_half_heart_a_beat_later();
     test_the_player_can_die_of_fire_and_wakes_without_it();
     test_a_beat_of_poison_waits_for_the_end_of_the_invulnerability_and_pushes_nobody();
