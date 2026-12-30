@@ -886,6 +886,7 @@ static void test_a_spider_takes_its_whole_time_before_the_first_spit()
     World world = arena();
     world.player.position = at(280, 150);
     Enemy& spider = put_enemy(world, EnemyKind::spider, at(280 - small_spider_reach + 6, 150), EnemyColour::blue);
+    spider.reload = small_spider_interval;
     put_deadly_shot(world, spider.position);
     world.step(Input());
     CHECK(spider.state == EnemyState::dying);
