@@ -630,7 +630,7 @@ namespace
         return (enemy.facing == game::Side::down ? 0 : enemy.facing == game::Side::up ? 2 : 1) * 3 + step;
     }
 
-    // The slime's shots are yellow, the rat's red as every enemy's, the spider's white, the troll's orange
+    // The slime's shots are yellow, the rat's red as every enemy's, the spider's white, the troll's orange as every cauldron's
     [[nodiscard]] int shot_frame(const game::World& world)
     {
         return world.room == world.floor.boss ? world.level : 1;

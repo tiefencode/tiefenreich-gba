@@ -582,7 +582,7 @@ comes filled.
 | Spider's spit: pace, speed, range, damage | every 2.5 s give or take 0.3 s, 64 to 96 px per s, 80 px, half a heart | original, but at one speed all the way and spread as the boss's burst |
 | Spider: reach, distance it keeps | 56 px, 32 px | original |
 | Alchemist: pace | every 2.2 s give or take 0.3 s | original |
-| Cauldron: speed, width | 75 px per s, 16 px, the troll's 21 px | faster than the original's 51 px per s, or the player just walks away from it; width original |
+| Cauldron: speed, width | 75 px per s, 16 px, the troll's 21 px | faster than the original's 51 px per s, or the player just walks away from it; width original, there 15 px for the small one |
 | Shots of a cauldron: number, range, damage | 5, 40 px, half a heart | range as a glob's; the original has 12 to 16 that fly about 28 px |
 | Waves with a costly enemy | 50 % | new |
 | Enemies of a coloured wave that wear the colour | 60 % each, at least one | original |
@@ -797,7 +797,7 @@ the blocked door on arrival.
 BOSS-1, 3, 4, 5 and 6 hold for every boss; its helpers count as slimelets do. Each
 new boss has one trait of its own and otherwise uses the slime's attacks, or lets
 things fall, with its own pictures and sounds. The slime's shots are yellow, the rat's red as those
-of every enemy, the spider's white, the troll's orange (STATUS-8); whatever poisons is
+of every enemy, the spider's white, the troll's and every cauldron's orange (STATUS-8); whatever poisons is
 green (STATUS-7).
 
 - **RAT-1** The rat shall run at its target for 2 to 3 s, then stand and attack
