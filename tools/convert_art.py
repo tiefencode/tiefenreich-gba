@@ -1091,12 +1091,12 @@ def main():
              "evil_spell": "evil_spell", "eel": "wavy_eel", "evergreen": "evergreen_heart", "map": "map", "ring": "ring_moon",
              "eye": "eye", "skunk": "skunk", "fire_beetle": "fire_beetle",
              "wine_barrel": "wine_barrel", "wasp_nest": "wasp_nest", "dartboard": "false_wine",
-             "lantern": "lantern", "rotten_egg": "bad_egg", "ham": "ham", "plague_bag": "plague_bag"}
+             "lantern": "lantern", "rotten_egg": "bad_egg", "ham": "ham", "plague_bag": "plague_bag", "belladonna": "belladonna"}
     pictures = {name: halve_figure(read_png(assets / f"items/{file}.png")) for name, file in items.items()}
     pictures["eye"] = halve_figure(red_iris(read_png(assets / "items/eye.png")))
     # The pause shows all items at once, and their palettes nearly fill the hardware's 16
     alike = [("box", "music_box", "package", "goblin_juice", "key_ring"), ("chestnut", "ferry_coin", "frog", "evil_spell"),
-             ("feather", "eel"), ("ball", "fire_beetle"), ("stew", "evergreen"), ("snake", "map", "wasp_nest"), ("arrow", "ring"),
+             ("feather", "eel", "belladonna"), ("ball", "fire_beetle"), ("stew", "evergreen"), ("snake", "map", "wasp_nest"), ("arrow", "ring"),
              ("sneakers", "eye"), ("needle", "skunk", "dartboard"), ("dried_meat", "wine_barrel", "rotten_egg"),
              ("bread", "lantern", "plague_bag"), ("bean", "ham")]
     palettes = {name: shared_palette([[pictures[other] for other in group]]) for group in alike for name in group}

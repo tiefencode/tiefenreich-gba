@@ -262,7 +262,7 @@ local last_missed, last_events = 0, 0
 local black, ring_at = 0, nil
 -- The worst cases of the acceptance, forced or waited for: waves of three in blue, green and black, all black ones falling at once, with a mage or, in the Krypta, a spider, in the Schwelle an alchemist, in every other room of both a bone thrower, four slimelets with a ring, four
 -- ratlings with bags, four spiderlings with web balls, two warriors with piles of bones, the fullest pause
-local FORCED = 1 << 5 | 1 << 7 | 1 << 8 | 1 << 9 | 1 << 10 | 1 << 11 | 1 << 12 | 1 << 13 | 1 << 19 | 1 << 22 | 1 << 23 | 1 << 24 | 1 << 27 | 1 << 28 | 1 << 29 | 1 << 30 | 1 << 32
+local FORCED = 1 << 5 | 1 << 7 | 1 << 8 | 1 << 9 | 1 << 10 | 1 << 11 | 1 << 12 | 1 << 13 | 1 << 19 | 1 << 22 | 1 << 23 | 1 << 24 | 1 << 27 | 1 << 28 | 1 << 29 | 1 << 30 | 1 << 32 | 1 << 33
 local real_items, real_visited = 0, {}
 local quick, quick_done, quick_count = 0, {}, 0
 local most_enemies, seen_ring, seen_thrown, burst_at, leapt, pause_frame = 0, false, {}, nil, false, 0

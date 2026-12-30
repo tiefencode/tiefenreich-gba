@@ -2567,6 +2567,209 @@ static void test_a_bag_does_not_follow_into_the_next_room()
     CHECK(! world.bag.left);
 }
 
+// --- Tollkirsche
+
+static World enchanted(Step step, Items items = 0)
+{
+    World world = holding(bit(Item::belladonna) | items);
+    for(Step& each : world.belladonna.order) each = step;
+    return world;
+}
+
+static void test_the_belladonna_lowers_damage_and_fire_rate()
+{
+    const Stats stats = stats_of(bit(Item::belladonna));
+    CHECK(stats.damage == base.damage * 65 / 100);
+    CHECK(stats.fire_interval == base.fire_interval * 4 / 3);
+    // Also what books and other items add
+    Books books;
+    books.damage = 2;
+    CHECK(stats_of(bit(Item::belladonna), books).damage == stats_of(0, books).damage * 65 / 100);
+    CHECK(stats_of(bit(Item::belladonna) | bit(Item::needle)).damage == stats_of(bit(Item::needle)).damage * 65 / 100);
+}
+
+static void test_the_effects_take_turns_in_a_shuffled_order()
+{
+    World world = holding(bit(Item::belladonna));
+    CHECK(world.step_of_shots() == Step::none);
+    Step orders[3][step_count];
+    for(auto& order : orders)
+    {
+        unsigned seen = 0;
+        for(Step& step : order)
+        {
+            run(world, 1);
+            step = world.step_of_shots();
+            seen |= 1u << int(step);
+            run(world, belladonna_frames - 1);
+            CHECK(world.step_of_shots() == step);
+        }
+        // Each once, and never none
+        CHECK(seen == (1u << (step_count + 1)) - 2);
+    }
+    CHECK(! std::equal(orders[0], orders[0] + step_count, orders[1]) || ! std::equal(orders[0], orders[0] + step_count, orders[2]));
+}
+
+static void test_no_effect_comes_twice_in_a_row()
+{
+    World world = holding(bit(Item::belladonna));
+    run(world, 1);
+    for(int i = 0; i < 400; ++i)
+    {
+        const Step last = world.step_of_shots();
+        world.belladonna.left = 1;
+        run(world, 1);
+        CHECK(world.step_of_shots() != last);
+    }
+}
+
+static void test_the_ending_shows_no_effect()
+{
+    World world = enchanted(Step::poisons);
+    run(world, 1);
+    CHECK(world.step_of_shots() == Step::poisons);
+    world.finished = true;
+    CHECK(world.step_of_shots() == Step::none);
+}
+
+static void test_a_step_makes_shots_fly_as_its_item_does()
+{
+    constexpr struct { Step step; Item item; } pairs[] = {
+        { Step::bounces, Item::ball }, { Step::pierces, Item::arrow }, { Step::waves, Item::eel }, { Step::seeks, Item::dartboard },
+        { Step::circles, Item::wasp_nest },
+    };
+    for(const auto& pair : pairs)
+    {
+        // The others hold it as well, so chance draws the same for all; poison moves no shot
+        World step = enchanted(pair.step);
+        World item = enchanted(Step::poisons, bit(pair.item));
+        World plain = enchanted(Step::poisons);
+        const Vec from = pair.step == Step::bounces ? at(270, 90) : at(120, 90);
+        const Vec target = at(180, pair.step == Step::pierces ? 90 : 110);
+        bool differs = false;
+        for(World* world : { &step, &item, &plain })
+        {
+            world->player.position = from;
+            put_zombie(*world, target).hit_points = 100000;
+        }
+        for(int i = 0; i < 170; ++i)
+        {
+            for(World* world : { &step, &item, &plain })
+            {
+                world->enemies[0].position = target;
+                world->player.half_hearts = 6;
+                run(*world, 1, "b");
+            }
+            for(int j = 0; j < max_shots; ++j)
+            {
+                const Shot& shot = step.shots[j];
+                CHECK(shot.alive == item.shots[j].alive);
+                CHECK(shot.position.x == item.shots[j].position.x && shot.position.y == item.shots[j].position.y);
+                differs |= shot.alive != plain.shots[j].alive || shot.position.y != plain.shots[j].position.y;
+            }
+        }
+        CHECK(differs);
+    }
+}
+
+static void test_the_fan_of_a_step_does_not_slow_the_fire()
+{
+    World world = enchanted(Step::fans);
+    CHECK(world.stats.fire_interval == base.fire_interval * 4 / 3);
+    run(world, 1, "b");
+    CHECK(alive(world.shots) == 3);
+    CHECK(world.shots[0].velocity.y != world.shots[1].velocity.y || world.shots[0].velocity.x != world.shots[1].velocity.x);
+}
+
+static void test_a_step_burns_or_poisons_whom_the_shots_hit()
+{
+    for(const bool burns : { true, false })
+    {
+        World world = enchanted(burns ? Step::ignites : Step::poisons);
+        world.player.facing = Side::right;
+        put_zombie(world, { world.player.position.x + 40 * unit, world.player.position.y }).hit_points = 1000;
+        CHECK(run_until(world, 60, "b", [&]{ return world.enemies[0].hit_points < 1000; }));
+        CHECK((world.enemies[0].burning.left > 0) == burns);
+        CHECK((world.enemies[0].poisoned.left > 0) == ! burns);
+
+        World boss = enchanted(burns ? Step::ignites : Step::poisons);
+        boss.player.facing = Side::right;
+        boss.boss.state = BossState::fighting;
+        boss.boss.position = { boss.player.position.x + 60 * unit, boss.player.position.y };
+        boss.boss.hit_points = 1000;
+        boss.boss.clock = 1000;
+        CHECK(run_until(boss, 60, "b", [&]{ return boss.boss.hit_points < 1000; }));
+        CHECK((boss.boss.burning.left > 0) == burns);
+        CHECK((boss.boss.poisoned.left > 0) == ! burns);
+    }
+}
+
+static void test_a_shot_keeps_the_effect_it_was_fired_with()
+{
+    for(const Step fired : { Step::ignites, Step::pierces })
+    {
+        World world = enchanted(fired);
+        run(world, 1, "b");
+        for(Step& each : world.belladonna.order) each = Step::poisons;
+        put_zombie(world, { world.player.position.x + 40 * unit, world.player.position.y }).hit_points = 1000;
+        CHECK(run_until(world, 60, "", [&]{ return world.enemies[0].hit_points < 1000; }));
+        CHECK((world.enemies[0].burning.left > 0) == (fired == Step::ignites) && ! world.enemies[0].poisoned.left);
+        CHECK(world.shots[0].alive == (fired == Step::pierces));
+    }
+}
+
+static void test_the_sword_and_the_drops_of_a_bag_have_no_effect()
+{
+    World sword = enchanted(Step::ignites);
+    sword.staffs_owned = 0;
+    sword.recharge = 1000;
+    put_zombie(sword, { sword.player.position.x + 20 * unit, sword.player.position.y }).hit_points = 1000;
+    run(sword, 2, "b");
+    CHECK(sword.enemies[0].hit_points < 1000 && ! sword.enemies[0].burning.left);
+
+    World bag = enchanted(Step::ignites, bit(Item::plague_bag));
+    run(bag, 1, "b");
+    for(Shot& shot : bag.shots) shot = Shot();
+    CHECK(run_until(bag, 100, "", [&]{ return bag.bag.bursts; }));
+    CHECK(drops_of(bag) == glob_drops);
+    for(const Shot& shot : bag.shots) CHECK(shot.effect == Step::none);
+}
+
+static void test_the_turn_of_an_item_the_player_has_adds_nothing()
+{
+    World world = enchanted(Step::fans, bit(Item::snake));
+    run(world, 1, "b");
+    CHECK(alive(world.shots) == 3);
+}
+
+static void test_the_circle_goes_as_its_turn_ends()
+{
+    World world = enchanted(Step::circles);
+    run(world, 100, "b");
+    CHECK(world.shots[0].alive && world.shots[0].circles);
+    for(Step& each : world.belladonna.order) each = Step::waves;
+    run(world, 2, "b");
+    for(const Shot& shot : world.shots) CHECK(! shot.alive || ! shot.circles);
+}
+
+static void test_the_staffs_shots_have_the_effect_too()
+{
+    World world = enchanted(Step::poisons);
+    world.staffs[0] = { true, at(200, 90), staff_half_hearts, 0, 0, 0 };
+    put_zombie(world, at(250, 140)).hit_points = 1000;
+    CHECK(run_until(world, 200, "", [&]{ return world.shots[0].alive; }));
+    CHECK(world.shots[0].poisons);
+}
+
+static void test_a_new_run_starts_without_the_belladonna()
+{
+    World world = holding(bit(Item::belladonna));
+    run(world, 10);
+    CHECK(world.step_of_shots() != Step::none);
+    world.start(1);
+    CHECK(world.step_of_shots() == Step::none);
+}
+
 int main()
 {
     test_the_depths_hold_the_originals_rooms();
@@ -2693,5 +2896,18 @@ int main()
     test_the_bag_poisons_the_boss();
     test_a_bag_at_a_wall_bursts_into_the_room();
     test_a_bag_does_not_follow_into_the_next_room();
+    test_the_belladonna_lowers_damage_and_fire_rate();
+    test_the_effects_take_turns_in_a_shuffled_order();
+    test_no_effect_comes_twice_in_a_row();
+    test_the_ending_shows_no_effect();
+    test_a_step_makes_shots_fly_as_its_item_does();
+    test_the_fan_of_a_step_does_not_slow_the_fire();
+    test_a_step_burns_or_poisons_whom_the_shots_hit();
+    test_a_shot_keeps_the_effect_it_was_fired_with();
+    test_the_sword_and_the_drops_of_a_bag_have_no_effect();
+    test_the_turn_of_an_item_the_player_has_adds_nothing();
+    test_the_circle_goes_as_its_turn_ends();
+    test_the_staffs_shots_have_the_effect_too();
+    test_a_new_run_starts_without_the_belladonna();
     return report();
 }

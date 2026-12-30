@@ -59,6 +59,7 @@ namespace
         { 0, 0, 0, 0, 1 },
         { 0, 0, 0, 0, 1 },
         {},
+        {},
     };
 }
 
@@ -84,10 +85,11 @@ Stats stats_of(Items items, const Books& books, bool hurries)
     sum.rate = std::min(sum.rate + books.rate, most_rate);
 
     const bool fans = items & bit(Item::snake);
+    const bool enchanted = items & bit(Item::belladonna);
     return {
         256 * sum.speed / 100,
-        items & bit(Item::needle) ? sum.damage * 3 / 2 : sum.damage,
-        120 / sum.rate * (fans ? 2 : 1) * (items & bit(Item::wine_barrel) ? 4 : 1),
+        (items & bit(Item::needle) ? sum.damage * 3 / 2 : sum.damage) * (enchanted ? 65 : 100) / 100,
+        120 / sum.rate * (fans ? 2 : 1) * (items & bit(Item::wine_barrel) ? 4 : 1) * (enchanted ? 4 : 3) / 3,
         256 * sum.range,
         2 * sum.hearts,
         fans,

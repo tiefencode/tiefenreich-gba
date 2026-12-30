@@ -118,6 +118,7 @@
 #include "bn_sprite_items_item_rotten_egg.h"
 #include "bn_sprite_items_item_ham.h"
 #include "bn_sprite_items_item_plague_bag.h"
+#include "bn_sprite_items_item_belladonna.h"
 #include "bn_sprite_items_plague_bag.h"
 #include "bn_sprite_items_lantern_mask.h"
 #include "bn_sprite_items_item_wine_barrel.h"
@@ -381,6 +382,8 @@ namespace
           { "Vergiftungen dauern kürzer", "Poison wears off sooner" } },
         { bn::sprite_items::item_plague_bag, { "Pestsack", "Plague Sack" },
           { "Wirft Säcke, die vergiften", "Throws sacks that poison" } },
+        { bn::sprite_items::item_belladonna, { "Tollkirsche", "Deadly Nightshade" },
+          { "Schüsse wechseln ihre Wirkung", "Shots keep changing their effect" } },
         { bn::sprite_items::item_speed_book, { "Zauberbuch: Kunst des Laufens", "Spellbook: The Art of Running" },
           { "R: Etwas schneller", "R: A bit faster" } },
         { bn::sprite_items::item_range_book, { "Zauberbuch: Auf Distanz schießen", "Spellbook: Shooting from Afar" },
@@ -1981,9 +1984,9 @@ void View::_draw_shots(const game::World& world)
         {
             stage.shots[i].set_position(screen(shot.position, game::orb_height + shot.lift) - view);
             stage.shots[i].set_z_order(shot_order(shot.position, 6));
-            stage.shots[i].set_blending_enabled(world.stats.pierces);
+            stage.shots[i].set_blending_enabled(world.stats.pierces || shot.effect == game::Step::pierces);
 
-            const int look = shot.barrel ? 2 : shot.harder ? 1 : shot.poisons ? 4 : world.stats.ignites ? 3 : 0;
+            const int look = shot.barrel ? 2 : shot.harder ? 1 : shot.poisons ? 4 : world.stats.ignites || shot.effect == game::Step::ignites ? 3 : 0;
 
             if(look != stage.shot_looks[i])
             {

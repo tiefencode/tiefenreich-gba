@@ -11,8 +11,8 @@ their bosses, played in one go. Built in stages, each playable on its own.
 - **Stage 4** (approved 2026-12-26): the other three floors, each with its mood
   and boss, built in four steps, below.
 - **Stage 5** (approved 2026-12-29): burning and poison with their items, built
-  in three steps, below.
-- **Later, in no stage yet:** Belladonna, coins and shop, hell and water
+  in five steps, below.
+- **Later, in no stage yet:** coins and shop, hell and water
   temple. The well gets the light of the original's
   lantern, its cone of light without setting anything on fire.
 - **Dropped for now (2026-12-26):** items charged by staffs or crystals, as they
@@ -867,7 +867,7 @@ green (STATUS-7).
 ## Stage 5
 
 Burning, poison and slowing, with the items and enemies that cause them. Earlier stages stay valid
-unless a line here changes them. Built in four steps, each playable and
+unless a line here changes them. Built in five steps, each playable and
 accepted on its own:
 
 - **5a, burning:** burning on enemies and bosses, Glutkäfer, Kruzefix.
@@ -875,6 +875,7 @@ accepted on its own:
   Schinken.
 - **5c, lantern and bag:** Höllenlaterne, Pestsack.
 - **5d, slowing:** black enemies, the boss spider's web.
+- **5e, Tollkirsche** (approved 2026-12-30).
 
 Left out on purpose: stunning, status icons, sparks, bubbles and any
 other effect beside the colour.
@@ -900,8 +901,9 @@ other effect beside the colour.
   or adds a heart ends the poison, as in the original, but not the burning.
 - **STATUS-6** Staffs shall be neither poisoned nor burnt.
 - **STATUS-7** Every shot that poisons shall be green, and no other: the drops of
-  the player's and the rat's bags, the spit of both spiders and the shots of a green
-  mage and the bone of a green bone thrower. Nothing else of a boss poisons.
+  the player's and the rat's bags, the spit of both spiders, the shots of a green
+  mage, the bone of a green bone thrower and the shots of BELLA-3, where barrels and
+  chestnuts keep their look. Nothing else of a boss poisons.
 - **STATUS-8** The shots of the troll's ring and burst shall set the player on
   fire and be orange, and so shall those of every cauldron. The shots of its bones shall
   be white and not burn.
@@ -962,6 +964,23 @@ other effect beside the colour.
 - **BLACK-4** The shots of black enemies that slow, but for the bone (ENEMY-16), shall be dark with a light rim. The
   original's have no rim and hardly show on the small dark picture.
 
+### 5e: Tollkirsche
+
+- **BELLA-1** WHILE the player has the Tollkirsche, the shots of the player and the
+  standing staffs shall have one more effect, another one every 3 s, in an order
+  shuffled anew once each has had its turn, none twice in a row. The ending shows none.
+- **BELLA-2** Six effects are those of the Dreizüngige Schlange, without its slower
+  fire, the Hüpfball, the Geisterpfeil, the Welliger Aal, the Dartscheibe and the
+  Wespennest. One whose item the player has adds nothing.
+- **BELLA-3** With the other two the shots shall set enemies and bosses on fire and be
+  orange, or poison them for 3 s and be green, also with the Glutkäfer. They burn as
+  long as with the Glutkäfer, in the original half as long. The sword
+  does neither.
+- **BELLA-4** A shot shall keep the effect it was fired with; only a circle is let go
+  as its turn ends. The drops of the Pestsack have none.
+- Left out of the original's: fireworks, bubbles, stunning, slowing and fear, the
+  wavering figure and the longer burning and poison of the player.
+
 ### Stage 5 values
 
 | Item | Effect | Source |
@@ -970,6 +989,7 @@ other effect beside the colour.
 | Kruzefix | one-use item: every enemy in the room and the boss burn | original, there charged by crystals |
 | Höllenlaterne | a circle of light around the player burns whoever stands in it; see LANTERN | original, there a cone |
 | Pestsack | the player throws bags that poison; see BAG | original, simplified |
+| Tollkirsche | damage x 0.65 and fire rate x 0.75, with all other items and books; the effect of the shots changes, see BELLA | original, simplified |
 | Faules Ei | one more heart; poisons the player once; whoever touches the player is poisoned | original |
 | Magischer Schinken | one more heart; poison on the player lasts half as long | original |
 

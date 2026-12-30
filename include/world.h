@@ -97,6 +97,7 @@ constexpr int bag_interval = 600;                 // between two plague bags of 
 constexpr int bag_damage = 14;                     // also of each drop
 constexpr int bag_half = 6;
 constexpr int bag_poison_frames = 180;
+constexpr int belladonna_frames = 180;             // of each turn
 constexpr int lantern_radius = 44;                 // px of its circle around the player
 constexpr int lantern_linger = 30;                 // frames of burning outside it
 constexpr int knockback_frames = 3;
@@ -329,11 +330,20 @@ struct Shot
     bool hit_boss;
     int pressed;                                   // frames it stays flat after a bounce
     bool pressed_upright;                          // by a wall beside it, not above or below
-    bool poisons;                                  // a drop of a plague bag
+    bool poisons;                                  // a drop of a plague bag or fired in the Tollkirsche's turn
     bool barrel;
     bool circles;                                  // around the player
     int angle;                                     // where in the circle, before its turning
     int target;                                    // whom it seeks: an enemy, max_enemies for the boss, -1 for none
+    Step effect;                                   // the Tollkirsche's as it was fired
+};
+
+// The Tollkirsche's turns
+struct Belladonna
+{
+    Step order[step_count] = { Step::fans, Step::bounces, Step::pierces, Step::waves, Step::seeks, Step::circles, Step::ignites, Step::poisons };
+    int at = step_count;                           // in the order, which is shuffled as it has ended
+    int left = 0;                                  // frames of this turn
 };
 
 // Thrown by the player with the plague sack
@@ -521,6 +531,7 @@ public:
     // For the map: whether a room shows and whether something was left in it
     [[nodiscard]] Vec orbiting() const;            // where the eye is seen on its round, its height taken off
     [[nodiscard]] bool on_map(int room) const;
+    [[nodiscard]] Step step_of_shots() const;      // the Tollkirsche's now
     [[nodiscard]] bool has_loot(int room) const;
 
     Player player;
@@ -552,6 +563,7 @@ public:
     Shot shots[max_shots];
     EnemyShot enemy_shots[max_enemy_shots];
     Bag bag;
+    Belladonna belladonna;
     Shards shards[max_shards] = {};
     int circle_radius = circle_start * unit;     // of the shots around the player, in 1/256 px
     int circle_turn = 0;                           // in 1/256 of the units of an angle
@@ -631,6 +643,7 @@ private:
     void _set_staff();
     void _throw_bag(const Vec& velocity);
     void _step_bag();
+    void _step_belladonna();
     GAME_FAST void _step_shots();
     void _step_circle();
     void _seek(Shot& shot, int index);

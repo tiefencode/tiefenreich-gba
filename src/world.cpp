@@ -613,6 +613,7 @@ void World::start(unsigned seed)
     juice_rooms = 0;
     regrowth = 0;
     bag = Bag();
+    belladonna = Belladonna();
     orbit = 0;
     eye_flies = false;
     eye = Friend();
@@ -990,6 +991,11 @@ int World::staffs_held() const
 bool World::armed() const
 {
     return staffs_owned && staffs_held() == staffs_owned;
+}
+
+Step World::step_of_shots() const
+{
+    return belladonna.at < step_count && ! finished ? belladonna.order[belladonna.at] : Step::none;
 }
 
 bool World::on_map(int index) const
@@ -1453,6 +1459,8 @@ Vec World::_around_corner(int x, int y, const Vec& size) const
 
 void World::_step_player(const Input& input)
 {
+    _step_belladonna();
+
     const bool armed = this->armed();
     const bool shooting = input.shoot;
 
@@ -1527,11 +1535,12 @@ void World::_step_player(const Input& input)
     if(shooting && armed && player.since_shot >= stats.fire_interval)
     {
         const Vec direction = outwards(player.facing);
-        int circling = stats.circles ? 0 : -1;
+        const bool circles = stats.circles || step_of_shots() == Step::circles;
+        int circling = circles ? 0 : -1;
 
         for(const Shot& shot : shots)
         {
-            circling += stats.circles && shot.alive && shot.circles;
+            circling += circles && shot.alive && shot.circles;
         }
 
         if(circling < max_circling)
@@ -1669,7 +1678,9 @@ bool World::_nearest_enemy(const Vec& from, Vec& position) const
 void World::_shoot(const Vec& from, const Vec& velocity, int lift, int circling)
 {
     const bool circles = circling >= 0;
-    int left = stats.fans ? 3 : 1;
+    const Step effect = step_of_shots();
+    const bool fans = stats.fans || effect == Step::fans;
+    int left = fans ? 3 : 1;
     events |= event_shot;
 
     for(Shot& shot : shots)
@@ -1687,16 +1698,45 @@ void World::_shoot(const Vec& from, const Vec& velocity, int lift, int circling)
             shot = Shot();
             shot.alive = true;
             shot.position = from;
-            shot.velocity = stats.fans ? turned(velocity, (left - 1) * fan_angle) : velocity;
+            shot.velocity = fans ? turned(velocity, (left - 1) * fan_angle) : velocity;
             shot.lift = lift;
             shot.damage = (harder ? harder_factor : 1) * (stats.barrels ? barrel_damage : 1) * stats.damage;
             shot.harder = harder;
             shot.barrel = stats.barrels && ! harder;
+            shot.effect = effect;
+            shot.poisons = effect == Step::poisons;
             shot.target = -1;
             shot.circles = circles;
             // Up is three quarters of a turn, and the others follow
-            shot.angle = (int(player.facing) + 3) % 4 * (full_turn / 4) + (stats.fans ? (left - 1) * fan_angle : 0) -
+            shot.angle = (int(player.facing) + 3) % 4 * (full_turn / 4) + (fans ? (left - 1) * fan_angle : 0) -
                     circle_turn / unit;
+        }
+    }
+}
+
+// Moves on to the next effect, or shuffles them once each has had its turn
+void World::_step_belladonna()
+{
+    if(! (items & bit(Item::belladonna)) || --belladonna.left > 0)
+    {
+        return;
+    }
+
+    belladonna.left = belladonna_frames;
+
+    if(++belladonna.at >= step_count)
+    {
+        belladonna.at = 0;
+        const Step last = belladonna.order[step_count - 1];
+
+        for(int i = step_count - 1; i; --i)
+        {
+            std::swap(belladonna.order[i], belladonna.order[_random.draw(i + 1)]);
+        }
+
+        if(belladonna.order[0] == last)
+        {
+            std::swap(belladonna.order[0], belladonna.order[1 + _random.draw(step_count - 1)]);
         }
     }
 }
@@ -1810,7 +1850,7 @@ void World::_step_circle()
     circle_turn = (circle_turn + full_turn * 1000 / share * unit / stats.fire_interval) % (full_turn * unit);
     const int radius = (circle_start + circle_step * (count - 1)) * unit;
     circle_radius += limited(radius - circle_radius, -circle_growth, circle_growth);
-    const bool held = player.shooting && armed() && stats.circles;
+    const bool held = player.shooting && armed() && (stats.circles || step_of_shots() == Step::circles);
 
     for(Shot& shot : shots)
     {
@@ -1920,7 +1960,7 @@ void World::_step_shots()
             continue;
         }
 
-        if(stats.seeks)
+        if(stats.seeks || shot.effect == Step::seeks)
         {
             _seek(shot, index);
         }
@@ -1928,7 +1968,7 @@ void World::_step_shots()
         Vec step = shot.velocity;
         int ahead = shot_speed;
 
-        if(stats.waves)
+        if(stats.waves || shot.effect == Step::waves)
         {
             const int phase = shot.travelled * (full_turn / wave_length) / unit;
             ahead = shot_speed * paces.values[(phase + 30) / 32 % 32] / unit;
@@ -1942,7 +1982,7 @@ void World::_step_shots()
 
         Vec moved = { shot.position.x + step.x, shot.position.y + step.y };
 
-        if(stats.bounces && _stops_shot(moved))
+        if((stats.bounces || shot.effect == Step::bounces) && _stops_shot(moved))
         {
             const bool across = _stops_shot({ moved.x, shot.position.y });
             const bool along = _stops_shot({ shot.position.x, moved.y });
@@ -1992,6 +2032,8 @@ void World::_strike(Shot& shot)
     // Half as large again for each, as in the original
     const int half = shot_half * (shot.harder ? 3 : 2) * (stats.swells ? 3 : 2) * (shot.barrel ? 3 : 2) / 8;
     const Rect orb = orb_at(shot.position, half);
+    const bool pierces = stats.pierces || shot.effect == Step::pierces;
+    const bool ignites = stats.ignites || shot.effect == Step::ignites;
 
     for(int i = 0; i < max_enemies && shot.alive; ++i)
     {
@@ -2001,10 +2043,10 @@ void World::_strike(Shot& shot)
             events |= event_impact;
             _hurt_enemy(enemies[i], { shot.velocity.x * knockback_speed / shot_speed,
                                       shot.velocity.y * knockback_speed / shot_speed }, shot.damage);
-            ignite(enemies[i].burning, stats.ignites);
+            ignite(enemies[i].burning, ignites);
             inflict(enemies[i].poisoned, shot.poisons, bag_poison_frames);
 
-            if(! stats.pierces)
+            if(! pierces)
             {
                 _end(shot);
             }
@@ -2016,10 +2058,10 @@ void World::_strike(Shot& shot)
         shot.hit_boss = true;
         events |= event_impact;
         _hurt_boss(shot.damage);
-        ignite(boss.burning, stats.ignites);
+        ignite(boss.burning, ignites);
         inflict(boss.poisoned, shot.poisons, bag_poison_frames);
 
-        if(! stats.pierces)
+        if(! pierces)
         {
             _end(shot);
         }
@@ -3336,7 +3378,7 @@ bool World::_sets_off(const EnemyShot& pile)
         if(! hit && shot.alive && overlaps(orb_at(shot.position), bones))
         {
             hit = true;
-            shot.alive = stats.pierces;
+            shot.alive = stats.pierces || shot.effect == Step::pierces;
         }
     }
 
