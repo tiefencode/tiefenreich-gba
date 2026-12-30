@@ -690,6 +690,8 @@ View::Stage::Stage(const bn::camera_ptr& camera) :
         staffs.push_back(placed(bn::sprite_items::staff, camera));
         masks.push_back(placed(bn::sprite_items::staff_mask, camera));
         masks.back().set_window_enabled(true);
+        rings.push_back(shadow(bn::sprite_items::staff_mask, camera));
+        rings.back().set_z_order(door_order + 1);
         crystals.push_back(fixed_icon(bn::sprite_items::crystal, -110 + i * 13, -56));
     }
 
@@ -2152,6 +2154,20 @@ void View::_draw_circles(const game::World& world)
         {
             mask.set_position(screen(staff.position));
             show_frame(mask, bn::sprite_items::staff_mask, (_clock / 6) % 8);
+        }
+
+        // The masks only keep the lantern's dark away, so sprites give the colour
+        bn::sprite_ptr& ring = _stage->rings[i];
+        ring.set_visible(visible && darkens);
+
+        if(visible && darkens)
+        {
+            ring.set_position(mask.position());
+
+            if(ring.tiles() != mask.tiles())
+            {
+                ring.set_tiles(mask.tiles());
+            }
         }
     }
 
