@@ -1010,7 +1010,7 @@ void View::_make_ending(const game::World& world)
 
     for(int i = 0; i < game::max_shots; ++i)
     {
-        _figure.push_back((world.stats.barrels ? bn::sprite_items::wine_barrel : bn::sprite_items::shot).create_sprite(0, 0));
+        _figure.push_back(bn::sprite_items::shot.create_sprite(0, 0));
     }
 
     for(bn::sprite_ptr& sprite : _figure)
@@ -1035,9 +1035,13 @@ void View::_draw_ending(const game::Game& game)
 
         if(shot.alive)
         {
-            if(! shot.barrel)
+            if(shot.barrel || shot.harder)
             {
-                show_frame(sprite, bn::sprite_items::shot, world.stats.ignites);
+                sprite.set_item(shot.barrel ? bn::sprite_items::wine_barrel : bn::sprite_items::chestnut);
+            }
+            else
+            {
+                sprite.set_item(bn::sprite_items::shot, world.stats.ignites);
             }
 
             sprite.set_position((screen(shot.position, game::orb_height + shot.lift) - screen(world.player.position)) * 2 +
