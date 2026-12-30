@@ -1076,6 +1076,34 @@ static void test_a_bone_turns_back_to_whoever_is_behind_it_and_ends_after_four_s
     CHECK(! away.enemy_shots[0].alive);
 }
 
+static void test_a_bone_flies_on_through_whoever_cannot_be_hurt()
+{
+    World world = with_a_bone();
+    EnemyShot& bone = world.enemy_shots[0];
+    bone.position = at(200, 90);
+    bone.velocity = { bone_speed, 0 };
+    world.player.position = { bone.position.x + 5, bone.position.y };
+    for(int i = 0; i < 40; ++i)
+    {
+        world.player.invulnerable = 10;
+        world.step(Input());
+        CHECK(std::abs(std::hypot(bone.velocity.x, bone.velocity.y) - bone_speed) < 4);
+    }
+}
+
+static void test_a_thrower_throws_at_a_nearer_staff()
+{
+    World world = arena();
+    world.player.position = at(280, 90);
+    world.staffs[0] = { true, at(60, 150), staff_half_hearts, 0, -100000, 0 };
+    put_enemy(world, EnemyKind::thrower, at(60, 60)).reload = 1;
+    world.step(Input());
+    CHECK(alive(world.enemy_shots) == 1);
+    // To either side of straight down
+    CHECK(world.enemy_shots[0].velocity.y > bone_speed / 3);
+    CHECK(run_until(world, bone_frames, "", [&]{ return world.staffs[0].half_hearts < staff_half_hearts; }));
+}
+
 static void test_a_thrower_throws_again_a_second_after_its_bone_is_gone()
 {
     World world = with_a_bone();
@@ -1150,6 +1178,7 @@ static void test_skeletons_spiders_and_alchemists_have_their_own_voice()
     struct { EnemyKind kind; Event idle, hurt, dies; } voices[] = {
         { EnemyKind::warrior, event_skeleton_idle, event_skeleton_hurt, event_skeleton_dies },
         { EnemyKind::mage, event_skeleton_idle, event_skeleton_hurt, event_skeleton_dies },
+        { EnemyKind::thrower, event_skeleton_idle, event_skeleton_hurt, event_skeleton_dies },
         { EnemyKind::spider, event_spider_idle, event_spider_hurt, event_spider_dies },
         { EnemyKind::alchemist, event_alchemist_idle, event_alchemist_hurt, event_alchemist_dies } };
     for(const auto& voice : voices)
@@ -2209,6 +2238,8 @@ int main()
     test_a_thrower_throws_a_bone_to_one_side();
     test_a_bone_curves_into_whoever_stands_still();
     test_a_bone_turns_back_to_whoever_is_behind_it_and_ends_after_four_seconds();
+    test_a_bone_flies_on_through_whoever_cannot_be_hurt();
+    test_a_thrower_throws_at_a_nearer_staff();
     test_a_thrower_throws_again_a_second_after_its_bone_is_gone();
     test_only_high_obstacles_stop_enemy_shots();
     test_the_one_after_a_blue_mage_does_not_shoot_at_once();

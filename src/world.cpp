@@ -534,6 +534,12 @@ namespace
         const int ahead = way.x * velocity.x + way.y * velocity.y;
         const int aside = way.y * velocity.x - way.x * velocity.y;
 
+        // Right on whoever cannot be hurt just now it flies on
+        if(! way.x && ! way.y)
+        {
+            return velocity;
+        }
+
         if(absolute(aside) <= ahead / slope)
         {
             return towards(position, goal, speed);

@@ -463,7 +463,8 @@ The rules are the original's. They extend the rules for the staff in stage 1.
   player or the nearer staff, the next one only after its last one is gone.
 - **ENEMY-15** The bone shall leave to the left or right of its target by chance, spin and
   turn towards the player or the nearer staff as it flies. It is slower than the player, who
-  can walk away from it, and ends when its time is over. The original's breaks into splinters.
+  can walk away from it, and ends when its time is over. It hits like any other
+  shot of an enemy, a little smaller than the original's, which also breaks into splinters.
 - **ENEMY-16** The bone shall keep the colour of bone, also a black one's (it slows), as a dark
   one would hardly show. Only a green one's is green, as it poisons (STATUS-7).
 
