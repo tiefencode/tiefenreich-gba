@@ -641,9 +641,10 @@ items charged by staffs.
 - **WELL-1** WHEN a run starts from the title or the story, the player shall
   stand in the well, a round room without enemies, with the sword and a splash.
   After a death the new run starts in room 01, as SCREEN-3 says.
-- **WELL-8** WHEN a run starts in the well, the screen shall stay black for 2 s,
-  the player standing still, then a circle around the player shall grow
-  from nothing over the whole screen, black outside it.
+- **WELL-8** WHEN a run starts in the well, a circle around the player shall grow
+  from nothing over the whole screen, black outside it. After the story, unless
+  it was skipped, the screen shall first stay black for 2 s, the player
+  standing still.
 - **WELL-2** The player shall walk only on the well's round floor and its
   stairs.
 - **WELL-3** WHEN the player goes up the stairs through the door, room 01 shall
@@ -707,7 +708,7 @@ Madness, which the port does not have.
 |---|---|---|
 | Title before the story, one picture, the fall | 8 s, 5 s, 7 s | original |
 | Well: middle and radius of its floor | (160, 90), 62 px | original |
-| Well: black, growing circle | 2 s, 1.5 s | new |
+| Well: black after the story, growing circle | 2 s, 1.5 s | new |
 | Well: height of its water on the walls, on the player | 9 px, 6 px | original, about |
 | Spell books: speed, range, damage, fire rate | 10 %, 20 px, 0.75, half a shot per s | original |
 | Limits for speed, fire rate | twice, 6 shots per s | original |

@@ -150,7 +150,7 @@ constexpr int leap_height = 200;                   // out of sight
 constexpr int leap_speed = 213;                    // of the shadow
 
 constexpr int fade_frames = 10;
-constexpr int well_dark_frames = 2 * 60;          // black as a run starts there
+constexpr int well_dark_frames = 2 * 60;          // black after the story
 constexpr int well_open_frames = 90;               // the circle grows over the whole screen
 constexpr int climb_slowness = 3;                  // the fade between floors, against that between rooms
 constexpr int title_idle_frames = 8 * 60;
@@ -471,7 +471,7 @@ public:
     void start(unsigned seed);
 
     // A run that begins in the well; the floor is laid out when the player leaves it
-    void start_in_well(unsigned seed);
+    void start_in_well(unsigned seed, bool after_story = false);
 
     void step(const Input& input);
 

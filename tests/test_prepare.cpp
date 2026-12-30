@@ -707,7 +707,7 @@ static void test_a_reset_first_room_puts_the_player_into_its_middle()
     run(game, 1, "s");
     const Vec first = game.world.player.position;
     const Floor floor = game.world.floor;
-    run(game, well_dark_frames + 30, "d");
+    run(game, 30, "d");
     CHECK(game.world.player.position.y != first.y);
     for(int i = 0; i < 2; ++i)
     {
@@ -729,7 +729,7 @@ static void test_the_debug_menu_leads_to_the_boss()
         game = Game();
         run(game, 1, "s");
         if(! well) game.world.start(3);
-        run(game, well_dark_frames + fade_frames);
+        run(game, fade_frames);
         CHECK(game.world.in_well == well);
         choose(game, choice_debug, 0);
         const World& world = game.world;
@@ -752,7 +752,7 @@ static void test_the_debug_menu_kills_all_enemies()
 {
     static Game game;
     run(game, 1, "s");
-    run(game, well_dark_frames + fade_frames);
+    run(game, fade_frames);
     // The well has none and is not cleared by it
     choose(game, choice_debug, 1);
     CHECK(game.world.in_well && ! game.world.floor.rooms[start_room].cleared);
@@ -785,7 +785,7 @@ static void test_the_debug_menu_makes_invincible()
 {
     static Game game;
     run(game, 1, "s");
-    run(game, well_dark_frames + fade_frames);
+    run(game, fade_frames);
     for(bool on : { true, false })
     {
         run(game, 1);
@@ -808,7 +808,7 @@ static void test_the_debug_menu_leads_to_every_floor()
 {
     static Game game;
     run(game, 1, "s");
-    run(game, well_dark_frames + fade_frames);
+    run(game, fade_frames);
     World& world = game.world;
     // Often enough to run out of items if those left behind counted as found
     for(int i = 0; i < 20 * level_count; ++i)
@@ -861,7 +861,7 @@ static void test_the_debug_menu_lays_down_every_item()
 {
     static Game game;
     run(game, 1, "s");
-    run(game, well_dark_frames + fade_frames);
+    run(game, fade_frames);
     World& world = game.world;
     // Not in the well
     open_items(game);
@@ -935,7 +935,7 @@ static void test_the_debug_menu_leads_back_to_the_pause()
 {
     static Game game;
     run(game, 1, "s");
-    run(game, well_dark_frames + fade_frames);
+    run(game, fade_frames);
     // The pause goes round past its entry
     choose(game, choice_debug + 1);
     CHECK(game.world.in_well);
