@@ -195,6 +195,7 @@
 #include "bn_sprite_items_wall_niche.h"
 #include "bn_sprite_items_warrior.h"
 #include "bn_sprite_items_zombie.h"
+#include "bn_sprite_palette_items_enemy_black.h"
 #include "bn_sprite_palette_items_enemy_blue.h"
 #include "bn_sprite_palette_items_enemy_green.h"
 #include "bn_sprite_palette_items_enemy_red.h"
@@ -559,6 +560,8 @@ namespace
             return bn::sprite_palette_items::enemy_blue;
         case game::EnemyColour::green:
             return bn::sprite_palette_items::enemy_green;
+        case game::EnemyColour::black:
+            return bn::sprite_palette_items::enemy_black;
         default:
             return enemy.flash ? white_palette : item_of(enemy.kind, false).palette_item();
         }
@@ -1368,6 +1371,8 @@ void View::_draw_room(const game::World& world)
         stage.flying[4].set_item(bn::sprite_items::cauldron, boss_here);
         stage.flying[5].set_item(bn::sprite_items::cauldron_piece, 0);
         stage.flying[6].set_item(bn::sprite_items::cauldron_piece, 1);
+        // The boss spider's stay white
+        stage.flying[7].set_item(bn::sprite_items::enemy_shot, boss_here ? shot_frame(world) : 6);
 
         for(int i = 0; i < game::max_enemy_shots; ++i)
         {
@@ -2051,8 +2056,8 @@ void View::_draw_shots(const game::World& world)
         }
 
         const bool bone = world.boss.kind == game::BossKind::troll && ! shot.burns;
-        const int thrown = shot.warded ? 7 : shot.cauldron ? (shot.glob ? 4 : 5 + i % 2) :
-                           shot.falls ? 2 : shot.glob ? 1 : shot.poisons || bone ? 3 : 0;
+        const int thrown = shot.warded ? 8 : shot.cauldron ? (shot.glob ? 4 : 5 + i % 2) :
+                           shot.falls ? 2 : shot.glob ? 1 : shot.slows ? 7 : shot.poisons || bone ? 3 : 0;
 
         if(thrown != stage.thrown[i])
         {
@@ -2068,7 +2073,7 @@ void View::_draw_shots(const game::World& world)
                 take_look(sprite, stage.flying[thrown]);
             }
 
-            if(thrown >= 4 && ! shot.warded)
+            if(shot.cauldron && ! shot.warded)
             {
                 sprite.set_affine_mat(stage.turning);
             }

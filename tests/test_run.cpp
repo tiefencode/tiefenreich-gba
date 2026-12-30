@@ -2160,6 +2160,116 @@ static void test_a_green_mages_shot_poisons()
     }
 }
 
+// --- slowing
+
+static void test_a_black_enemy_slows_by_touch_and_by_a_mages_shot()
+{
+    for(EnemyColour colour : { EnemyColour::none, EnemyColour::black })
+    {
+        World world = beside(colour);
+        run(world, 1);
+        CHECK(world.player.half_hearts == 99);
+        CHECK((world.player.slowed > 0) == (colour == EnemyColour::black));
+
+        World shot = arena();
+        put_enemy(shot, EnemyKind::mage, at(160, 90), colour);
+        CHECK(run_until(shot, 200, "", [&]{ return shot.player.half_hearts < player_half_hearts; }));
+        CHECK((shot.player.slowed > 0) == (colour == EnemyColour::black));
+    }
+}
+
+static void test_a_slowed_player_walks_slower_for_two_seconds_but_shoots_as_fast()
+{
+    for(const char* keys : { "r", "rd" })
+    {
+        World plain = arena();
+        World slowed = arena();
+        plain.player.position = slowed.player.position = at(60, 60);
+        slowed.player.slowed = slow_frames;
+        run(plain, 40, keys);
+        run(slowed, 40, keys);
+        const int way = plain.player.position.x - 60 * unit;
+        CHECK(std::abs(slowed.player.position.x - 60 * unit - way * slow_percent / 100) < unit);
+        CHECK(slowed.player.walked < plain.player.walked);
+    }
+
+    World world = arena();
+    world.player.slowed = slow_frames;
+    run(world, slow_frames - 1);
+    CHECK(world.player.slowed);
+    run(world, 1);
+    CHECK(! world.player.slowed);
+
+    World plain = arena();
+    World slowed = arena();
+    slowed.player.slowed = slow_frames;
+    run(plain, 1, "b");
+    run(slowed, 1, "b");
+    run(plain, fire_interval, "b");
+    run(slowed, fire_interval, "b");
+    CHECK(alive(plain.shots) == alive(slowed.shots) && alive(plain.shots) == 2);
+}
+
+static void test_slowing_again_starts_over_and_never_adds_up()
+{
+    World world = beside(EnemyColour::black);
+    world.player.slowed = slow_frames / 2;
+    run(world, 1);
+    CHECK(world.player.slowed == slow_frames);
+}
+
+static void test_slowing_stays_through_doors_and_healing_and_ends_with_a_death()
+{
+    World world = arena();
+    world.player.slowed = slow_frames;
+    world.enter(0, Side::left);
+    CHECK(world.player.slowed == slow_frames);
+    world.player.half_hearts = 1;
+    lay(world, PickupKind::heart);
+    run(world, 1);
+    CHECK(world.player.half_hearts > 1 && world.player.slowed);
+
+    World dying = with(bit(Item::ferry_coin));
+    dying.player.half_hearts = 1;
+    put_enemy(dying, EnemyKind::zombie, dying.player.position, EnemyColour::black);
+    CHECK(run_until(dying, 2 * death_frames, "", [&]{ return dying.player.dead > 0; }));
+    CHECK(run_until(dying, 2 * death_frames, "", [&]{ return ! dying.player.dead; }));
+    CHECK(! dying.player.slowed);
+}
+
+static void test_a_black_enemy_leaves_a_ring_of_slowing_shots_half_a_second_after_its_death()
+{
+    for(EnemyColour colour : { EnemyColour::none, EnemyColour::black })
+    {
+        World world = arena();
+        world.player.position = at(40, 90);
+        Enemy& enemy = put_enemy(world, EnemyKind::warrior, at(200, 90), colour);
+        enemy.hit_points = burn_damage;
+        enemy.burning = { burn_frames, burn_beat - 1 };
+        run(world, 1);
+        CHECK(enemy.state == EnemyState::dying);
+        // The last of its wave: the doors are open, the ring comes nevertheless
+        CHECK(! world.combat());
+        run(world, dying_frames - 2);
+        CHECK(alive(world.enemy_shots) == 0);
+        run(world, 1);
+        CHECK(alive(world.enemy_shots) == (colour == EnemyColour::black ? black_shots : 0));
+        run(world, 20);
+        Vec sum = {};
+
+        for(const EnemyShot& shot : world.enemy_shots)
+        {
+            if(! shot.alive) continue;
+            CHECK(shot.slows && ! shot.poisons && ! shot.burns && ! shot.glob && shot.damage == 1);
+            sum.x += shot.velocity.x;
+            sum.y += shot.velocity.y;
+        }
+
+        CHECK(std::abs(sum.x) < 16 && std::abs(sum.y) < 16);
+        CHECK(alive(world.enemy_shots) == (colour == EnemyColour::black ? black_shots : 0));
+    }
+}
+
 static World hit_by_fire(int half_hearts)
 {
     World world = arena();
@@ -2501,6 +2611,11 @@ int main()
     test_the_cross_ignites_everybody_in_the_room();
     test_a_green_enemy_poisons_by_touch_and_costs_a_whole_heart_more();
     test_a_green_mages_shot_poisons();
+    test_a_black_enemy_slows_by_touch_and_by_a_mages_shot();
+    test_a_slowed_player_walks_slower_for_two_seconds_but_shoots_as_fast();
+    test_slowing_again_starts_over_and_never_adds_up();
+    test_slowing_stays_through_doors_and_healing_and_ends_with_a_death();
+    test_a_black_enemy_leaves_a_ring_of_slowing_shots_half_a_second_after_its_death();
     test_a_burning_shot_costs_another_half_heart_a_beat_later();
     test_the_player_can_die_of_fire_and_wakes_without_it();
     test_a_beat_of_poison_waits_for_the_end_of_the_invulnerability_and_pushes_nobody();

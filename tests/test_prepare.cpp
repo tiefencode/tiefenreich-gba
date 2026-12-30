@@ -246,6 +246,17 @@ static void test_crate_and_barrel_move_at_half_the_players_speed()
     }
 }
 
+static void test_a_slowed_player_pushes_slower()
+{
+    World world = in_room(pushing_layout);
+    remove_enemies(world);
+    world.player.slowed = slow_frames;
+    const int before = world.obstacles[barrel].footprint.x;
+    CHECK(stand_beside(world, barrel, Side::right));
+    run(world, 60, "r");
+    CHECK(std::abs(world.obstacles[barrel].footprint.x - before - 60 * player_speed * slow_percent / 100 / 2 / unit) <= 1);
+}
+
 static void test_everything_movable_has_room_around_it()
 {
     for(int layout = 0; layout < boss_layout; ++layout)
@@ -997,6 +1008,7 @@ int main()
     test_a_locked_door_starts_no_wave_and_takes_no_key_during_it();
     test_a_key_opens_the_item_room_before_the_wave();
     test_crate_and_barrel_move_at_half_the_players_speed();
+    test_a_slowed_player_pushes_slower();
     test_everything_movable_has_room_around_it();
     test_walls_and_obstacles_stop_a_crate_but_nothing_else_does();
     test_fixed_obstacles_do_not_move();

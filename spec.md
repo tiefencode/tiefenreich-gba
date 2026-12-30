@@ -748,7 +748,7 @@ each playable and accepted on its own:
 
 Left out on purpose: the original's bone thrower as a
 regular enemy, trickles and puddles, swinging cages, the rat's cheese and
-scratch, the spider's thread, slowing, eggs that can be shot, coloured bosses,
+scratch, the spider's thread, eggs that can be shot, coloured bosses,
 the blocked door on arrival.
 
 ### Floors
@@ -857,16 +857,17 @@ green (STATUS-7).
 
 ## Stage 5
 
-Burning and poison, with the items that cause them. Earlier stages stay valid
-unless a line here changes them. Built in three steps, each playable and
+Burning, poison and slowing, with the items and enemies that cause them. Earlier stages stay valid
+unless a line here changes them. Built in four steps, each playable and
 accepted on its own:
 
 - **5a, burning:** burning on enemies and bosses, Glutkäfer, Kruzefix.
 - **5b, poison:** green enemies, poison on the player, Faules Ei, Magischer
   Schinken.
 - **5c, lantern and bag:** Höllenlaterne, Pestsack.
+- **5d, slowing:** black enemies, the boss spider's web.
 
-Left out on purpose: slowing and stunning, status icons, sparks, bubbles and any
+Left out on purpose: stunning, status icons, sparks, bubbles and any
 other effect beside the colour.
 
 ### Burning and poison
@@ -899,7 +900,7 @@ other effect beside the colour.
 ### 5b: Green enemies
 
 - **GREEN-1** A coloured wave (ENEMY-5) can also be green: a touch or a mage's
-  shot that hurts the player shall also poison. All four colours are equally
+  shot that hurts the player shall also poison. All five colours are equally
   likely, and half of all waves stay coloured.
 
 ### 5c: Lantern and bag
@@ -929,6 +930,27 @@ other effect beside the colour.
   Shot items act on the drops, which stay green with the Glutkäfer. In the
   original the bag itself does no damage, and 8 to 12 drops fly 28 px.
 
+### 5d: Slowing and black enemies
+
+- **SLOW-1** WHILE slowed, the player shall walk and push slower, and the walk
+  animation shall follow. Shooting stays as fast. Getting slowed again sets the
+  time back to full and never adds up.
+- **SLOW-2** Slowing shall stay with the player through doors, and healing shall not
+  end it. Staffs are never slowed.
+- **SLOW-3** The pace alone shall show it: a colour would need a sprite palette, and
+  none is left.
+- **SLOW-4** The shots of the boss spider's web balls and of the ring at its landing
+  shall slow and stay white.
+- **BLACK-1** A coloured wave can also be black, as GREEN-1 says. A touch or a
+  mage's shot of a black enemy that hurts the player shall also slow.
+- **BLACK-2** WHEN a black enemy has fallen, a ring of shots that slow shall fly from its
+  spot, turned at random. The original fires at the moment of death; here the fall
+  is the warning, and the death alone already costs much time.
+- **BLACK-3** The ring of a wave's last enemy shall fly as well, though the
+  doors are open by then, as in the original.
+- **BLACK-4** The shots of black enemies that slow shall be dark with a light rim. The
+  original's have no rim and hardly show on the small dark picture.
+
 ### Stage 5 values
 
 | Item | Effect | Source |
@@ -950,12 +972,16 @@ other effect beside the colour.
 | Burning of the player by a troll's shot: time, beat | 1.5 s, 1.5 s, so half a heart | original |
 | Poison by touching the player with the Faules Ei | 12 s | original |
 | Poison of the Faules Ei on the player, of a green enemy, of the rat's bags, of both spiders' spit | 6 s, a whole heart | original |
+| Slowed player: speed, time | 80 %, 2 s | weaker than the original's 60 %, so that yellow enemies stay slower; time original |
+| Ring of a black enemy: shots, speed, range, damage | 6, 90 px per s, 160 px, half a heart | original, there 8 shots |
+| Black enemy: tint | 40 % as bright | original |
 
 ### Stage 5 acceptance
 
 - Every rule has a host test that was red first.
 - The number of sprite palettes is measured in the fullest fights with burning
   and poisoned figures and never exceeds 16.
-- No frame is dropped in the fullest wave with every enemy burning and poisoned.
+- No frame is dropped in the fullest wave with every enemy burning and poisoned,
+  nor when a whole black wave falls at once.
 - The developer plays a round after each step and judges the colours on the
   small picture.

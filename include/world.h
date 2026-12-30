@@ -77,6 +77,7 @@ constexpr int small_spider_retreat = 32;           // any closer and it backs of
 constexpr int alchemist_interval = 132;
 constexpr int cauldron_speed = 320;                // 51 px/s would be the original's 103
 constexpr int cauldron_pieces = 6;                 // 12 to 16 drops in the original
+constexpr int black_shots = 6;                      // of the ring of a dead one, 8 in the original
 constexpr int blue_again = 30;                     // percent of those after a blue one
 constexpr int flash_frames = 6;
 constexpr int burn_frames = 270;
@@ -86,6 +87,8 @@ constexpr int burn_damage = 14;                    // 3.375 in the original
 constexpr int poison_beat = 180;
 constexpr int poison_damage = 28;
 constexpr int poison_frames = 360;                // on the player
+constexpr int slow_frames = 120;                   // on the player
+constexpr int slow_percent = 80;                   // of the player's speed, 60 in the original
 constexpr int egg_poison_frames = 720;            // on whoever touches the player
 constexpr int bag_interval = 600;                 // between two plague bags of the player
 constexpr int bag_damage = 14;                     // also of each drop
@@ -267,6 +270,7 @@ struct Player
     int hurt;
     Status burning;
     Status poisoned;
+    int slowed;                                    // frames left
     int since_shot;
     int since_swing;
     int dead;                                      // frames since death, 0 while alive
@@ -353,11 +357,12 @@ struct EnemyShot
     bool poisons = false;
     bool burns = false;
     bool cauldron = false;                         // or one of its pieces, if it is no glob
+    bool slows = false;
 };
 
 enum class EnemyKind : unsigned char { zombie, warrior, mage, spider, alchemist, slimelet, ratling, spiderling };
-// Yellow is fast, red hits hard, another one stands up after blue, green poisons
-enum class EnemyColour : unsigned char { none, yellow, red, blue, green };
+// Yellow is fast, red hits hard, another one stands up after blue, green poisons, black slows and leaves a ring of shots
+enum class EnemyColour : unsigned char { none, yellow, red, blue, green, black };
 
 // At most one is in a wave, as they cost much time; the first from the second floor on, each further one a floor later
 constexpr EnemyKind costly_kinds[] = { EnemyKind::mage, EnemyKind::spider, EnemyKind::alchemist };
@@ -660,7 +665,7 @@ private:
     void _hurt_enemy(Enemy& enemy, const Vec& push, int damage);
     void _hurt_boss(int damage);
     GAME_FAST void _shoot_enemy(const Vec& from, const Vec& velocity, int range, int damage = 1, bool poisons = false, bool burns = false,
-                                bool cauldron = false);
+                                bool cauldron = false, bool slows = false);
     void _spray(const Vec& from, const Vec& aim, int count, int range, int damage, bool poisons, bool burns);
     void _throw_glob(const Vec& from, const Vec& to);
     void _throw_cauldron(const Vec& from, const Vec& to, int damage);
@@ -668,13 +673,14 @@ private:
     void _spawn(EnemyKind kind, const Vec& position, EnemyColour colour = EnemyColour::none);
     void _cast(Enemy& enemy);
     void _stand_up(Enemy& enemy);
-    void _hurt_player(int damage, const Vec& push, bool poisons = false, bool burns = false);
+    void _hurt_player(int damage, const Vec& push, bool poisons = false, bool burns = false, bool slows = false);
+    [[nodiscard]] int _walking_speed() const;
     [[nodiscard]] int _poison_frames() const;
     void _step_status();
     void _hurt_staff(Staff& staff, int damage);
     [[nodiscard]] bool _touches_player(const Rect& body) const;
     [[nodiscard]] bool _catches_egg(const Rect& body) const;
-    bool _touch(const Rect& body, int damage, bool poisons = false);
+    bool _touch(const Rect& body, int damage, bool poisons = false, bool slows = false);
     void _check_cleared();
     void _drop_reward();
     void _update_field(Field& field, const Vec& goal, bool staff = false);

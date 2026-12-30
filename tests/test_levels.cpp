@@ -310,7 +310,7 @@ static void test_bags_land_one_after_another()
     CHECK(landed == fall_count);
 }
 
-static void test_only_spit_and_bags_poison_and_of_the_troll_all_but_bones_burns()
+static void test_which_shots_of_the_bosses_poison_burn_and_slow()
 {
     for(BossKind kind : { BossKind::slime, BossKind::rat, BossKind::spider, BossKind::troll })
     {
@@ -322,6 +322,7 @@ static void test_only_spit_and_bags_poison_and_of_the_troll_all_but_bones_burns(
             world.boss.attacking = rules.attacks[i] == BossAttack::leap ? leap_frames : boss_attack_frames;
             const bool poisons = (kind == BossKind::spider && rules.attacks[i] == BossAttack::burst) ||
                                  (kind == BossKind::rat && rules.attacks[i] == BossAttack::falls);
+            const bool slows = kind == BossKind::spider && rules.attacks[i] != BossAttack::burst;
             const bool burns = kind == BossKind::troll && rules.attacks[i] != BossAttack::globs && rules.attacks[i] != BossAttack::falls;
             int shots = 0;
             for(int frame = 0; frame < 2 * pile_stay_frames; ++frame)
@@ -333,7 +334,7 @@ static void test_only_spit_and_bags_poison_and_of_the_troll_all_but_bones_burns(
                 {
                     if(! shot.alive || shot.glob || shot.falls) continue;
                     ++shots;
-                    CHECK(shot.poisons == poisons && shot.burns == burns);
+                    CHECK(shot.poisons == poisons && shot.burns == burns && shot.slows == slows);
                 }
             }
             CHECK((shots > 0) == (rules.attacks[i] != BossAttack::summon));
@@ -613,7 +614,7 @@ int main()
     test_the_rat_is_no_faster_than_fast_enemies();
     test_every_attack_has_its_size();
     test_bags_fall_and_burst_where_they_land();
-    test_only_spit_and_bags_poison_and_of_the_troll_all_but_bones_burns();
+    test_which_shots_of_the_bosses_poison_burn_and_slow();
     test_bags_land_one_after_another();
     test_the_spider_dies_on_the_floor();
     test_the_spider_dashes_and_rests();

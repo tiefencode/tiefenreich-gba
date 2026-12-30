@@ -635,7 +635,7 @@ static void test_an_enemy_right_at_the_player_can_be_shot()
 struct Wave
 {
     int kinds[int(EnemyKind::spiderling) + 1] = {};
-    int colours[5] = {};
+    int colours[6] = {};
 };
 
 static Wave wave_of(unsigned seed, int layout = 3, int level = 1)
@@ -690,17 +690,17 @@ static void test_half_of_the_waves_have_one_costly_enemy_drawn_from_those_of_the
 static void test_half_of_the_waves_wear_one_colour()
 {
     int coloured = 0;
-    int waves[5] = {};
-    for(unsigned seed = 1; seed <= 200; ++seed)
+    int waves[6] = {};
+    for(unsigned seed = 1; seed <= 400; ++seed)
     {
         const Wave wave = wave_of(seed);
         int colours = 0;
-        for(int i = 1; i < 5; ++i) { colours += wave.colours[i] > 0; waves[i] += wave.colours[i] > 0; }
+        for(int i = 1; i < 6; ++i) { colours += wave.colours[i] > 0; waves[i] += wave.colours[i] > 0; }
         CHECK(colours <= 1);
         coloured += colours;
     }
-    CHECK(coloured > 75 && coloured < 125);
-    for(int i = 1; i < 5; ++i) CHECK(waves[i] > 12);
+    CHECK(coloured > 160 && coloured < 240);
+    for(int i = 1; i < 6; ++i) CHECK(waves[i] > 25 && waves[i] < 55);
     // Also in a wave of two, where a colour without anyone to wear it would show
     CHECK(room_layouts[1].enemies == 2);
     int plain = 0;

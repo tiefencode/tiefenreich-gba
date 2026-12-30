@@ -932,7 +932,7 @@ def main():
     grey_places = [i for i in range(15) if i not in glow_places and i not in FONT_PLACES]
     greys, glows = quantise(histogram(p for f in wizard for row in f for p in row if p), len(grey_places)), quantise(histogram(glows), len(glow_places))
     font_colours = dict(zip(grey_places, greys)) | dict(zip(glow_places, glows))
-    for name, tint in (("yellow", (1, 0.9, 0.25)), ("red", (0.85, 0.2, 0.2)), ("blue", (0.45, 0.6, 1)), ("green", (0.4, 0.9, 0.3))):
+    for name, tint in (("yellow", (1, 0.9, 0.25)), ("red", (0.85, 0.2, 0.2)), ("blue", (0.45, 0.6, 1)), ("green", (0.4, 0.9, 0.3)), ("black", (0.4, 0.4, 0.4))):
         write_palette(f"enemy_{name}", [colour if colour in water else tuple(round(v * t) for v, t in zip(colour, tint)) for colour in palette])
 
     boss = boss_sheet(read_png(assets / "bosses/slime_boss.png"), (".KK.", "KKWK", "KRRK", "KRRK", ".KK."), -2, -1,
@@ -1016,6 +1016,8 @@ def main():
     fire = [orb((240, 240, 120), (246, 205, 98), (255, 120, 100))]
     # Whatever poisons
     poison = [orb((240, 240, 120), (90, 214, 66), (90, 214, 66))]
+    # Dark, but with a light rim, or it would hardly show on the floor
+    slowing = [orb((255, 255, 255), (57, 49, 57), (255, 255, 255))]
     bone = [orb((255, 255, 255), (255, 255, 255), (164, 131, 41))]
     # Its yellow is the slime's, as the palette is full
     health = [bar(8, n, (200, 190, 40), 0, 0) for n in range(9)]
@@ -1041,7 +1043,7 @@ def main():
     # The rows of a living, unhurt figure: first with the plain line, then with each step of the gleam
     for name, sheet in (("player_outline", staff_sheet), ("player_sword_outline", sword_sheet)):
         write_sprite(name, [outline(frame, step) for step in range(9) for frame in sheet[:36]], (32, 32), palette)
-    write_sprite("enemy_shot", slime + red + white + fire + poison + bone, (8, 8), palette)
+    write_sprite("enemy_shot", slime + red + white + fire + poison + bone + slowing, (8, 8), palette)
     write_sprite("health_bar", health, (8, 8), palette)
     write_sprite("shadow", [ellipse(17, 6, 32, 16), ellipse(23, 8, 32, 16)], (32, 16))
     write_sprite("boss_shadow", [ellipse(56, 14, 64, 32)], (64, 32))

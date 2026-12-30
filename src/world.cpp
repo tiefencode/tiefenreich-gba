@@ -666,6 +666,7 @@ void World::_revive()
     items &= ~bit(Item::ferry_coin);
     player.dead = 0;
     player.burning = player.poisoned = {};
+    player.slowed = 0;
     player.half_hearts = stats.half_hearts;
     _enter_first_room();
     _transition = fade_frames;
@@ -841,7 +842,7 @@ void World::enter(int new_room, Side side)
         constexpr int costly_count = sizeof(costly_kinds) / sizeof(costly_kinds[0]);
         _costly = level ? costly : -1;
         _costly_kind = level ? costly_kinds[_random.draw(level < costly_count ? level : costly_count)] : EnemyKind::zombie;
-        _colour = _random.draw(2) ? EnemyColour(1 + _random.draw(4)) : EnemyColour::none;
+        _colour = _random.draw(2) ? EnemyColour(1 + _random.draw(5)) : EnemyColour::none;
         _carriers = 1u << _random.draw(wave_left);
 
         for(int i = 0; i < wave_left; ++i)
@@ -1362,10 +1363,16 @@ Vec World::_player_size() const
     return stats.grown && is_free(body_at(player.position, grown.x, grown.y)) ? grown : Vec{ player_half_width, player_half_height };
 }
 
+int World::_walking_speed() const
+{
+    return player.slowed ? stats.speed * slow_percent / 100 : stats.speed;
+}
+
 // Moves the crates and barrels the player walks straight against, and tells whether there are any
 bool World::_push(int x, int y, const Vec& size)
 {
     const Rect body = body_at({ player.position.x + x * stats.speed, player.position.y + y * stats.speed }, size.x, size.y);
+    const int speed = _walking_speed();
     bool against = false;
 
     for(int i = 0; i < layout().obstacle_count; ++i)
@@ -1378,7 +1385,7 @@ bool World::_push(int x, int y, const Vec& size)
         }
 
         against = true;
-        const Vec moved = { obstacle.position.x + x * stats.speed / 2, obstacle.position.y + y * stats.speed / 2 };
+        const Vec moved = { obstacle.position.x + x * speed / 2, obstacle.position.y + y * speed / 2 };
         const Rect footprint = { moved.x / unit, moved.y / unit, obstacle.footprint.w, obstacle.footprint.h };
         bool free = inside(footprint, playfield);
 
@@ -1401,16 +1408,18 @@ bool World::_push(int x, int y, const Vec& size)
 // The step aside of a player who is stopped by at most half the body
 Vec World::_around_corner(int x, int y, const Vec& size) const
 {
+    const int speed = _walking_speed();
+
     for(int aside = 1; aside <= (y ? size.x : size.y); ++aside)
     {
         for(int side : { -1, 1 })
         {
             const Vec beside = { player.position.x + (y ? side * aside * unit : 0), player.position.y + (x ? side * aside * unit : 0) };
 
-            if(is_free(body_at({ beside.x + x * stats.speed, beside.y + y * stats.speed }, size.x, size.y)) &&
+            if(is_free(body_at({ beside.x + x * speed, beside.y + y * speed }, size.x, size.y)) &&
                     is_free(body_at(beside, size.x, size.y)))
             {
-                const int step = side * std::min(stats.speed, aside * unit);
+                const int step = side * std::min(speed, aside * unit);
                 return { y ? step : 0, x ? step : 0 };
             }
         }
@@ -1434,7 +1443,8 @@ void World::_step_player(const Input& input)
     const int y = int(input.down) - int(input.up);
     const Vec size = _player_size();
     const bool pushes = ! player.knockback && ! x != ! y && _push(x, y, size);
-    const int speed = pushes ? stats.speed / 2 : x && y ? stats.speed * diagonal / unit : stats.speed;
+    const int straight = _walking_speed();
+    const int speed = pushes ? straight / 2 : x && y ? straight * diagonal / unit : straight;
     Vec movement = { x * speed, y * speed };
 
     if(player.knockback)
@@ -1458,7 +1468,7 @@ void World::_step_player(const Input& input)
 
     _slide(player.position, movement, size.x, size.y);
     player.walking = x || y;
-    player.walked = player.walking ? player.walked + square_root((pushes ? speed : stats.speed) * unit) : 0;
+    player.walked = player.walking ? player.walked + square_root((pushes ? speed : straight) * unit) : 0;
     player.shooting = shooting;
 
     if(player.invulnerable)
@@ -1469,6 +1479,11 @@ void World::_step_player(const Input& input)
     if(player.hurt)
     {
         --player.hurt;
+    }
+
+    if(player.slowed)
+    {
+        --player.slowed;
     }
 
     if(player.since_shot < stats.fire_interval)
@@ -2516,6 +2531,16 @@ void World::_step_enemy(int index)
             {
                 _stand_up(enemy);
             }
+            else if(enemy.colour == EnemyColour::black)
+            {
+                const int turn = _random.draw(full_turn);
+
+                for(int i = 0; i < black_shots; ++i)
+                {
+                    _shoot_enemy(enemy.position, turned({ mage_shot_speed, 0 }, turn + i * full_turn / black_shots), boss_shot_range,
+                                 1, false, false, false, true);
+                }
+            }
         }
         return;
 
@@ -2534,7 +2559,7 @@ void World::_step_enemy(int index)
     const Rect reach = body_at(enemy.position, enemy_half_width + 1, enemy_half_height + 1);
     inflict(enemy.poisoned, _catches_egg(reach), egg_poison_frames);
 
-    if(_touch(reach, damage_of(enemy), enemy.colour == EnemyColour::green))
+    if(_touch(reach, damage_of(enemy), enemy.colour == EnemyColour::green, enemy.colour == EnemyColour::black))
     {
         enemy.attack = attack_frames;
     }
@@ -2608,7 +2633,8 @@ void World::_cast(Enemy& enemy)
     }
     else
     {
-        _shoot_enemy(enemy.position, velocity, mage_shot_range, damage_of(enemy), enemy.colour == EnemyColour::green);
+        _shoot_enemy(enemy.position, velocity, mage_shot_range, damage_of(enemy), enemy.colour == EnemyColour::green,
+                     false, false, enemy.colour == EnemyColour::black);
     }
 }
 
@@ -2624,7 +2650,7 @@ bool World::_catches_egg(const Rect& body) const
 }
 
 // Hurts the player and the standing staffs a body touches
-bool World::_touch(const Rect& body, int damage, bool poisons)
+bool World::_touch(const Rect& body, int damage, bool poisons, bool slows)
 {
     const bool player_hit = ! player.invulnerable && _touches_player(body);
     bool hit = player_hit;
@@ -2632,7 +2658,7 @@ bool World::_touch(const Rect& body, int damage, bool poisons)
     if(player_hit)
     {
         const Vec middle = { (body.x + body.w / 2) * unit, (body.y + body.h / 2) * unit };
-        _hurt_player(damage, towards(middle, player.position, player_knockback_speed), poisons);
+        _hurt_player(damage, towards(middle, player.position, player_knockback_speed), poisons, false, slows);
     }
 
     for(Staff& staff : staffs)
@@ -2648,7 +2674,7 @@ bool World::_touch(const Rect& body, int damage, bool poisons)
     return hit;
 }
 
-void World::_hurt_player(int damage, const Vec& push, bool poisons, bool burns)
+void World::_hurt_player(int damage, const Vec& push, bool poisons, bool burns, bool slows)
 {
     if(player.invulnerable || player.dead || invincible)
     {
@@ -2661,6 +2687,7 @@ void World::_hurt_player(int damage, const Vec& push, bool poisons, bool burns)
     events |= event_player_hurt;
     inflict(player.poisoned, poisons, _poison_frames());
     inflict(player.burning, burns, shot_burn_frames);
+    player.slowed = slows ? slow_frames : player.slowed;
 
     if(push.x || push.y)
     {
@@ -3167,7 +3194,7 @@ void World::_boss_attack()
         {
             const Vec velocity = turned(aim, i * full_turn / ring_shots);
             _shoot_enemy(boss.position, { velocity.x * 3 / 4, velocity.y * 3 / 4 }, boss_shot_range,
-                         1, false, boss.kind == BossKind::troll);
+                         1, false, boss.kind == BossKind::troll, false, boss.kind == BossKind::spider);
         }
         break;
 
@@ -3219,10 +3246,10 @@ void World::_boss_attack()
     events |= event_boss_shot;
 }
 
-void World::_shoot_enemy(const Vec& from, const Vec& velocity, int range, int damage, bool poisons, bool burns, bool cauldron)
+void World::_shoot_enemy(const Vec& from, const Vec& velocity, int range, int damage, bool poisons, bool burns, bool cauldron, bool slows)
 {
     const int frames = range / square_root(velocity.x * velocity.x + velocity.y * velocity.y);
-    _add({ true, false, from, velocity, frames, frames, damage, false, 0, poisons, burns, cauldron });
+    _add({ true, false, from, velocity, frames, frames, damage, false, 0, poisons, burns, cauldron, slows });
 }
 
 void World::_spray(const Vec& from, const Vec& aim, int count, int range, int damage, bool poisons, bool burns)
@@ -3422,7 +3449,8 @@ void World::_step_enemy_shots()
                 for(int i = 0; i < pieces; ++i)
                 {
                     _shoot_enemy(landed.position, turned({ boss_shot_speed, 0 }, turn + i * full_turn / pieces), glob_drop_range,
-                                 landed.cauldron ? landed.damage : 1, boss.kind == BossKind::rat, landed.cauldron, landed.cauldron);
+                                 landed.cauldron ? landed.damage : 1, boss.kind == BossKind::rat, landed.cauldron, landed.cauldron,
+                                 boss.kind == BossKind::spider);
                 }
             }
             continue;
@@ -3466,7 +3494,7 @@ void World::_step_enemy_shots()
             }
 
             shot.alive = false;
-            _hurt_player(shot.damage, towards({}, shot.velocity, player_knockback_speed), shot.poisons, shot.burns);
+            _hurt_player(shot.damage, towards({}, shot.velocity, player_knockback_speed), shot.poisons, shot.burns, shot.slows);
         }
     }
 }
