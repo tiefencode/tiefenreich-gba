@@ -507,7 +507,8 @@ namespace
     // In the order of EnemyKind
     constexpr Voice voices[] = {
         { event_enemy_idle, event_enemy_hurt, event_enemy_dies }, skeleton_voice, skeleton_voice,
-        { event_spider_idle, event_spider_hurt, event_spider_dies }, helper_voice, helper_voice, helper_voice
+        { event_spider_idle, event_spider_hurt, event_spider_dies },
+        { event_alchemist_idle, event_alchemist_hurt, event_alchemist_dies }, helper_voice, helper_voice, helper_voice
     };
     static_assert(sizeof(voices) / sizeof(voices[0]) == int(EnemyKind::spiderling) + 1);
 
@@ -528,7 +529,7 @@ namespace
     // Between two attacks of whoever shoots
     [[nodiscard]] int interval_of(EnemyKind kind)
     {
-        return kind == EnemyKind::spider ? small_spider_interval : mage_interval;
+        return kind == EnemyKind::spider ? small_spider_interval : kind == EnemyKind::alchemist ? alchemist_interval : mage_interval;
     }
 
     [[nodiscard]] int speed_of(const Enemy& enemy)
@@ -2500,7 +2501,7 @@ void World::_step_enemy(int index)
     case EnemyState::chasing:
         _chase(index);
 
-        if((enemy.kind == EnemyKind::mage || enemy.kind == EnemyKind::spider) && --enemy.reload <= 0)
+        if((enemy.kind == EnemyKind::mage || enemy.kind == EnemyKind::spider || enemy.kind == EnemyKind::alchemist) && --enemy.reload <= 0)
         {
             _cast(enemy);
         }
@@ -2600,6 +2601,10 @@ void World::_cast(Enemy& enemy)
         const Vec ahead = towards(enemy.position, goal, 12 * unit);
         const Vec head = { enemy.position.x + ahead.x, enemy.position.y + ahead.y };
         _spray(head, velocity, small_spider_shots, small_spider_range, damage_of(enemy), true, false);
+    }
+    else if(enemy.kind == EnemyKind::alchemist)
+    {
+        _throw_cauldron(enemy.position, goal, damage_of(enemy));
     }
     else
     {
@@ -3177,6 +3182,10 @@ void World::_boss_attack()
         }
         break;
 
+    case BossAttack::cauldron:
+        _throw_cauldron(boss.position, goal, 1);
+        break;
+
     case BossAttack::falls:
         for(int i = 0; i < fall_count; ++i)
         {
@@ -3210,10 +3219,10 @@ void World::_boss_attack()
     events |= event_boss_shot;
 }
 
-void World::_shoot_enemy(const Vec& from, const Vec& velocity, int range, int damage, bool poisons, bool burns)
+void World::_shoot_enemy(const Vec& from, const Vec& velocity, int range, int damage, bool poisons, bool burns, bool cauldron)
 {
     const int frames = range / square_root(velocity.x * velocity.x + velocity.y * velocity.y);
-    _add({ true, false, from, velocity, frames, frames, damage, false, 0, poisons, burns });
+    _add({ true, false, from, velocity, frames, frames, damage, false, 0, poisons, burns, cauldron });
 }
 
 void World::_spray(const Vec& from, const Vec& aim, int count, int range, int damage, bool poisons, bool burns)
@@ -3234,6 +3243,13 @@ void World::_throw_glob(const Vec& from, const Vec& to)
     const int needed = square_root(distance_squared(from, to)) * unit / glob_speed;
     const int frames = needed < glob_min_frames ? glob_min_frames : needed;
     _add({ true, true, from, { (to.x - from.x) / frames, (to.y - from.y) / frames }, frames, frames });
+}
+
+void World::_throw_cauldron(const Vec& from, const Vec& to, int damage)
+{
+    const int needed = square_root(distance_squared(from, to)) * unit / cauldron_speed;
+    const int frames = needed < glob_min_frames ? glob_min_frames : needed;
+    _add({ true, true, from, { (to.x - from.x) / frames, (to.y - from.y) / frames }, frames, frames, damage, false, 0, false, true, true });
 }
 
 void World::_add(const EnemyShot& added)
@@ -3397,13 +3413,16 @@ void World::_step_enemy_shots()
             if(shot.left <= 0 && (shot.glob || _sets_off(shot)))
             {
                 shot.alive = false;
-                events |= event_glob_lands;
+                // The first piece may take its place
+                const EnemyShot landed = shot;
+                const int pieces = landed.cauldron ? cauldron_pieces : glob_drops;
+                events |= landed.cauldron ? event_cauldron_breaks : event_glob_lands;
                 const int turn = _random.draw(full_turn);
 
-                for(int i = 0; i < glob_drops; ++i)
+                for(int i = 0; i < pieces; ++i)
                 {
-                    _shoot_enemy(shot.position, turned({ boss_shot_speed, 0 }, turn + i * full_turn / glob_drops),
-                                 glob_drop_range, 1, boss.kind == BossKind::rat);
+                    _shoot_enemy(landed.position, turned({ boss_shot_speed, 0 }, turn + i * full_turn / pieces), glob_drop_range,
+                                 landed.cauldron ? landed.damage : 1, boss.kind == BossKind::rat, landed.cauldron, landed.cauldron);
                 }
             }
             continue;

@@ -750,11 +750,22 @@ def bar(width, share, colour, left=1, right=1):
     return result
 
 
-def font(path):
-    """Butano's variable 8 x 16 font with the German letters it lacks."""
+# Mostly glowing, or nobody would see them coming over the dark floor
+CAULDRON_PIECES = [["........", "..ooo...", ".oiigo..", "oiigggo.", "oiggggo.", ".ogggo..", "..ooo...", "........"],
+                   ["........", "...ooo..", "..ogggo.", ".ogggio.", ".oggiio.", "..ogio..", "...oo...", "........"]]
+
+
+# Of its letters and their shade, counted from 0 without the transparent one
+FONT_PLACES = 11, 13
+
+
+def font(path, colours):
+    """Butano's variable 8 x 16 font with the German letters it lacks. Text uses two colours, those given take other places."""
     data = path.read_bytes()
     start, height = struct.unpack("<I", data[10:14])[0], struct.unpack("<i", data[22:26])[0]
     palette = [(data[i + 2], data[i + 1], data[i]) for i in range(54, 54 + 64, 4)]
+    # The transparent one as in every other sheet, or the hardware would need two palettes
+    palette = [KEY] + [colours.get(i, c) for i, c in enumerate(palette[1:])]
     lines = [data[start + 4 * y:start + 4 * y + 4] for y in reversed(range(height))]
     rows = [[v for byte in line for v in (byte >> 4, byte & 15)] for line in lines]
     glyphs = {c: rows[(ord(c) - 33) * 16:(ord(c) - 32) * 16] for c in "ao"}
@@ -783,6 +794,7 @@ def font(path):
         numbers += number
     write_bmp(OUT / "countdown.bmp", numbers, palette)
     (OUT / "countdown.json").write_text(json.dumps({"type": "sprite", "height": 64}, indent=4) + "\n")
+    return palette[1:]
 
 
 def tinted(image, tint):
@@ -909,6 +921,17 @@ def main():
     # The water keeps its colour on them
     dry = {min(palette, key=lambda c: distance(p, c)) for figure in figures.values() for p in histogram(p for f in figure for row in f for p in row)}
     water = set(palette) - dry
+    # The alchemist and its cauldron live in the places of the font's palette that no text uses, as none of the 16 is left.
+    # The glow takes the water's places, which the tints of a coloured wave leave out
+    wizard = cells(half("enemies/alchimyst.png"), 32, 32)
+    pot = [row[4:28] for row in read_png(assets / "enemies/projectiles/cauldron.png")[6:25]]
+    pots = [[[pixel[:3] if pixel[3] >= 128 else None for x in range(w) for pixel in [pot[(2 * y + 1) * 19 // (2 * h)][(2 * x + 1) * 24 // (2 * w)]]]
+             for y in range(h)] for w, h in ((16, 13), (21, 17))]
+    glows = [p for picture in pots for row in picture for p in row if p and p[0] > max(p[2] + 70, 120)]
+    glow_places = [i for i, colour in enumerate(palette) if colour in water]
+    grey_places = [i for i in range(15) if i not in glow_places and i not in FONT_PLACES]
+    greys, glows = quantise(histogram(p for f in wizard for row in f for p in row if p), len(grey_places)), quantise(histogram(glows), len(glow_places))
+    font_colours = dict(zip(grey_places, greys)) | dict(zip(glow_places, glows))
     for name, tint in (("yellow", (1, 0.9, 0.25)), ("red", (0.85, 0.2, 0.2)), ("blue", (0.45, 0.6, 1)), ("green", (0.4, 0.9, 0.3))):
         write_palette(f"enemy_{name}", [colour if colour in water else tuple(round(v * t) for v, t in zip(colour, tint)) for colour in palette])
 
@@ -1100,7 +1123,11 @@ def main():
     write_background("menu", menu(((4, 4, 136, 70), (144, 4, 92, 70), (4, 78, 232, 78)),
                                   [(11 + 18 * x, 83 + 24 * y) for y in range(3) for x in range(12)]), 256)
     write_background("menu_debug", menu(((4, 4, 232, 150),), ()), 256)
-    font(OUT.parent / "third_party/butano/common/graphics/common_variable_8x16_font.bmp")
+    letters = font(OUT.parent / "third_party/butano/common/graphics/common_variable_8x16_font.bmp", font_colours)
+    write_sprite("alchemist", [[[p and min(greys, key=lambda c: distance(p, c)) for p in row] for row in f] for f in wizard], (32, 32), letters)
+    write_sprite("cauldron", [place(picture, 32, 32, bottom=False) for picture in pots], (32, 32), letters)
+    colours = {"o": (0, 0, 0), "i": (106, 98, 115), "g": (238, 106, 8)}
+    write_sprite("cauldron_piece", [[[colours.get(c) for c in row] for row in rows] for rows in CAULDRON_PIECES], (8, 8), letters)
 
     def solid(picture):
         return [[p or (0, 0, 0) for p in row] for row in picture]

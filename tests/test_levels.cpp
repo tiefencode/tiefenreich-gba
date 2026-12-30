@@ -238,7 +238,7 @@ static void check_attacks(BossKind kind, int thrown, EnemyKind helper, int helpe
 {
     const BossRules& rules = boss_rules[int(kind)];
     World world = fight(kind, 5);
-    int seen[int(BossAttack::falls) + 1] = {};
+    int seen[int(BossAttack::cauldron) + 1] = {};
     for(int i = 0; i < 300 * 60; ++i)
     {
         const bool hits = world.boss.attack != BossAttack::leap && world.boss.attacking == boss_attack_frames - boss_attack_hit + 1;
@@ -259,6 +259,7 @@ static void check_attacks(BossKind kind, int thrown, EnemyKind helper, int helpe
             CHECK(shots == thrown);
             for(const EnemyShot& shot : world.enemy_shots) CHECK(! shot.alive || shot.glob);
         }
+        if(world.boss.attack == BossAttack::cauldron) CHECK(shots == 1 && world.enemy_shots[0].cauldron && world.enemy_shots[0].glob);
         if(world.boss.attack == BossAttack::ring) CHECK(shots == ring_shots);
         if(world.boss.attack == BossAttack::falls)
         {
@@ -276,6 +277,7 @@ static void check_attacks(BossKind kind, int thrown, EnemyKind helper, int helpe
     CHECK(seen[int(BossAttack::burst)] && seen[int(BossAttack::summon)]);
     CHECK((seen[int(BossAttack::globs)] > 0) == (kind != BossKind::rat));
     CHECK((seen[int(BossAttack::ring)] > 0) == (kind == BossKind::troll));
+    CHECK((seen[int(BossAttack::cauldron)] > 0) == (kind == BossKind::troll));
     CHECK((seen[int(BossAttack::falls)] > 0) == (kind != BossKind::spider));
     CHECK((seen[int(BossAttack::leap)] > 0) == (kind == BossKind::spider));
 }
@@ -308,7 +310,7 @@ static void test_bags_land_one_after_another()
     CHECK(landed == fall_count);
 }
 
-static void test_only_spit_and_bags_poison_and_only_the_trolls_rings_and_bursts_burn()
+static void test_only_spit_and_bags_poison_and_of_the_troll_all_but_bones_burns()
 {
     for(BossKind kind : { BossKind::slime, BossKind::rat, BossKind::spider, BossKind::troll })
     {
@@ -320,7 +322,7 @@ static void test_only_spit_and_bags_poison_and_only_the_trolls_rings_and_bursts_
             world.boss.attacking = rules.attacks[i] == BossAttack::leap ? leap_frames : boss_attack_frames;
             const bool poisons = (kind == BossKind::spider && rules.attacks[i] == BossAttack::burst) ||
                                  (kind == BossKind::rat && rules.attacks[i] == BossAttack::falls);
-            const bool burns = kind == BossKind::troll && (rules.attacks[i] == BossAttack::ring || rules.attacks[i] == BossAttack::burst);
+            const bool burns = kind == BossKind::troll && rules.attacks[i] != BossAttack::globs && rules.attacks[i] != BossAttack::falls;
             int shots = 0;
             for(int frame = 0; frame < 2 * pile_stay_frames; ++frame)
             {
@@ -611,7 +613,7 @@ int main()
     test_the_rat_is_no_faster_than_fast_enemies();
     test_every_attack_has_its_size();
     test_bags_fall_and_burst_where_they_land();
-    test_only_spit_and_bags_poison_and_only_the_trolls_rings_and_bursts_burn();
+    test_only_spit_and_bags_poison_and_of_the_troll_all_but_bones_burns();
     test_bags_land_one_after_another();
     test_the_spider_dies_on_the_floor();
     test_the_spider_dashes_and_rests();

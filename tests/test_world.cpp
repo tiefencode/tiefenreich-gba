@@ -677,7 +677,7 @@ static void test_half_of_the_waves_have_one_costly_enemy_drawn_from_those_of_the
         const int warriors = kinds[int(EnemyKind::warrior)];
         CHECK(std::abs(zombies - warriors) < (zombies + warriors) / 8);
         CHECK(kinds[int(EnemyKind::slimelet)] == 0);
-        // None in the Depths, only mages in the Zisterne, then as many spiders
+        // None in the Depths, only mages in the Zisterne, then as many spiders, in the Schwelle as many alchemists
         const int here = std::min(level, int(std::size(costly_kinds)));
         for(int i = 0; i < int(std::size(costly_kinds)); ++i)
         {
@@ -724,6 +724,7 @@ static void test_yellow_enemies_ratlings_and_spiderlings_share_the_fast_pace()
     CHECK(pace_of(EnemyKind::warrior) == pace);
     CHECK(pace_of(EnemyKind::mage) == pace);
     CHECK(pace_of(EnemyKind::spider) == pace);
+    CHECK(pace_of(EnemyKind::alchemist) == pace);
     const int yellow = pace_of(EnemyKind::zombie, EnemyColour::yellow);
     CHECK(yellow > pace * 5 / 4 && yellow < pace * 7 / 4);
     CHECK(pace_of(EnemyKind::ratling) == yellow);
@@ -924,6 +925,74 @@ static void test_a_spider_spits_poison_only_from_near()
     CHECK(run_until(far, 10, "", [&]{ return alive(far.enemy_shots) > 0; }));
 }
 
+// Puts the alchemist far from the player and lets it throw
+static World with_a_cauldron(EnemyColour colour = EnemyColour::none)
+{
+    World world = arena();
+    world.player.position = at(200, 90);
+    put_enemy(world, EnemyKind::alchemist, at(60, 90), colour).reload = 1;
+    world.step(Input());
+    return world;
+}
+
+static void test_an_alchemist_throws_a_cauldron_to_where_its_target_stood()
+{
+    World world = with_a_cauldron();
+    CHECK(alive(world.enemy_shots) == 1);
+    CHECK(world.enemy_shots[0].glob && world.enemy_shots[0].cauldron);
+    CHECK(std::abs(world.enemy_shots[0].duration - 140 * 60 / 75) <= 2);
+    CHECK(world.enemies[0].attack && world.enemies[0].facing == Side::right);
+    // Whoever has gone is not hurt, nor by the cauldron on its way
+    world.player.position = at(200, 150);
+    Vec last = {};
+    CHECK(run_until(world, 200, "", [&]
+    {
+        if(! (world.events & event_cauldron_breaks)) last = world.enemy_shots[0].position;
+        return world.events & event_cauldron_breaks;
+    }));
+    CHECK(std::abs(last.x - at(200, 90).x) < 3 * unit && std::abs(last.y - at(200, 90).y) < 3 * unit);
+    CHECK(! (world.events & event_glob_lands));
+    CHECK(alive(world.enemy_shots) == cauldron_pieces);
+    for(const EnemyShot& shot : world.enemy_shots) CHECK(! shot.alive || (shot.cauldron && ! shot.glob && shot.burns && ! shot.poisons && shot.damage == 1));
+}
+
+static void test_the_pieces_of_a_cauldron_hurt_and_burn()
+{
+    for(EnemyColour colour : { EnemyColour::none, EnemyColour::red, EnemyColour::green })
+    {
+        World world = with_a_cauldron(colour);
+        const int before = world.player.half_hearts;
+        CHECK(run_until(world, 300, "", [&]{ return world.player.half_hearts < before; }));
+        CHECK(before - world.player.half_hearts == (colour == EnemyColour::red ? 2 : 1));
+        CHECK(world.player.burning.left > 0 && ! world.player.poisoned.left);
+    }
+    World world = with_a_cauldron();
+    world.staffs[0] = { true, at(200, 90), staff_half_hearts, 0, -100000, 0 };
+    world.player.position = at(280, 150);
+    CHECK(run_until(world, 300, "", [&]{ return world.staffs[0].half_hearts < staff_half_hearts; }));
+}
+
+static void test_an_alchemist_walks_up_to_its_target_and_throws_at_a_pace()
+{
+    World world = arena();
+    world.player.position = at(280, 90);
+    world.player.half_hearts = 100000;
+    put_enemy(world, EnemyKind::alchemist, at(60, 90)).reload = alchemist_interval;
+    int last = 0;
+    int thrown = 0;
+    bool touched = false;
+    for(int i = 1; i < 12 * 60; ++i)
+    {
+        world.player.invulnerable = 10;
+        world.step(Input());
+        touched = touched || distance_to(world, world.player.position) < 16;
+        if(world.enemies[0].attack != attack_frames) continue;
+        if(++thrown > 1 && ! touched) CHECK(std::abs(i - last - alchemist_interval) <= mage_jitter);
+        last = i;
+    }
+    CHECK(thrown >= 3 && touched);
+}
+
 static void test_only_high_obstacles_stop_enemy_shots()
 {
     for(int layout = 0; layout < layout_count; ++layout)
@@ -973,12 +1042,13 @@ static void test_the_shots_of_a_beaten_wave_vanish()
     CHECK(alive(world.enemy_shots) == 0);
 }
 
-static void test_skeletons_and_spiders_have_their_own_voice()
+static void test_skeletons_spiders_and_alchemists_have_their_own_voice()
 {
     struct { EnemyKind kind; Event idle, hurt, dies; } voices[] = {
         { EnemyKind::warrior, event_skeleton_idle, event_skeleton_hurt, event_skeleton_dies },
         { EnemyKind::mage, event_skeleton_idle, event_skeleton_hurt, event_skeleton_dies },
-        { EnemyKind::spider, event_spider_idle, event_spider_hurt, event_spider_dies } };
+        { EnemyKind::spider, event_spider_idle, event_spider_hurt, event_spider_dies },
+        { EnemyKind::alchemist, event_alchemist_idle, event_alchemist_hurt, event_alchemist_dies } };
     for(const auto& voice : voices)
     {
         World world = arena();
@@ -2030,10 +2100,13 @@ int main()
     test_a_spider_beside_a_wall_hits_whoever_stands_above_it();
     test_a_spider_takes_its_whole_time_before_the_first_spit();
     test_a_spider_spits_poison_only_from_near();
+    test_an_alchemist_throws_a_cauldron_to_where_its_target_stood();
+    test_the_pieces_of_a_cauldron_hurt_and_burn();
+    test_an_alchemist_walks_up_to_its_target_and_throws_at_a_pace();
     test_only_high_obstacles_stop_enemy_shots();
     test_the_one_after_a_blue_mage_does_not_shoot_at_once();
     test_the_shots_of_a_beaten_wave_vanish();
-    test_skeletons_and_spiders_have_their_own_voice();
+    test_skeletons_spiders_and_alchemists_have_their_own_voice();
     test_the_player_does_not_shoot_while_the_staff_stands();
     test_the_staff_shoots_at_enemies_in_any_direction();
     test_holding_the_button_takes_the_staff_back();

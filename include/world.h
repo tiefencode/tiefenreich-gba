@@ -74,6 +74,9 @@ constexpr int small_spider_shots = 3;              // 8 to 10 in the original
 constexpr int small_spider_range = 80 * unit;
 constexpr int small_spider_reach = 56;             // from there it stands and spits
 constexpr int small_spider_retreat = 32;           // any closer and it backs off
+constexpr int alchemist_interval = 132;
+constexpr int cauldron_speed = 320;                // 51 px/s would be the original's 103
+constexpr int cauldron_pieces = 6;                 // 12 to 16 drops in the original
 constexpr int blue_again = 30;                     // percent of those after a blue one
 constexpr int flash_frames = 6;
 constexpr int burn_frames = 270;
@@ -241,7 +244,11 @@ enum Event : unsigned long long
     event_obstacle_breaks = 1u << 31,
     event_spider_idle = 1ull << 32,
     event_spider_hurt = 1ull << 33,
-    event_spider_dies = 1ull << 34
+    event_spider_dies = 1ull << 34,
+    event_alchemist_idle = 1ull << 35,
+    event_alchemist_hurt = 1ull << 36,
+    event_alchemist_dies = 1ull << 37,
+    event_cauldron_breaks = 1ull << 38
 };
 
 // Burning or poison, which hurts at a fixed beat
@@ -345,14 +352,15 @@ struct EnemyShot
     int warded = 0;                                // frames for which it still goes out at the ring, harmless
     bool poisons = false;
     bool burns = false;
+    bool cauldron = false;                         // or one of its pieces, if it is no glob
 };
 
-enum class EnemyKind : unsigned char { zombie, warrior, mage, spider, slimelet, ratling, spiderling };
+enum class EnemyKind : unsigned char { zombie, warrior, mage, spider, alchemist, slimelet, ratling, spiderling };
 // Yellow is fast, red hits hard, another one stands up after blue, green poisons
 enum class EnemyColour : unsigned char { none, yellow, red, blue, green };
 
 // At most one is in a wave, as they cost much time; the first from the second floor on, each further one a floor later
-constexpr EnemyKind costly_kinds[] = { EnemyKind::mage, EnemyKind::spider };
+constexpr EnemyKind costly_kinds[] = { EnemyKind::mage, EnemyKind::spider, EnemyKind::alchemist };
 
 // Summoned by a boss
 [[nodiscard]] constexpr bool is_helper(EnemyKind kind)
@@ -409,7 +417,7 @@ struct Cell
 // In the order of the floors
 enum class BossKind : unsigned char { slime, rat, spider, troll };
 enum class BossState : unsigned char { none, fighting, dying };
-enum class BossAttack : unsigned char { burst, ring, globs, summon, leap, falls };
+enum class BossAttack : unsigned char { burst, ring, globs, summon, leap, falls, cauldron };
 
 struct BossRules
 {
@@ -421,7 +429,7 @@ struct BossRules
     int most_helpers;
     int helpers_alive;
     int attack_count;
-    BossAttack attacks[5];                         // summoning comes last, so a full room leaves it out
+    BossAttack attacks[6];                         // summoning comes last, so a full room leaves it out
 };
 
 // In the order of BossKind
@@ -432,8 +440,8 @@ constexpr BossRules boss_rules[] = {
       { BossAttack::burst, BossAttack::falls, BossAttack::summon } },
     { spider_hit_points, spider_speed, spider_web_count, EnemyKind::spiderling, 2, 3, 4, 4,
       { BossAttack::burst, BossAttack::globs, BossAttack::leap, BossAttack::summon } },
-    { troll_hit_points, fast_speed, troll_ball_count, EnemyKind::warrior, 1, 1, 2, 5,
-      { BossAttack::ring, BossAttack::burst, BossAttack::globs, BossAttack::falls, BossAttack::summon } },
+    { troll_hit_points, fast_speed, troll_ball_count, EnemyKind::warrior, 1, 1, 2, 6,
+      { BossAttack::ring, BossAttack::burst, BossAttack::globs, BossAttack::falls, BossAttack::cauldron, BossAttack::summon } },
 };
 
 static_assert(sizeof(boss_rules) / sizeof(boss_rules[0]) == level_count);
@@ -651,9 +659,11 @@ private:
     [[nodiscard]] bool _strikes(const Rect& hurtbox) const;
     void _hurt_enemy(Enemy& enemy, const Vec& push, int damage);
     void _hurt_boss(int damage);
-    GAME_FAST void _shoot_enemy(const Vec& from, const Vec& velocity, int range, int damage = 1, bool poisons = false, bool burns = false);
+    GAME_FAST void _shoot_enemy(const Vec& from, const Vec& velocity, int range, int damage = 1, bool poisons = false, bool burns = false,
+                                bool cauldron = false);
     void _spray(const Vec& from, const Vec& aim, int count, int range, int damage, bool poisons, bool burns);
     void _throw_glob(const Vec& from, const Vec& to);
+    void _throw_cauldron(const Vec& from, const Vec& to, int damage);
     void _add(const EnemyShot& added);
     void _spawn(EnemyKind kind, const Vec& position, EnemyColour colour = EnemyColour::none);
     void _cast(Enemy& enemy);

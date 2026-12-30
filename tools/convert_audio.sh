@@ -73,6 +73,11 @@ troll_shot boss_troll_attack.ogg
 troll_dies boss_troll_die.ogg
 bone_crack bone_crack_1.ogg
 obstacle_break obstacle_break_1.ogg
+alchemist_idle_1 alchimyst_idle_1.ogg
+alchemist_idle_2 alchimyst_idle_2.ogg
+alchemist_hurt alchimyst_hurt.ogg
+alchemist_dies alchimyst_dies.ogg
+cauldron_clank cauldron_clank.ogg
 menu menu_bonk_1.ogg
 story_fall story_fall.ogg
 story_splash story_splash.ogg

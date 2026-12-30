@@ -155,6 +155,9 @@
 #include "bn_sprite_items_key.h"
 #include "bn_sprite_items_mage.h"
 #include "bn_sprite_items_small_spider.h"
+#include "bn_sprite_items_alchemist.h"
+#include "bn_sprite_items_cauldron.h"
+#include "bn_sprite_items_cauldron_piece.h"
 #include "bn_sprite_items_map.h"
 #include "bn_sprite_items_pickup.h"
 #include "bn_sprite_items_pillar_cross.h"
@@ -532,10 +535,12 @@ namespace
     {
         // In the order of game::EnemyKind
         static constexpr const bn::sprite_item* items[] = { &bn::sprite_items::zombie, &bn::sprite_items::warrior,
-                                                            &bn::sprite_items::mage, &bn::sprite_items::small_spider, &bn::sprite_items::slimelet,
+                                                            &bn::sprite_items::mage, &bn::sprite_items::small_spider,
+                                                            &bn::sprite_items::alchemist, &bn::sprite_items::slimelet,
                                                             &bn::sprite_items::ratling, &bn::sprite_items::spiderling };
         static constexpr const bn::sprite_item* wet_items[] = { &bn::sprite_items::zombie_wet, &bn::sprite_items::warrior_wet,
-                                                                &bn::sprite_items::mage_wet, &bn::sprite_items::small_spider, &bn::sprite_items::slimelet,
+                                                                &bn::sprite_items::mage_wet, &bn::sprite_items::small_spider,
+                                                                &bn::sprite_items::alchemist, &bn::sprite_items::slimelet,
                                                                 &bn::sprite_items::ratling, &bn::sprite_items::spiderling };
         static_assert(sizeof(items) / sizeof(items[0]) == int(game::EnemyKind::spiderling) + 1);
         static_assert(sizeof(wet_items) == sizeof(items));
@@ -650,7 +655,7 @@ namespace
         if(boss.attacking)
         {
             const bool spits = boss.attack == game::BossAttack::burst && boss.kind != game::BossKind::troll;
-            const bool throws = boss.attack == game::BossAttack::globs;
+            const bool throws = boss.attack == game::BossAttack::globs || boss.attack == game::BossAttack::cauldron;
             const int row = boss.kind == game::BossKind::rat ? 1 : spider ? (spits ? 3 : 2) : spits || throws ? 2 : 1;
             return row * 4 + bn::min((game::boss_attack_frames - boss.attacking) / 8, 3);
         }
@@ -680,6 +685,7 @@ View::Stage::Stage(const bn::camera_ptr& camera) :
     number(fixed_icon(bn::sprite_items::countdown, 0, 0)),
     drop(placed(bn::sprite_items::drop, camera)),
     tumbling(bn::sprite_affine_mat_ptr::create()),
+    turning(bn::sprite_affine_mat_ptr::create()),
     swollen(bn::sprite_affine_mat_ptr::create()),
     pressed_beside(bn::sprite_affine_mat_ptr::create()),
     pressed_above(bn::sprite_affine_mat_ptr::create())
@@ -1359,10 +1365,14 @@ void View::_draw_room(const game::World& world)
         stage.flying[2].set_item(thrown, bn::min(1, thrown.tiles_item().graphics_count() - 1));
         // Nothing poisons in the troll's room, there it holds his bones
         stage.flying[3].set_item(bn::sprite_items::enemy_shot, boss_here && game::BossKind(world.level) == game::BossKind::troll ? 5 : 4);
+        stage.flying[4].set_item(bn::sprite_items::cauldron, boss_here);
+        stage.flying[5].set_item(bn::sprite_items::cauldron_piece, 0);
+        stage.flying[6].set_item(bn::sprite_items::cauldron_piece, 1);
 
         for(int i = 0; i < game::max_enemy_shots; ++i)
         {
             stage.thrown[i] = 0;
+            stage.enemy_shots[i].remove_affine_mat();
             take_look(stage.enemy_shots[i], stage.flying[0]);
         }
     }
@@ -2041,11 +2051,14 @@ void View::_draw_shots(const game::World& world)
         }
 
         const bool bone = world.boss.kind == game::BossKind::troll && ! shot.burns;
-        const int thrown = shot.warded ? 4 : shot.falls ? 2 : shot.glob ? 1 : shot.poisons || bone ? 3 : 0;
+        const int thrown = shot.warded ? 7 : shot.cauldron ? (shot.glob ? 4 : 5 + i % 2) :
+                           shot.falls ? 2 : shot.glob ? 1 : shot.poisons || bone ? 3 : 0;
 
         if(thrown != stage.thrown[i])
         {
             stage.thrown[i] = thrown;
+            sprite.remove_affine_mat();
+
             if(shot.warded)
             {
                 sprite.set_item(bn::sprite_items::ward);
@@ -2054,6 +2067,16 @@ void View::_draw_shots(const game::World& world)
             {
                 take_look(sprite, stage.flying[thrown]);
             }
+
+            if(thrown >= 4 && ! shot.warded)
+            {
+                sprite.set_affine_mat(stage.turning);
+            }
+        }
+
+        if(shot.cauldron)
+        {
+            stage.turning.set_rotation_angle(_clock * 6 % 360);
         }
 
         if(shot.warded)
@@ -2419,6 +2442,8 @@ void View::_play(unsigned long long events, int level)
         { game::event_slimelet_dies, 1, { slimelet_dies, slimelet_dies, slimelet_dies }, 0.7, 1, 0 },
         { game::event_slimelet_dies, 1, { ratling_dies, ratling_dies, ratling_dies }, 0.7, 1, 1 },
         { game::event_slimelet_dies, 1, { spiderling_dies, spiderling_dies, spiderling_dies }, 0.7, 1, 2 },
+        { game::event_alchemist_dies, 1, { alchemist_dies, alchemist_dies, alchemist_dies }, 0.8, 1 },
+        { game::event_cauldron_breaks, 1, { cauldron_clank, cauldron_clank, cauldron_clank }, 0.8, 1 },
         { game::event_glob_lands, 1, { glob_splat, glob_splat, glob_splat }, 0.6, 1, 0 },
         { game::event_glob_lands, 1, { bag_split, bag_split, bag_split }, 0.6, 1, 1 },
         { game::event_glob_lands, 1, { web_rip, web_rip, web_rip }, 0.6, 1, 2 },
@@ -2430,12 +2455,14 @@ void View::_play(unsigned long long events, int level)
         { game::event_enemy_idle, 2, { enemy_idle_1, enemy_idle_2, enemy_idle_1 }, 0.6, 1 },
         { game::event_skeleton_idle, 2, { skeleton_idle_1, skeleton_idle_2, skeleton_idle_1 }, 0.6, 1 },
         { game::event_spider_idle, 2, { small_spider_idle_1, small_spider_idle_2, small_spider_idle_1 }, 0.6, 1 },
+        { game::event_alchemist_idle, 2, { alchemist_idle_1, alchemist_idle_2, alchemist_idle_1 }, 0.6, 1 },
         { game::event_slimelet_idle, 2, { boss_idle_1, boss_idle_2, boss_idle_1 }, 0.4, 2, 0 },
         { game::event_slimelet_idle, 2, { rat_idle_1, rat_idle_2, rat_idle_1 }, 0.4, 2, 1 },
         { game::event_slimelet_idle, 2, { spider_idle_1, spider_idle_2, spider_idle_1 }, 0.4, 2, 2 },
         { game::event_enemy_hurt, 1, { enemy_hurt, enemy_hurt, enemy_hurt }, 0.6, 1 },
         { game::event_skeleton_hurt, 1, { skeleton_hurt, skeleton_hurt, skeleton_hurt }, 0.6, 1 },
         { game::event_spider_hurt, 1, { small_spider_hurt, small_spider_hurt, small_spider_hurt }, 0.6, 1 },
+        { game::event_alchemist_hurt, 1, { alchemist_hurt, alchemist_hurt, alchemist_hurt }, 0.6, 1 },
         { game::event_impact, 3, { impact_1, impact_2, impact_3 }, 0.8, 1 },
         { game::event_shot, 1, { shot, shot, shot }, 0.6, 1 },
         { game::event_menu, 1, { menu, menu, menu }, 0.8, 1 },

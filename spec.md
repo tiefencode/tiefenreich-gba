@@ -231,7 +231,7 @@ not used.
   GBA: shot, shot impact, player hurt, enemy hurt and death, slimelet death,
   doors closing and opening, unlocking, opening a chest, a sword strike, a drop, pickup,
   healing, staff set, hit, broken (with the original's alarm) and charged again, a landing glob,
-  the boss appearing, shooting and dying, the exit appearing, a crate or barrel breaking. Zombies groan
+  the boss appearing, shooting and dying, the exit appearing, a crate, barrel or cauldron breaking. Zombies groan
   every 4 to 8 s, the boss and slimelets every 2 to 4 s.
 - **SOUND-3** Every hit on the player shall be heard: when all channels are
   taken, less important sounds give way first.
@@ -422,12 +422,12 @@ The rules are the original's. They extend the rules for the staff in stage 1.
 
 - **ENEMY-1** Each enemy of a wave shall be a zombie or a skeleton warrior with
   equal chance, as in the original's Depths.
-- **ENEMY-2** Zombies, skeleton warriors, skeleton mages and spiders shall have the same
+- **ENEMY-2** Zombies, skeleton warriors, skeleton mages, spiders and alchemists shall have the same
   speed and hit points. The original's skeletons and spider hold out less, and its
   warrior and spider are faster.
 - **ENEMY-3** At most one enemy of a wave shall be a costly one, as these take the
   most time per frame: a skeleton mage from the second floor on, a spider from the
-  third on, each of those a floor has equally likely.
+  third on, an alchemist from the fourth on, each of those a floor has equally likely.
 - **ENEMY-4** Obstacles that stop the player's shots shall stop the enemies'
   shots, too.
 - **ENEMY-5** Half of all waves shall have one colour, worn by at least one
@@ -438,7 +438,7 @@ The rules are the original's. They extend the rules for the staff in stage 1.
     with full hit points, by chance blue again, otherwise plain. The original
     splits it into two or three weaker ones. Blue enemies are hard on purpose,
     as in the original, and are not weakened to make the game easier.
-- **ENEMY-6** Skeletons and spiders shall have the original's voices of their own: now and
+- **ENEMY-6** Skeletons, spiders and alchemists shall have the original's voices of their own: now and
   then, when hurt and when dying.
 - **ENEMY-7** WHEN the last enemy of a wave dies, all enemy shots shall vanish.
 - **ENEMY-8** No enemy, helper or boss on any floor shall walk faster than one
@@ -451,6 +451,15 @@ The rules are the original's. They extend the rules for the staff in stage 1.
   stand there facing it and spit three poisonous shots at once from before its head. WHILE
   its target is closer than the distance it keeps, it shall back off. The original
   spits 8 to 10 shots of different sizes, which slow down.
+- **ENEMY-11** The alchemist shall walk like a zombie and throw cauldrons at the player
+  or the nearer staff. The original also throws them straight.
+- **ENEMY-12** A cauldron shall tumble in an arc over everything to where its target
+  stood at the throw, harmless on its way, and break there with a clank into glowing
+  pieces that fly apart as the shots of a glob do, hurt and set the player on fire (STATUS-8).
+  They glow so that they are seen on the dark floor. In the original, 12 to 16 drops
+  fly out of it and its pieces are only seen.
+- **ENEMY-13** The alchemist, the cauldron and its pieces shall live in the places of the
+  font's sprite palette that no text uses, as the fullest wave can need all 16 palettes.
 
 ### 2b: Music
 
@@ -569,10 +578,13 @@ comes filled.
 | Pickup in a chest: key, half heart, heart | 46 %, 26 %, 28 % | original, without coins |
 | Room reward: crystal | 20 % | new; about 1.8 crystals a run, about as many as in a run over the original's four floors. On the later floors stage 4 sets it |
 | Room reward: nothing, key, half heart, heart, one-use item | 18 %, 21 %, 21 %, 13 %, 7 % | the original's shares of what the crystals leave, without coins |
-| Zombie, skeleton warrior, skeleton mage, spider: hit points, speed | 21, 30 px per s | the original's zombie |
+| Zombie, skeleton warrior, skeleton mage, spider, alchemist: hit points, speed | 21, 30 px per s | the original's zombie |
 | Mage shot: pace, speed, range, damage | every 2 s give or take 0.3 s, 90 px per s, 120 px, half a heart | original |
 | Spider's spit: pace, speed, range, damage | every 2.5 s give or take 0.3 s, 64 to 96 px per s, 80 px, half a heart | original, but at one speed all the way and spread as the boss's burst |
 | Spider: reach, distance it keeps | 56 px, 32 px | original |
+| Alchemist: pace | every 2.2 s give or take 0.3 s | original |
+| Cauldron: speed, width | 75 px per s, 16 px, the troll's 21 px | faster than the original's 51 px per s, or the player just walks away from it; width original |
+| Pieces of a cauldron: number, range, damage | 6, 40 px, half a heart | as a glob's; the original's drops fly about 28 px |
 | Waves with a costly enemy | 50 % | new |
 | Enemies of a coloured wave that wear the colour | 60 % each, at least one | original |
 | Yellow | speed x 1.5 | slower than the original's 2.2 |
@@ -734,10 +746,10 @@ each playable and accepted on its own:
 - **4b, Krypta:** the cages and the spider.
 - **4c, Schwelle:** the light and the troll.
 
-Left out on purpose: the original's bone thrower and alchemist as
-regular enemies, trickles and puddles, swinging cages, the rat's cheese and
-scratch, the spider's thread, slowing, eggs that can be shot, the
-troll's cauldron, coloured bosses, the blocked door on arrival.
+Left out on purpose: the original's bone thrower as a
+regular enemy, trickles and puddles, swinging cages, the rat's cheese and
+scratch, the spider's thread, slowing, eggs that can be shot, coloured bosses,
+the blocked door on arrival.
 
 ### Floors
 
@@ -805,8 +817,8 @@ green (STATUS-7).
   but poisons (STATUS-7). The spider dies with the voice of the original's small
   one, as it has none.
 - **TROLL-1** The troll shall walk and attack at a fixed interval, choosing at
-  random among ring, burst, bone balls, bone piles and summoning a skeleton
-  warrior.
+  random among ring, burst, bone balls, bone piles, a cauldron (ENEMY-12) and
+  summoning a skeleton warrior.
 - **TROLL-2** Bone piles shall fall at a distance from the player and lie. WHEN
   the player comes near, a shot hits one or 15 s are over, it shall burst into
   shots as the balls do. They vanish with the troll.
@@ -819,7 +831,7 @@ green (STATUS-7).
 | Hit points | 262.5 | 337.5 | 525 | three quarters of the original, as the slime |
 | Speed | 37.5 px per s | 90 px per s | 45 px per s | ENEMY-8; the original's rat has 55, its spider 120 |
 | Attack interval | one per stop | one per stop, then 1 s of rest | 2 s | the troll a quarter slower than the original, as the slime |
-| Thrown at once | 3 bags | 2 web balls | 2 bone balls or 3 piles | simplified |
+| Thrown at once | 3 bags | 2 web balls | 2 bone balls, 3 piles or a cauldron | simplified |
 | Shots of each burst object | 6 | 6 | 6 | as the slime's globs |
 | Helpers per summoning, most alive | 2 to 3, 4 | 2 to 3, 4 | 1, 2 | fewer than the original |
 | Helper hit points, speed | 7, 45 px per s | 3.5, 45 px per s | those of the skeleton warrior | hit points original, speed ENEMY-8 |
@@ -881,7 +893,8 @@ other effect beside the colour.
   the player's and the rat's bags, the spit of both spiders and the shots of a green
   mage. Nothing else of a boss poisons.
 - **STATUS-8** The shots of the troll's ring and burst shall set the player on
-  fire and be orange. The shots of its bones shall be white and not burn.
+  fire and be orange, and so shall the pieces of every cauldron. The shots of its bones shall
+  be white and not burn.
 
 ### 5b: Green enemies
 

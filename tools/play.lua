@@ -252,13 +252,14 @@ local function hurt_is_playing()
 end
 
 local over, over_once, last_keys, story, well = false, false, 0, 0, 0
-local places, at_room, burst, resumed = {}, -1, -100, -100
+local held = false
+local places, at_room, burst, shattered, resumed = {}, -1, -100, -100, -100
 local helped = 0
 local stood, last_x, last_y = 0, 0, 0
 local left_by_boss = 0
 local lingered, near_x, near_y = 0, 0, 0           -- on a few pixels, also when it trembles between two crates
 local last_missed, last_events = 0, 0
--- The worst cases of the acceptance, forced or waited for: a blue wave of three with a mage or, from the Krypta on, a spider, four slimelets with a ring, four
+-- The worst cases of the acceptance, forced or waited for: a blue wave of three with a mage or, in the Krypta, a spider, in the Schwelle an alchemist, four slimelets with a ring, four
 -- ratlings with bags, four spiderlings with web balls, two warriors with piles of bones, the fullest pause
 local FORCED = 1 << 5 | 1 << 7 | 1 << 8 | 1 << 9 | 1 << 10 | 1 << 11 | 1 << 12 | 1 << 13 | 1 << 19 | 1 << 22 | 1 << 23 | 1 << 24 | 1 << 27 | 1 << 28 | 1 << 29 | 1 << 30 | 1 << 32
 local real_items, real_visited = 0, {}
@@ -283,6 +284,8 @@ local function on_frame()
         shot("breaks" .. int(at.room))
         burst = frame
     end
+    if emu:read32(game + at.events + 4) & 1 << 6 ~= 0 then shattered = frame end
+    if frame == shattered + 6 then shot("cauldron" .. int(at.room)) end
     for _, age in ipairs({ 2, 8, 14, 24 }) do
         if frame == burst + age then shot("burst" .. age) end
     end
@@ -498,14 +501,34 @@ local function on_frame()
         elseif fights_boss and emu:read8(game + at.boss) == 2 then
             for i = 0, 2 do emu:write8(game + at.staffs + i * at.staff_size, 0) end
         end
+        -- In the Schwelle the wave of an alchemist and the troll hold out until a cauldron has broken
+        if level == 3 then
+            local alchemist = false
+            for i = 0, at.max_enemies - 1 do
+                local base = game + at.enemies + i * at.enemy_size
+                alchemist = alchemist or emu:read8(base) == 4 and emu:read8(base + at.enemy_state) == 2
+            end
+            local holds = (fights_boss or alchemist) and not taken["cauldron" .. room]
+            if holds or held then
+                for i = 0, at.max_enemies - 1 do
+                    emu:write32(game + at.enemies + i * at.enemy_size + at.enemy_hit_points, holds and 1 << 20 or 84)
+                end
+                if holds and fights_boss then emu:write32(game + at.boss_hit_points, 2000) end
+            end
+            held = holds
+        end
         if count >= 3 then shot("wave" .. room) end
         fighting = count > 0
         if count > most_enemies then most_enemies = count end
         if int(at.wave_left) == 3 then
             emu:write32(game + at.costly, 2)
-            emu:write8(game + at.costly_kind, level > 1 and 3 or 2)
+            emu:write8(game + at.costly_kind, level > 0 and level + 1 or 2)
             emu:write8(game + at.colour, 3 + room % 2)
             emu:write32(game + at.carriers, 7)
+        end
+        if level == 3 and int(at.wave_left) == 2 and emu:read8(game + at.waiting) == 1 then
+            emu:write32(game + at.costly, 1)
+            emu:write8(game + at.costly_kind, 4)
         end
         if fights_boss and int(at.boss_hit_points) < 600 then shot("boss") end
         local waiting = int(at.wave_left) > 0 and emu:read8(game + at.waiting) == 1
