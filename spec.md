@@ -760,10 +760,10 @@ troll's cauldron, coloured bosses, the blocked door on arrival.
   1 to 3 s after the last one and end in a small splash, without a sound.
 - **MOOD-2** In the Zisterne, shallow water shall cover the floor, half
   transparent, 6 px up every wall and door, still with a few wandering streaks
-  of light. It is clearly bluer than the stone, with a bright line along the walls, and runs
-  into the doorways. Figures and obstacles stand in it with their lowest
-  8 px, a third of small ones, below a bright line, and cast no shadow; shots and
-  pickups are dry. It moves as the well's (WELL-6).
+  of light. It is clearly bluer than the stone and runs into the doorways.
+  Figures and obstacles stand in it with their lowest 8 px, a third of small
+  ones, and cast no shadow; a bright line marks the water on obstacles, but not
+  on figures, walls and doors. Shots and pickups are dry. It moves as the well's (WELL-6).
   Sheets already mixed with its colour show them, so no figure takes a second
   sprite as in the well.
 - **MOOD-3** In the Krypta, two cages shall hang still from the upper edge, part
