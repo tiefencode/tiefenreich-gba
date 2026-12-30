@@ -1044,8 +1044,6 @@ def main():
         write_sprite(name, [outline(frame, step) for step in range(9) for frame in sheet[:36]], (32, 32), palette)
     write_sprite("enemy_shot", slime + red + white + fire + poison + bone + slowing, (8, 8), palette)
     write_sprite("health_bar", health, (8, 8), palette)
-    write_sprite("shadow", [ellipse(17, 6, 32, 16), ellipse(23, 8, 32, 16)], (32, 16))
-    write_sprite("boss_shadow", [ellipse(56, 14, 64, 32)], (64, 32))
 
     groups = (("arch", "block_moss", "block_overgrown", "block_stack", "pillar_cross", "pillar_vine", "sarcophagus",
                "statue_niche", "tablet", "wall_broken", "wall_niche", "column_base", "column_stump"),
@@ -1127,6 +1125,8 @@ def main():
     letters = font(OUT.parent / "third_party/butano/common/graphics/common_variable_8x16_font.bmp", font_colours)
     write_sprite("alchemist", [[[p and min(greys, key=lambda c: distance(p, c)) for p in row] for row in f] for f in wizard], (32, 32), letters)
     write_sprite("cauldron", [place(picture, 32, 32, bottom=False) for picture in pots], (32, 32), letters)
+    write_sprite("shadow", [ellipse(17, 6, 32, 16), ellipse(23, 8, 32, 16)], (32, 16), letters)
+    write_sprite("boss_shadow", [ellipse(56, 14, 64, 32)], (64, 32), letters)
 
     def solid(picture):
         return [[p or (0, 0, 0) for p in row] for row in picture]

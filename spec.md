@@ -331,7 +331,8 @@ effects (green and black ones came with stage 5); enemy sizes.
 - **ITEM-4** Damage, fire rate, range and shot items shall also apply to the
   standing staff.
 - **ITEM-5** Shot items shall work together: a fan of bouncing, piercing shots
-  is possible.
+  is possible. At most nine shots of the player and the staffs fly at once, what
+  is more is left out, or full fights would drop frames; the original has no limit.
 - **ITEM-6** The sword shall strike with the player's damage. Shots keep their
   speed whatever the fire rate; the original's fly faster with it.
 - **ITEM-7** A death shall take all items, unless the Münze für den Fährmann
@@ -376,7 +377,7 @@ effects (green and black ones came with stage 5); enemy sizes.
 - **FRIEND-5** The eye flies over everything. Stinki walks around obstacles.
 - **FRIEND-6** Stinki shall come along to a quarter of the rooms entered for the first
   time and be gone in the next. "Raum neu" keeps it.
-- **FRIEND-7** Both use the colours of the hearts, as no sprite palette is left, so
+- **FRIEND-7** Both use the colours of the hearts, as sprite palettes are scarce, so
   the eye's iris is red instead of yellow. The eye is set by hand after the
   original, 9 px wide on its round and 10 px flying, as halving it leaves no round
   shape. They do not show in the well and outdoors.
@@ -457,8 +458,8 @@ The rules are the original's. They extend the rules for the staff in stage 1.
   stood at the throw, harmless on its way, and burst there with a clank into
   orange shots that fly apart as those of a glob do and set the player on fire (STATUS-8).
   The original's flying splinters are left out.
-- **ENEMY-13** The alchemist and the cauldron shall live in the places of the
-  font's sprite palette that no text uses, as the fullest wave can need all 16 palettes.
+- **ENEMY-13** The alchemist, the cauldron and all shadows shall live in the places of the
+  font's sprite palette that no text uses, so the fullest wave leaves one of the 16 free.
 - **ENEMY-14** The bone thrower shall walk like a zombie and throw one bone at a time at the
   player or the nearer staff, the next one only after its last one is gone.
 - **ENEMY-15** The bone shall leave to the left or right of its target by chance, spin and
@@ -937,7 +938,7 @@ other effect beside the colour.
   shots, or at the end of its way, it shall burst into six drops with the sound
   of the rat's bag. Bag and drops do the damage of a plain shot (3.5) and poison
   for 3 s. The drops fly as the player's shots, are green (STATUS-7) and spare whom the bag hit.
-  Fewer fly while there are many other shots, as those share the twelve sprites.
+  Fewer fly while there are many other shots, as those share the nine sprites (ITEM-5).
   Shot items act on the drops, which stay green with the Glutkäfer. In the
   original the bag itself does no damage, and 8 to 12 drops fly 28 px.
 
@@ -948,8 +949,8 @@ other effect beside the colour.
   time back to full and never adds up.
 - **SLOW-2** Slowing shall stay with the player through doors, and healing shall not
   end it. Staffs are never slowed.
-- **SLOW-3** The pace alone shall show it: a colour would need a sprite palette, and
-  none is left.
+- **SLOW-3** The pace alone shall show it: a colour would take the last free
+  sprite palette.
 - **SLOW-4** The shots of the boss spider's web balls and of the ring at its landing
   shall slow and stay white.
 - **BLACK-1** A coloured wave can also be black, as GREEN-1 says. A touch, a

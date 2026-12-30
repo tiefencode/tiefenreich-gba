@@ -190,7 +190,7 @@ constexpr int ending_y = 128;                      // where the figure stands: i
 constexpr int light_frames = 60;
 
 constexpr int max_enemies = 8;
-constexpr int max_shots = 12;
+constexpr int max_shots = 9;
 constexpr int barrel_damage = 6;                   // times a plain shot's
 constexpr int max_shards = 3;                      // barrels seen breaking at once
 constexpr int max_circling = 5;
