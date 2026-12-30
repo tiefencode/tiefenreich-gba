@@ -1298,6 +1298,27 @@ static void test_the_wine_barrel_hits_hard_and_seldom()
     CHECK(world.enemies[0].hit_points <= 0);
 }
 
+static void test_a_chestnut_takes_the_place_of_a_barrel()
+{
+    World world = holding(bit(Item::wine_barrel) | bit(Item::chestnut));
+    int chestnuts = 0;
+    int barrels = 0;
+    for(int i = 0; i < 200; ++i)
+    {
+        for(Shot& shot : world.shots) shot.alive = false;
+        for(Shards& broken : world.shards) broken.left = 0;
+        world.player.position = at(270, 90);
+        CHECK(run_until(world, 200, "b", [&]{ return world.shots[0].alive; }));
+        const bool harder = world.shots[0].harder;
+        CHECK(world.shots[0].barrel == ! harder);
+        CHECK(world.shots[0].damage == (harder ? harder_factor : 1) * barrel_damage * base.damage);
+        CHECK(run_until(world, 200, "", [&]{ return ! world.shots[0].alive; }));
+        CHECK((world.shards[0].left > 0) == ! harder);
+        ++(harder ? chestnuts : barrels);
+    }
+    CHECK(chestnuts > 15 && chestnuts < 60 && barrels > 0);
+}
+
 static void test_a_barrel_breaks_where_it_ends()
 {
     // At an enemy, at a wall and at the end of its range
@@ -2434,6 +2455,7 @@ int main()
     test_the_skunk_walks_around_obstacles_and_fights();
     test_more_items_than_a_word_has_bits_can_be_found();
     test_the_wine_barrel_hits_hard_and_seldom();
+    test_a_chestnut_takes_the_place_of_a_barrel();
     test_a_barrel_breaks_where_it_ends();
     test_shots_circle_the_player_while_shooting();
     test_a_circling_shot_hurts_whom_it_touches();

@@ -1618,7 +1618,7 @@ void World::_shoot(const Vec& from, const Vec& velocity, int lift, int circling)
             shot.lift = lift;
             shot.damage = (harder ? harder_factor : 1) * (stats.barrels ? barrel_damage : 1) * stats.damage;
             shot.harder = harder;
-            shot.barrel = stats.barrels;
+            shot.barrel = stats.barrels && ! harder;
             shot.target = -1;
             shot.circles = circles;
             // Up is three quarters of a turn, and the others follow
@@ -3333,7 +3333,7 @@ void World::_step_enemy_shots()
                 for(int i = 0; i < glob_drops; ++i)
                 {
                     _shoot_enemy(shot.position, turned({ boss_shot_speed, 0 }, turn + i * full_turn / glob_drops),
-                                 glob_drop_range, 1, boss.kind == BossKind::rat);
+                                 glob_drop_range, 1, boss.kind == BossKind::rat, boss.kind == BossKind::troll);
                 }
             }
             continue;

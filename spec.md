@@ -349,11 +349,12 @@ effects (green ones came with stage 5); enemy sizes.
 - **DART-1** With the Dartscheibe a shot shall turn by up to 60° per second towards
   the nearest enemy or boss that is less than 90° off its way and that it has not
   hit yet.
-- **BARREL-1** With the Weinfass every shot shall be a barrel that tumbles and breaks
-  into three splinters where it ends, with the sound of a breaking crate. It hits
-  in an area 1.5 times as wide, on top of the Frosch's and the Kastanie's.
-- **BARREL-2** A barrel that is a chestnut (Kastanie) shall look as any barrel and do
-  double damage. The Glutkäfer changes no barrel's look.
+- **BARREL-1** With the Weinfass every shot but a chestnut shall be a barrel that
+  tumbles and breaks into three splinters where it ends, with the sound of a breaking
+  crate. It hits in an area 1.5 times as wide, on top of the Frosch's.
+- **BARREL-2** With the Kastanie, too, a chestnut shall fly in a barrel's place, look,
+  hit and end as any chestnut, and do double a barrel's damage. The Glutkäfer changes
+  no barrel's look.
 - **RING-1** WHILE the player has the Schutzring mit Mondstein, a pale blue, half
   transparent line shall run around the figure, and a gleam shall cross it every
   3 s, as in the original. It does not show in the well, on a hurt or a dying
@@ -777,7 +778,7 @@ troll's cauldron, coloured bosses, the blocked door on arrival.
 BOSS-1, 3, 4, 5 and 6 hold for every boss; its helpers count as slimelets do. Each
 new boss has one trait of its own and otherwise uses the slime's attacks, or lets
 things fall, with its own pictures and sounds. The slime's shots are yellow, the rat's red as those
-of every enemy, the spider's white, the troll's like fire; whatever poisons is
+of every enemy, the spider's white, the troll's orange; whatever poisons is
 green (STATUS-7).
 
 - **RAT-1** The rat shall run at its target for 2 to 3 s, then stand and attack
@@ -871,8 +872,8 @@ other effect beside the colour.
 - **STATUS-7** Every shot that poisons shall be green, and no other: the drops of
   the player's and the rat's bags, the spider's spit and the shots of a green
   mage. Nothing else of a boss poisons.
-- **STATUS-8** The shots of the troll's ring and burst shall set the player on
-  fire, as in the original. Its bones do not burn.
+- **STATUS-8** Every shot of the troll shall set the player on fire and be
+  orange. In the original its bones do not burn.
 
 ### 5b: Green enemies
 
