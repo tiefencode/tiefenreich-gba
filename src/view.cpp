@@ -1341,7 +1341,8 @@ void View::_draw_room(const game::World& world)
         stage.flying[0].set_item(bn::sprite_items::enemy_shot, shot_frame(world));
         stage.flying[1].set_item(thrown);
         stage.flying[2].set_item(thrown, bn::min(1, thrown.tiles_item().graphics_count() - 1));
-        stage.flying[3].set_item(bn::sprite_items::enemy_shot, 4);
+        // Nothing poisons in the troll's room, there it holds his bones
+        stage.flying[3].set_item(bn::sprite_items::enemy_shot, boss_here && game::BossKind(world.level) == game::BossKind::troll ? 5 : 4);
 
         for(int i = 0; i < game::max_enemy_shots; ++i)
         {
@@ -2023,7 +2024,8 @@ void View::_draw_shots(const game::World& world)
             continue;
         }
 
-        const int thrown = shot.warded ? 4 : shot.poisons ? 3 : shot.falls ? 2 : shot.glob;
+        const bool bone = world.boss.kind == game::BossKind::troll && ! shot.burns;
+        const int thrown = shot.warded ? 4 : shot.falls ? 2 : shot.glob ? 1 : shot.poisons || bone ? 3 : 0;
 
         if(thrown != stage.thrown[i])
         {
