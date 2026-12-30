@@ -1618,7 +1618,7 @@ void World::_shoot(const Vec& from, const Vec& velocity, int lift, int circling)
             shot.lift = lift;
             shot.damage = (harder ? harder_factor : 1) * (stats.barrels ? barrel_damage : 1) * stats.damage;
             shot.harder = harder;
-            shot.barrel = stats.barrels;
+            shot.barrel = stats.barrels && ! harder;
             shot.target = -1;
             shot.circles = circles;
             // Up is three quarters of a turn, and the others follow

@@ -349,11 +349,12 @@ effects (green ones came with stage 5); enemy sizes.
 - **DART-1** With the Dartscheibe a shot shall turn by up to 60° per second towards
   the nearest enemy or boss that is less than 90° off its way and that it has not
   hit yet.
-- **BARREL-1** With the Weinfass every shot shall be a barrel that tumbles and breaks
-  into three splinters where it ends, with the sound of a breaking crate. It hits
-  in an area 1.5 times as wide, on top of the Frosch's and the Kastanie's.
-- **BARREL-2** A barrel that is a chestnut (Kastanie) shall look as any barrel and do
-  double damage. The Glutkäfer changes no barrel's look.
+- **BARREL-1** With the Weinfass every shot but a chestnut shall be a barrel that
+  tumbles and breaks into three splinters where it ends, with the sound of a breaking
+  crate. It hits in an area 1.5 times as wide, on top of the Frosch's.
+- **BARREL-2** With the Kastanie, too, a chestnut shall fly in a barrel's place, look,
+  hit and end as any chestnut, and do double a barrel's damage. The Glutkäfer changes
+  no barrel's look.
 - **RING-1** WHILE the player has the Schutzring mit Mondstein, a pale blue, half
   transparent line shall run around the figure, and a gleam shall cross it every
   3 s, as in the original. It does not show in the well, on a hurt or a dying
