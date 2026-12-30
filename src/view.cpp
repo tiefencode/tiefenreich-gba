@@ -1035,7 +1035,11 @@ void View::_draw_ending(const game::Game& game)
 
         if(shot.alive)
         {
-            if(! shot.barrel)
+            if(world.stats.barrels)
+            {
+                sprite.set_item(shot.barrel ? bn::sprite_items::wine_barrel : bn::sprite_items::chestnut);
+            }
+            else
             {
                 show_frame(sprite, bn::sprite_items::shot, world.stats.ignites);
             }

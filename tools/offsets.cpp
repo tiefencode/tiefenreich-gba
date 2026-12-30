@@ -39,6 +39,7 @@ int main()
     FIELD("boss_hit_points", world.boss.hit_points);
     FIELD("boss_attacking", world.boss.attacking);
     FIELD("boss_attack", world.boss.attack);
+    FIELD("shots", world.shots);
     FIELD("enemies", world.enemies);
     FIELD("room", world.room);
     FIELD("wave_left", world.wave_left);
@@ -57,6 +58,8 @@ int main()
     FIELD("boss_poisoned", world.boss.poisoned);
     FIELD("carriers", world._carriers);
     std::printf("max_enemies = %d,\n", max_enemies);
+    std::printf("max_shots = %d, shot_size = %zu, shot_harder = %zu, shot_barrel = %zu,\n", max_shots, sizeof(Shot),
+                offsetof(Shot, harder), offsetof(Shot, barrel));
     std::printf("enemy_size = %zu, enemy_state = %zu, enemy_position = %zu, enemy_hit_points = %zu, enemy_burning = %zu, enemy_poisoned = %zu,\n", sizeof(Enemy), offsetof(Enemy, state),
                 offsetof(Enemy, position), offsetof(Enemy, hit_points), offsetof(Enemy, burning), offsetof(Enemy, poisoned));
     std::printf("max_obstacles = %d, obstacle_size = %zu, footprint = %zu, movable = %zu, broken = %zu,\n", max_obstacles,

@@ -201,8 +201,8 @@ The original's, without its facts about the run.
 - **END-3** The ending shall show the items of the run and beside them the
   player's figure, twice as large, which shoots downwards for 1 s and then
   stands. The figure always has its staff and leaves out what the
-  bean enlarges; its shots all look like plain ones. The rows of items start at
-  the left instead of being centred.
+  bean enlarges; its shots all look like plain ones, with the Weinfass like
+  barrels and chestnuts. The rows of items start at the left instead of being centred.
 - **END-4** WHEN the ending has shown for 3 s, it shall offer the title; A or
   Start leads there. The original's bonus round is left out.
 
