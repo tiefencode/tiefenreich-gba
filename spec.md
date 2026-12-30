@@ -785,7 +785,7 @@ troll's cauldron, coloured bosses, the blocked door on arrival.
 BOSS-1, 3, 4, 5 and 6 hold for every boss; its helpers count as slimelets do. Each
 new boss has one trait of its own and otherwise uses the slime's attacks, or lets
 things fall, with its own pictures and sounds. The slime's shots are yellow, the rat's red as those
-of every enemy, the spider's white, the troll's like fire; whatever poisons is
+of every enemy, the spider's white, the troll's orange; whatever poisons is
 green (STATUS-7).
 
 - **RAT-1** The rat shall run at its target for 2 to 3 s, then stand and attack
@@ -879,8 +879,8 @@ other effect beside the colour.
 - **STATUS-7** Every shot that poisons shall be green, and no other: the drops of
   the player's and the rat's bags, the spit of both spiders and the shots of a green
   mage. Nothing else of a boss poisons.
-- **STATUS-8** The shots of the troll's ring and burst shall set the player on
-  fire, as in the original. Its bones do not burn.
+- **STATUS-8** Every shot of the troll shall set the player on fire and be
+  orange. In the original its bones do not burn.
 
 ### 5b: Green enemies
 
