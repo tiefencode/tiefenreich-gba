@@ -454,11 +454,10 @@ The rules are the original's. They extend the rules for the staff in stage 1.
 - **ENEMY-11** The alchemist shall walk like a zombie and throw cauldrons at the player
   or the nearer staff. The original also throws them straight.
 - **ENEMY-12** A cauldron shall tumble in an arc over everything to where its target
-  stood at the throw, harmless on its way, and break there with a clank into glowing
-  pieces that fly apart as the shots of a glob do, hurt and set the player on fire (STATUS-8).
-  They glow so that they are seen on the dark floor. In the original, 12 to 16 drops
-  fly out of it and its pieces are only seen.
-- **ENEMY-13** The alchemist, the cauldron and its pieces shall live in the places of the
+  stood at the throw, harmless on its way, and burst there with a clank into
+  orange shots that fly apart as those of a glob do and set the player on fire (STATUS-8).
+  The original's flying splinters are left out.
+- **ENEMY-13** The alchemist and the cauldron shall live in the places of the
   font's sprite palette that no text uses, as the fullest wave can need all 16 palettes.
 
 ### 2b: Music
@@ -583,8 +582,8 @@ comes filled.
 | Spider's spit: pace, speed, range, damage | every 2.5 s give or take 0.3 s, 64 to 96 px per s, 80 px, half a heart | original, but at one speed all the way and spread as the boss's burst |
 | Spider: reach, distance it keeps | 56 px, 32 px | original |
 | Alchemist: pace | every 2.2 s give or take 0.3 s | original |
-| Cauldron: speed, width | 75 px per s, 16 px, the troll's 21 px | faster than the original's 51 px per s, or the player just walks away from it; width original |
-| Pieces of a cauldron: number, range, damage | 6, 40 px, half a heart | as a glob's; the original's drops fly about 28 px |
+| Cauldron: speed, width | 75 px per s, 16 px, the troll's 21 px | faster than the original's 51 px per s, or the player just walks away from it; width original, there 15 px for the small one |
+| Shots of a cauldron: number, range, damage | 5, 40 px, half a heart | range as a glob's; the original has 12 to 16 that fly about 28 px |
 | Waves with a costly enemy | 50 % | new |
 | Enemies of a coloured wave that wear the colour | 60 % each, at least one | original |
 | Yellow | speed x 1.5 | slower than the original's 2.2 |
@@ -798,7 +797,7 @@ the blocked door on arrival.
 BOSS-1, 3, 4, 5 and 6 hold for every boss; its helpers count as slimelets do. Each
 new boss has one trait of its own and otherwise uses the slime's attacks, or lets
 things fall, with its own pictures and sounds. The slime's shots are yellow, the rat's red as those
-of every enemy, the spider's white, the troll's orange (STATUS-8); whatever poisons is
+of every enemy, the spider's white, the troll's and every cauldron's orange (STATUS-8); whatever poisons is
 green (STATUS-7).
 
 - **RAT-1** The rat shall run at its target for 2 to 3 s, then stand and attack
@@ -894,7 +893,7 @@ other effect beside the colour.
   the player's and the rat's bags, the spit of both spiders and the shots of a green
   mage. Nothing else of a boss poisons.
 - **STATUS-8** The shots of the troll's ring and burst shall set the player on
-  fire and be orange, and so shall the pieces of every cauldron. The shots of its bones shall
+  fire and be orange, and so shall those of every cauldron. The shots of its bones shall
   be white and not burn.
 
 ### 5b: Green enemies

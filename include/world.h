@@ -76,8 +76,8 @@ constexpr int small_spider_reach = 56;             // from there it stands and s
 constexpr int small_spider_retreat = 32;           // any closer and it backs off
 constexpr int alchemist_interval = 132;
 constexpr int cauldron_speed = 320;                // 51 px/s would be the original's 103
-constexpr int cauldron_pieces = 6;                 // 12 to 16 drops in the original
-constexpr int black_shots = 6;                      // of the ring of a dead one, 8 in the original
+constexpr int cauldron_shots = 5;                  // 12 to 16 drops in the original
+constexpr int black_shots = 6;                     // of the ring of a dead one, 8 in the original
 constexpr int blue_again = 30;                     // percent of those after a blue one
 constexpr int flash_frames = 6;
 constexpr int burn_frames = 270;
@@ -356,7 +356,7 @@ struct EnemyShot
     int warded = 0;                                // frames for which it still goes out at the ring, harmless
     bool poisons = false;
     bool burns = false;
-    bool cauldron = false;                         // or one of its pieces, if it is no glob
+    bool cauldron = false;
     bool slows = false;
 };
 
@@ -665,7 +665,7 @@ private:
     void _hurt_enemy(Enemy& enemy, const Vec& push, int damage);
     void _hurt_boss(int damage);
     GAME_FAST void _shoot_enemy(const Vec& from, const Vec& velocity, int range, int damage = 1, bool poisons = false, bool burns = false,
-                                bool cauldron = false, bool slows = false);
+                                bool slows = false);
     void _spray(const Vec& from, const Vec& aim, int count, int range, int damage, bool poisons, bool burns);
     void _throw_glob(const Vec& from, const Vec& to);
     void _throw_cauldron(const Vec& from, const Vec& to, int damage);
