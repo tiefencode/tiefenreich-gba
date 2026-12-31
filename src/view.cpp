@@ -1767,7 +1767,7 @@ void View::_darken_player(const bn::sprite_palette_item& own, bool slowed)
     }
 
     const bn::span<const bn::color> bright = own.colors_ref();
-    const int brightness = (19 + 9 * bn::degrees_lut_cos(_clock * 4 % 360)).round_integer();
+    const int brightness = (26 + 4 * bn::degrees_lut_cos(_clock * 4 % 360)).round_integer();
     bn::array<bn::color, 16> colors;
 
     for(int i = 0; i < 16; ++i)
