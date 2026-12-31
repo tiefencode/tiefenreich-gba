@@ -55,6 +55,7 @@ int main()
     FIELD("bag_left", world.bag.left);
     FIELD("bag_wait", world.bag.wait);
     FIELD("poisoned", world.player.poisoned);
+    FIELD("slowed", world.player.slowed);
     FIELD("boss_burning", world.boss.burning);
     FIELD("boss_poisoned", world.boss.poisoned);
     FIELD("carriers", world._carriers);

@@ -485,6 +485,11 @@ local function on_frame()
                 if int(at.bag_left) == 20 then shot("bag") end
             end
         end
+        -- Slowed and not in turn, so the player's own colours come and go
+        if room % 2 == 1 and count > 0 then
+            emu:write32(game + at.slowed, frame % 300 < 200 and 100 or 0)
+            if frame % 300 == 45 or frame % 300 == 100 or frame % 300 == 250 then shot("slowed" .. room .. "_" .. frame % 300) end
+        end
         -- Both friends at once, the eye on its round on the first floor
         emu:write8(game + at.skunk, 1)
         -- and, against a boss, all three staffs standing from the first frame to the last

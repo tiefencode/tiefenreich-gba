@@ -965,8 +965,9 @@ other effect beside the colour.
   time back to full and never adds up.
 - **SLOW-2** Slowing shall stay with the player through doors, and healing shall not
   end it. Staffs are never slowed.
-- **SLOW-3** The pace alone shall show it: a colour would take the last free
-  sprite palette.
+- **SLOW-3** WHILE slowed, the player shall be black, in greys that swell and fade as green
+  does (STATUS-2); only the eyes stay bright. Red and green come first.
+  It darkens the player's own palette and takes no other.
 - **SLOW-4** The shots of the boss spider's web balls and of the ring at its landing
   shall slow and stay white.
 - **BLACK-1** A coloured wave can also be black, as GREEN-1 says. A touch, a
