@@ -942,12 +942,16 @@ def box_pictures(path):
         rows = glyphs[(ord(c) - 33) * 8:(ord(c) - 32) * 8]
         return [[max(row[max(x - 1, 0):x + 1]) for x in range(8)] for row in rows] if c.islower() else rows
 
+    # The font leaves its last row free; the first one keeps the letters off a wall above them
+    def lower(tile):
+        return tile[-1:] + tile[:-1]
+
     def tiles(text):
         return [[[{"#": 2, "o": 1}.get(c, 0) for c in row] for row in tile] for tile in zip(*(row.split() for row in text.split("\n")[1:-1]))]
 
     title = [[2 * (p[1] < 100) for p in row] for row in read_png(ART / "title.png")]
     palette = ([KEY, (165, 190, 60), (24, 48, 24)] + [(0, 0, 0)] * 16)[:16]
-    background = tiles(BOX_TILES) + [glyph(chr(c)) for c in range(ord("!"), ord("z") + 1)] + cells(title, 8, 8) + tiles(BOX_ICONS)
+    background = tiles(BOX_TILES) + [lower(glyph(chr(c))) for c in range(ord("!"), ord("z") + 1)] + cells(title, 8, 8) + tiles(BOX_ICONS)
     write_bmp(OUT / "box_tiles.bmp", [[0] * 8] * 8 + [[p or 1 for p in row] for tile in background for row in tile], palette)
     (OUT / "box_tiles.json").write_text(json.dumps({"type": "regular_bg_tiles", "bpp_mode": "bpp_4"}, indent=4) + "\n")
     write_bmp(OUT / "box_shades.bmp", [[0] * 8] * 8, palette)

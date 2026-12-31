@@ -1271,7 +1271,7 @@ void View::_draw_box(const game::Game& game)
 
             for(int i = 0; i < 6; ++i)
             {
-                put_text(4 + i, _english ? english[i] : german[i]);
+                put_text(3 + i, _english ? english[i] : german[i]);
             }
         }
     }
