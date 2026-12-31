@@ -609,6 +609,7 @@ void World::start(unsigned seed)
     items = 0;
     books = Books();
     found_left = 0;
+    box_waits = false;
     light = 0;
     juice_rooms = 0;
     regrowth = 0;
@@ -879,7 +880,7 @@ void World::enter(int new_room, Side side)
 }
 
 // No fight, or none yet
-bool World::_calm() const
+bool World::calm() const
 {
     return ! combat() || (waiting && ! countdown);
 }
@@ -910,7 +911,7 @@ DoorState World::door(Side side) const
 
     if(_leads_to_well(side))
     {
-        return _calm() ? DoorState::open : DoorState::closed;
+        return calm() ? DoorState::open : DoorState::closed;
     }
 
     if(next < 0 && ! exit)
@@ -924,7 +925,7 @@ DoorState World::door(Side side) const
     }
 
     // Before the wave the way into an item room stays open, all others would lead past the fight
-    const bool side_trip = _calm() && ! exit && room_layouts[floor.rooms[next].layout].item;
+    const bool side_trip = calm() && ! exit && room_layouts[floor.rooms[next].layout].item;
     return combat() && ! side_trip ? DoorState::closed : exit ? DoorState::exit : DoorState::open;
 }
 
@@ -3618,6 +3619,7 @@ void World::_step_pickups()
             found = pickup.item;
             found_kind = PickupKind::item;
             found_left = found_frames;
+            box_waits |= pickup.item == Item::game_box;
             keys += pickup.item == Item::key_ring ? ring_keys : 0;
             juice_rooms = pickup.item == Item::goblin_juice ? juice_length : juice_rooms;
             _unpacking = pickup.item == Item::package ? 1 + _random.draw(package_most) : _unpacking;
@@ -3805,7 +3807,7 @@ void World::_step_doors()
         body.x += 2 * out.x;
         body.y += 2 * out.y;
 
-        if(keys && _calm() && door(Side(i)) == DoorState::locked && ! inside(body, playfield) && overlaps(body, corridor(Side(i))))
+        if(keys && calm() && door(Side(i)) == DoorState::locked && ! inside(body, playfield) && overlaps(body, corridor(Side(i))))
         {
             --keys;
             floor.rooms[floor.rooms[room].next[i]].locked = false;
@@ -3902,12 +3904,22 @@ int Game::story_shake() const
     return story_picture() == story_break && left <= story_shake_frames ? std::max(0, left) : 0;
 }
 
+void Game::_open_box()
+{
+    world.box_waits = false;
+    screen = Screen::box;
+    box = BoxGame();
+    box.debug = debug_menu;
+    box_shown = 0;
+}
+
 void Game::step(const Input& input)
 {
     ++_clock;
     events = 0;
 
     const bool start = input.start && ! _last.start;
+    const int first_choice = world.items & bit(Item::game_box) ? choice_box : choice_reset;
     const bool confirm = start || (input.staff && ! _last.staff);
 
     switch(screen)
@@ -3916,7 +3928,7 @@ void Game::step(const Input& input)
         if(start && ! world.in_courtyard)
         {
             screen = Screen::paused;
-            choice = 0;
+            choice = first_choice;
             events = event_menu;
             break;
         }
@@ -3928,6 +3940,29 @@ void Game::step(const Input& input)
         {
             screen = Screen::ending;
         }
+        else if(world.box_waits && ! world.found_left && world.calm() && ! world.fade() && ! world.player.dead)
+        {
+            _open_box();
+        }
+        break;
+
+    case Screen::box:
+        ++box_shown;
+
+        if(box_shown == box_slide_in_frames)
+        {
+            events = event_box_on;
+        }
+        else if(box_shown > box_open_frames)
+        {
+            events = box.step(input, _last, _clock);
+        }
+
+        if(box.state == BoxState::left)
+        {
+            world.release_buttons();
+            screen = Screen::playing;
+        }
         break;
 
     case Screen::paused:
@@ -3936,7 +3971,7 @@ void Game::step(const Input& input)
         {
             const bool in_debug = choice >= choice_boss;
             const bool asks = choice >= choice_no;
-            const int first = in_debug ? choice_boss : asks ? choice_no : choice_reset;
+            const int first = in_debug ? choice_boss : asks ? choice_no : first_choice;
             const int last = in_debug ? choice_back : asks ? choice_yes : debug_menu ? choice_debug : choice_language;
             choice = input.up ? (choice == first ? last : choice - 1) : choice == last ? first : choice + 1;
             events = event_menu;
@@ -3973,6 +4008,12 @@ void Game::step(const Input& input)
         }
 
         events = event_menu;
+
+        if(! resumes && choice == choice_box)
+        {
+            _open_box();
+            break;
+        }
 
         if(! resumes && choice == choice_restart)
         {

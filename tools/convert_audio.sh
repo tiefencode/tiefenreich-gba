@@ -82,3 +82,36 @@ menu menu_bonk_1.ogg
 story_fall story_fall.ogg
 story_splash story_splash.ogg
 LIST
+# The blips of the game on the game box: a few square waves, as the first Game Boy plays them
+python3 - <<'BLIPS'
+import math
+import wave
+blips = {"box_on": ((880, 90), (1320, 420)), "box_strike": ((520, 25), (390, 25)), "box_shot": ((1050, 30), (780, 30), (580, 40)),
+         "box_hit": ((230, 35), (170, 45)), "box_hurt": ((330, 60), (220, 60), (165, 90)), "box_door": ((660, 60), (880, 110)),
+         "box_menu": ((990, 40),),
+         "box_heal": ((784, 50), (1047, 90)), "box_up": ((523, 55), (659, 55), (784, 55), (1047, 150)),
+         # A warble that falls with each quarter turn of the dead player, then two low notes as it lies
+         "box_over": (*(note for i in range(12) for note in ((988 * 0.9 ** i, 67), (740 * 0.9 ** i, 66))), (196, 130), (131, 420))}
+for name, notes in blips.items():
+    samples = b""
+    for pitch, length in notes:
+        count = 16 * length
+        for i in range(count):
+            level = 9000 * (count - i) // count
+            samples += (level if int(i * pitch * 2 / 16000) % 2 else -level).to_bytes(2, "little", signed=True)
+    with wave.open(f"audio/{name}.wav", "wb") as sound:
+        sound.setparams((1, 2, 16000, 0, "NONE", ""))
+        sound.writeframes(samples)
+
+# A dying skeleton: a short cry upwards, then a wail that falls and trembles more and more, from a full to a thin pulse
+samples, phase, count = b"", 0.0, 16 * 620
+for i in range(count):
+    t = i / count
+    pitch = 380 + 2600 * t if t < 0.12 else 692 * (115 / 692) ** ((t - 0.12) / 0.88)
+    phase += pitch * (1 + (0.02 + 0.13 * t) * math.sin(2 * math.pi * 13 * i / 16000)) / 16000
+    level = round(9000 * (1 - t) ** 0.6)
+    samples += (level if phase % 1 < (0.5 if t < 0.45 else 0.25) else -level).to_bytes(2, "little", signed=True)
+with wave.open("audio/box_dies.wav", "wb") as sound:
+    sound.setparams((1, 2, 16000, 0, "NONE", ""))
+    sound.writeframes(samples)
+BLIPS

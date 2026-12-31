@@ -1,5 +1,6 @@
 #pragma once
 
+#include "box_game.h"
 #include "floor.h"
 
 // Game rules. Plain C++ without Butano, so the tests run on the host.
@@ -200,21 +201,9 @@ constexpr int seek_beat = 8;                       // frames between two looks f
 constexpr int pressed_frames = 8;
 constexpr int max_enemy_shots = 48;
 
-struct Input
-{
-    bool left = false;
-    bool right = false;
-    bool up = false;
-    bool down = false;
-    bool shoot = false;
-    bool staff = false;
-    bool use = false;
-    bool start = false;
-    bool any = false;                              // also a button the game has no use for
-};
-
 enum class DoorState : unsigned char { none, closed, locked, open, exit };
 
+// The box game's own follow, in BoxEvent
 enum Event : unsigned long long
 {
     event_shot = 1 << 0,
@@ -519,6 +508,7 @@ public:
     void release_buttons();
 
     [[nodiscard]] bool combat() const;
+    [[nodiscard]] bool calm() const;
     [[nodiscard]] DoorState door(Side side) const;
     [[nodiscard]] GAME_FAST bool is_free(const Rect& body) const;
     [[nodiscard]] int helpers() const;             // of the boss, alive
@@ -545,6 +535,7 @@ public:
     Item found;                                    // the last one, named for a while
     PickupKind found_kind;                         // an item or a one-use item
     int found_left;
+    bool box_waits;                                // the game box just found, to open once its text is gone
     bool climbs;                                   // to the next floor, until its room is seen clearly
     int regrowth;                                  // frames since the evergreen heart last healed
     int juice_rooms;                               // still to be discovered in a hurry
@@ -653,7 +644,6 @@ private:
     [[nodiscard]] Vec _player_size() const;
     [[nodiscard]] bool _push(int x, int y, const Vec& size);
     [[nodiscard]] Vec _around_corner(int x, int y, const Vec& size) const;
-    [[nodiscard]] bool _calm() const;
     void _step_waiting();
     void _count_down();
     void _start_wave();
@@ -721,11 +711,15 @@ constexpr bool debug_menu = true;
 #endif
 
 // What the pause offers, in its order, then the question before a restart and the debug menu
-enum PauseChoice { choice_reset, choice_restart, choice_language, choice_debug,
+enum PauseChoice { choice_box = -1,              // offered with the item
+                   choice_reset, choice_restart, choice_language, choice_debug,
                    choice_no, choice_yes,
                    choice_boss, choice_kill, choice_invincible, choice_floor, choice_item, choice_back };
 
-enum class Screen : unsigned char { title, playing, paused, ending, story };
+enum class Screen : unsigned char { title, playing, paused, ending, story, box };
+
+constexpr int box_slide_in_frames = 180;           // the game box comes down from above
+constexpr int box_open_frames = box_slide_in_frames + 50; // its picture comes on after the chime
 
 class Game
 {
@@ -745,8 +739,12 @@ public:
     int chosen_item = 0;                           // there, in finds_by_name
     unsigned long long events = 0;
     World world;
+    BoxGame box;                                   // on the game box
+    int box_shown = 0;                             // frames since it opened
 
 private:
+    void _open_box();
+
     unsigned _clock = 1;
     int _idle = 0;                                 // frames of the title without a button
     int _story = 0;                                // frames since the story began

@@ -41,9 +41,10 @@ enum class Item : unsigned char
     ham,
     plague_bag,
     belladonna,
+    game_box,
 };
 
-constexpr int item_count = int(Item::belladonna) + 1;
+constexpr int item_count = int(Item::game_box) + 1;
 
 // What the Tollkirsche gives the shots, one after the other
 enum class Step : unsigned char { none, fans, bounces, pierces, waves, seeks, circles, ignites, poisons };
@@ -75,7 +76,7 @@ struct Stats
 // Found or drawn items, a bit each
 using Items = std::uint64_t;
 constexpr Items every_item = (Items(1) << item_count) - 1;
-constexpr int max_hearts = 11;                     // with every item that adds one
+constexpr int max_hearts = 12;                     // with every item that adds one
 
 [[nodiscard]] constexpr Items bit(Item item)
 {

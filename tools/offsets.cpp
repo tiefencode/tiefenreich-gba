@@ -23,6 +23,18 @@ int main()
     FIELD("items", world.items);
     FIELD("keys", world.keys);
     FIELD("found_left", world.found_left);
+    FIELD("choice", choice);
+    FIELD("box_shown", box_shown);
+    FIELD("box_player", box.player);
+    FIELD("box_state", box.state);
+    FIELD("box_hearts", box.hearts);
+    FIELD("box_boss_x", box.boss.x);
+    FIELD("box_rooms", box.rooms);
+    FIELD("box_ups", box.ups);
+    FIELD("box_up", box.up_lies);
+    FIELD("box_ready", box.ready);
+    FIELD("box_heart", box.heart_lies);
+    FIELD("box_skeletons", box.skeletons);
     FIELD("carried", world.carried);
     FIELD("found_kind", world.found_kind);
     FIELD("events", events);
@@ -58,6 +70,7 @@ int main()
     FIELD("boss_burning", world.boss.burning);
     FIELD("boss_poisoned", world.boss.poisoned);
     FIELD("carriers", world._carriers);
+    std::printf("skeleton_size = %zu, skeleton_hits = %zu,\n", sizeof(Skeleton), offsetof(Skeleton, hits));
     std::printf("max_enemies = %d,\n", max_enemies);
     std::printf("max_shots = %d, shot_size = %zu, shot_harder = %zu, shot_barrel = %zu,\n", max_shots, sizeof(Shot),
                 offsetof(Shot, harder), offsetof(Shot, barrel));
@@ -75,6 +88,7 @@ int main()
                 offsetof(Room, next), offsetof(Room, locked), offsetof(Room, cleared), offsetof(Room, visited), offsetof(Room, chest),
                 offsetof(Room, loot));
     std::printf("room_count = %d, item_count = %d,\n", room_count, item_count);
+    std::printf("game_box = %d,\n", int(Item::game_box));
     std::printf("pickup_size = %zu, pickup_position = %zu,\n", sizeof(Pickup), offsetof(Pickup, position));
     std::printf("levels = %d,\nchests = { ", level_count);
 

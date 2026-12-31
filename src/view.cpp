@@ -9,12 +9,19 @@
 #include "bn_bit.h"
 #include "bn_blending.h"
 #include "bn_rect_window.h"
+#include "bn_regular_bg_item.h"
+#include "bn_regular_bg_map_cell_info.h"
+#include "bn_regular_bg_map_item.h"
+#include "bn_regular_bg_map_ptr.h"
 #include "bn_window.h"
 #include "bn_color.h"
 #include "bn_core.h"
 #include "bn_hdma.h"
 #include "bn_math.h"
 #include "bn_display.h"
+#include "bn_dmg_music.h"
+#include "bn_dmg_music_items_box_theme.h"
+#include "bn_dmg_music_items_box_victory.h"
 #include "bn_music.h"
 #include "bn_music_items.h"
 #include "bn_sound.h"
@@ -28,7 +35,10 @@
 
 #include "common_variable_8x16_sprite_font.h"
 
+#include "bn_bg_palette_items_box_shades.h"
+#include "bn_regular_bg_tiles_items_box_tiles.h"
 #include "bn_regular_bg_items_courtyard.h"
+#include "bn_regular_bg_items_game_box.h"
 #include "bn_regular_bg_items_cistern_walls.h"
 #include "bn_regular_bg_items_cistern_water.h"
 #include "bn_regular_bg_items_room_cistern.h"
@@ -119,6 +129,9 @@
 #include "bn_sprite_items_item_ham.h"
 #include "bn_sprite_items_item_plague_bag.h"
 #include "bn_sprite_items_item_belladonna.h"
+#include "bn_sprite_items_item_game_box.h"
+#include "bn_sprite_items_box_figures.h"
+#include "bn_sprite_items_box_giants.h"
 #include "bn_sprite_items_plague_bag.h"
 #include "bn_sprite_items_lantern_mask.h"
 #include "bn_sprite_items_item_wine_barrel.h"
@@ -384,6 +397,8 @@ namespace
           { "Wirft Säcke, die vergiften", "Throws sacks that poison" } },
         { bn::sprite_items::item_belladonna, { "Tollkirsche", "Deadly Nightshade" },
           { "Schüsse wechseln ihre Wirkung", "Shots keep changing their effect" } },
+        { bn::sprite_items::item_game_box, { "Verzauberte Spielbox", "Enchanted Game Box" },
+          { "Sie hält eine ganze Welt in sich", "It holds a whole world within" } },
         { bn::sprite_items::item_speed_book, { "Zauberbuch: Kunst des Laufens", "Spellbook: The Art of Running" },
           { "R: Etwas schneller", "R: A bit faster" } },
         { bn::sprite_items::item_range_book, { "Zauberbuch: Auf Distanz schießen", "Spellbook: Shooting from Afar" },
@@ -429,6 +444,100 @@ namespace
           { "Schwelle", "Threshold" } },
     };
     static_assert(sizeof(level_looks) / sizeof(level_looks[0]) == game::level_count);
+
+    // The picture of the game box. While one room gives way to the next, both lie side by side in its map
+    constexpr int box_map_side = 32;
+    constexpr int box_width = game::box_columns;    // in tiles
+    constexpr int box_height = game::box_rows + 1;  // with the row of the hearts above the room
+    constexpr int box_x = 60 - bn::display::width() / 2;   // its upper left corner in the opening of the device
+    constexpr int box_y = 27 - bn::display::height() / 2;
+    constexpr int box_way = 350;                    // rows of the device that pass before it stands still
+    constexpr int box_text_row = 12;                // of the title, two rows that blink
+    enum BoxTile { box_floor = 1, box_wall, box_gate, box_letters, box_title = box_letters + 'z' - '!' + 1,
+                   box_icons = box_title + box_width * box_height, box_line = box_icons + game::box_stats, box_healing };
+    enum BoxFigure { box_front, box_back, box_side, box_sword = box_side + 2, box_sword_down, box_orb, box_skeleton, box_heart, box_no_heart, box_eyes, box_lying = box_eyes + 2, box_numbers };
+    enum BoxGiant { box_giant, box_giant_dazed, box_slime };
+    enum BoxSprite { box_player, box_blade, box_flying, box_first_heart, box_first_number = box_first_heart + game::box_hearts + game::box_most_ups,
+                     box_first_skeleton = box_first_number + 3, box_sprite_count = box_first_skeleton + game::box_most_skeletons };
+    alignas(int) BN_DATA_EWRAM_BSS bn::regular_bg_map_cell box_cells[box_map_side * box_map_side];
+
+    void put_tile(int column, int row, int tile)
+    {
+        bn::regular_bg_map_cell_info info;
+        info.set_tile_index(tile);
+        box_cells[row * box_map_side + column] = info.cell();
+    }
+
+    void put_text(int column, int row, const bn::string_view& text)
+    {
+        for(const char letter : text)
+        {
+            if(letter != ' ')
+            {
+                put_tile(column, row, box_letters + letter - '!');
+            }
+
+            ++column;
+        }
+    }
+
+    void put_text(int row, const bn::string_view& text)
+    {
+        put_text((box_width - text.size()) / 2, row, text);
+    }
+
+    void put_choices(const bn::string_view* lines, int count, int chosen)
+    {
+        for(int i = 0; i < count; ++i)
+        {
+            put_text(3, 2 + 2 * i, lines[i]);
+        }
+
+        put_text(1, 2 + 2 * chosen, ">");
+    }
+
+    // At the lower edge of the menu, two beside each other
+    void put_stats(const game::BoxGame& box)
+    {
+        constexpr bn::string_view names[] = { "DMG", "RATE", "SPD", "HP" };
+
+        for(int column = 0; column < box_width; ++column)
+        {
+            put_tile(column, box_height - 6, box_line);
+        }
+
+        for(int i = 0; i < game::box_stats; ++i)
+        {
+            const int column = i % 2 * 8;
+            const int row = box_height - 4 + i / 2 * 2;
+            const bool health = game::BoxStat(i) == game::BoxStat::health;
+            put_tile(column, row, box_icons + i);
+            put_text(column + 1, row, names[i]);
+            put_tile(column + 6, row, box_letters + '0' - '!' + (health ? box.most_hearts() : 1 + box.ups[i]));
+        }
+    }
+
+    void put_room(const game::BoxGame& box, int left)
+    {
+        for(int row = 0; row < game::box_rows; ++row)
+        {
+            for(int column = 0; column < box_width; ++column)
+            {
+                const bool door = row == game::box_door_row && (column == 0 || column == box_width - 1);
+                put_tile(left + column, 1 + row, ! box.wall(column, row) ? box_floor : door ? box_gate : box_wall);
+            }
+        }
+
+        if(box.heart_lies)
+        {
+            put_tile(left + box.heart_column, 1 + box.heart_row, box_healing);
+        }
+
+        if(box.up_lies)
+        {
+            put_tile(left + box.up_column, 1 + box.up_row, box_icons + int(box.up));
+        }
+    }
 
     [[nodiscard]] bn::fixed_point screen(const game::Vec& position, int lift = 0)
     {
@@ -825,6 +934,10 @@ void View::update(const game::Game& game)
     {
         _draw_ending(game);
     }
+    else if(game.screen == game::Screen::box)
+    {
+        _draw_box(game);
+    }
 
     _play(game.events, game.world.level);
 
@@ -839,6 +952,7 @@ void View::_change_screen(const game::Game& game)
     const bool starts = _screen == game::Screen::title || _screen == game::Screen::story;
     _screen = game.screen;
     bn::sound::stop_all();
+    bn::dmg_music::stop();
 
     // It goes on where it stopped, also in the next run
     if(game.screen != game::Screen::playing && game.screen != game::Screen::story)
@@ -894,6 +1008,10 @@ void View::_change_screen(const game::Game& game)
         _make_ending(game.world);
         break;
 
+    case game::Screen::box:
+        _background = bn::regular_bg_items::game_box.create_bg(0, 0);
+        break;
+
     default:
         break;
     }
@@ -917,6 +1035,9 @@ void View::_drop_background()
     _water.reset();
     _walls.reset();
     _light.reset();
+    _box_picture.reset();
+    _box_sprites.clear();
+    _box_giant.reset();
     _background.reset();
     bn::core::update();                            // only this frees the memory
 }
@@ -1081,6 +1202,243 @@ void View::_draw_ending(const game::Game& game)
     }
 }
 
+void View::_draw_box(const game::Game& game)
+{
+    // Down from above and slower towards the end, its buttons first
+    const bn::fixed left = bn::fixed(bn::max(game::box_slide_in_frames - game.box_shown, 0)) / game::box_slide_in_frames;
+    _background->set_y(256 - bn::display::height() / 2 - (left * left * box_way).round_integer());
+
+    if(game.box_shown < game::box_open_frames)
+    {
+        return;
+    }
+
+    const game::BoxGame& box = game.box;
+    const bool slides = box.state == game::BoxState::sliding;
+    const bool dies = box.state == game::BoxState::dying;
+    const bool ends = box.state == game::BoxState::won || box.state == game::BoxState::met;
+    const bool plays = slides || dies || ends || box.state == game::BoxState::playing;
+
+    if(ends)
+    {
+        if(game.events & game::event_box_won)
+        {
+            bn::dmg_music::play(bn::dmg_music_items::box_victory, 1, false);
+        }
+    }
+    else if(dies || box.state == game::BoxState::over)
+    {
+        bn::dmg_music::stop();
+    }
+    else if(box.state == game::BoxState::menu || box.state == game::BoxState::debug)
+    {
+        if(! bn::dmg_music::paused())
+        {
+            bn::dmg_music::pause();
+        }
+    }
+    else if(bn::dmg_music::paused())
+    {
+        bn::dmg_music::resume();
+    }
+    else if(! bn::dmg_music::playing())
+    {
+        bn::dmg_music::play(bn::dmg_music_items::box_theme);
+    }
+
+    // The room before stays in the map while the next one comes
+    if(! slides)
+    {
+        for(int row = 0; row < box_height; ++row)
+        {
+            for(int column = 0; column < 2 * box_width; ++column)
+            {
+                const bool title = box.state == game::BoxState::title && column < box_width && (row < box_text_row || _clock % 64 < 44);
+                put_tile(column, row, title ? box_title + row * box_width + column : box_floor);
+            }
+        }
+    }
+
+    if(plays)
+    {
+        put_room(box, slides ? box_width : 0);
+
+        if(box.state == game::BoxState::met)
+        {
+            constexpr bn::string_view german[] = { "Tut mir leid,", "aber Michler", "ist in einem", "anderen", "Dungeon :3" };
+            constexpr bn::string_view english[] = { "", "Sorry, but", "Michler is", "in another", "dungeon :3" };
+
+            for(int i = 0; i < 5; ++i)
+            {
+                put_text(2 + i, _english ? english[i] : german[i]);
+            }
+        }
+    }
+    else if(box.state == game::BoxState::menu)
+    {
+        const bn::string_view lines[] = { _english ? "RESUME" : "WEITER", _english ? "QUIT" : "ENDE", "DEBUG" };
+        put_choices(lines, box.debug ? 3 : 2, box.choice);
+        put_stats(box);
+    }
+    else if(game::debug_menu && box.state == game::BoxState::debug)
+    {
+        const bn::string_view lines[] = { "ZUM BOSS", "ALLE TOETEN", "ZURUECK" };
+        put_choices(lines, 3, box.choice);
+    }
+    else if(box.state == game::BoxState::over)
+    {
+        put_text(4, "GAME OVER");
+        bn::string<16> rooms(_english ? "ROOMS " : "RAEUME ");
+        rooms += bn::to_string<6>(int(box.rooms));
+        put_text(7, rooms);
+    }
+
+    if(! _box_picture)
+    {
+        const bn::regular_bg_map_item map(box_cells[0], bn::size(box_map_side, box_map_side));
+        _box_picture = bn::regular_bg_item(bn::regular_bg_tiles_items::box_tiles, bn::bg_palette_items::box_shades, map).create_bg(0, 0);
+        _box_picture->set_z_order(1);
+        _box_giant = bn::sprite_items::box_giants.create_sprite(0, 0);
+
+        for(int i = 0; i < box_sprite_count; ++i)
+        {
+            _box_sprites.push_back(bn::sprite_items::box_figures.create_sprite(0, 0));
+        }
+    }
+
+    const int slid = slides ? box.clock * box_width * 8 / game::box_slide_frames : 0;
+    _box_picture->set_position(box_x + box_map_side * 4 - slid, box_y + box_map_side * 4);
+    bn::regular_bg_map_ptr map = _box_picture->map();
+    map.reload_cells_ref();
+
+    for(bn::sprite_ptr& sprite : _box_sprites)
+    {
+        sprite.set_visible(false);
+    }
+
+    const auto show_giant = [&](int x, int y, int figure, bool mirrored)
+    {
+        _box_giant->set_visible(true);
+        _box_giant->set_position(box_x + 8 + x, box_y + 8 + y);
+        _box_giant->set_horizontal_flip(mirrored);
+        show_frame(*_box_giant, bn::sprite_items::box_giants, figure);
+    };
+
+    _box_giant->set_visible(false);
+
+    const auto show = [&](int index, int x, int y, int figure, bool mirrored = false, bool upside_down = false)
+    {
+        bn::sprite_ptr& sprite = _box_sprites[index];
+        sprite.set_visible(true);
+        sprite.set_position(box_x + 4 + x, box_y + 4 + y);
+        sprite.set_horizontal_flip(mirrored);
+        sprite.set_vertical_flip(upside_down);
+        show_frame(sprite, bn::sprite_items::box_figures, figure);
+    };
+
+    if(box.state == game::BoxState::title)
+    {
+        // In the gate, each pair shuts and opens slowly in its own time
+        constexpr game::Vec eyes[] = { { 40, 72 }, { 74, 70 }, { 51, 64 }, { 66, 62 }, { 37, 82 }, { 78, 81 } };
+        constexpr int half = 16;
+        constexpr int shut = 80;
+        constexpr int cycle = 300;
+
+        for(int i = 0; i < 6; ++i)
+        {
+            const int age = (_clock + i * 110) % cycle;
+
+            if(age < half || age >= half + shut)
+            {
+                show(i, eyes[i].x, eyes[i].y, age < half || age < 2 * half + shut ? box_eyes + 1 : box_eyes);
+            }
+        }
+    }
+
+    if(! plays)
+    {
+        return;
+    }
+
+    for(int i = 0; i < box.most_hearts(); ++i)
+    {
+        show(box_first_heart + i, i * 8, 0, i < box.hearts ? box_heart : box_no_heart);
+    }
+
+    const bn::string<3> number = bn::to_string<3>(bn::min(box.rooms + 1, 999));
+
+    for(int i = 0; i < number.size(); ++i)
+    {
+        show(box_first_number + i, (box_width - number.size() + i) * 8, 0, box_numbers + number[i] - '0');
+    }
+
+    if(slides)
+    {
+        // From the door of one room to that of the next
+        const int from = (box_width - 1) * 8;
+        show(box_player, from - (from - 8) * box.clock / game::box_slide_frames, (1 + game::box_door_row) * 8, box_side + _clock / 8 % 2);
+        return;
+    }
+
+    const game::Walker& player = box.player;
+    const game::Side facing = player.facing;
+    const bool upright = facing == game::Side::up || facing == game::Side::down;
+    const bool other_step = player.step / 4;
+
+    if(dies)
+    {
+        // Around itself in quarters, alone in the room
+        const int turns = box.turns();
+        const bool half = turns % 4 >= 2;
+        show(box_player, player.x(), 8 + player.y(), turns % 2 ? box_lying : box_front, half, half);
+        return;
+    }
+
+    if(! box.hurt || _clock / 4 % 2)
+    {
+        show(box_player, player.x(), 8 + player.y(), upright ? (facing == game::Side::up ? box_back : box_front) : box_side + other_step,
+             upright ? other_step : facing == game::Side::left);
+    }
+
+    if(box.strike)
+    {
+        const game::Vec ahead = game::outwards(facing);
+        show(box_blade, player.x() + ahead.x * 7, 8 + player.y() + ahead.y * 7, upright ? box_sword_down : box_sword,
+             facing == game::Side::left, facing == game::Side::up);
+    }
+
+    if(box.shot_flies)
+    {
+        show(box_flying, box.shot_x, 8 + box.shot_y, box_orb);
+    }
+
+    if(ends)
+    {
+        show_giant((game::box_meeting_column + 2) * 8 - 4, game::box_meeting_row * 8, box_slime, false);
+    }
+
+    if(box.boss.hits)
+    {
+        const bool blinks = box.boss.shielded || box.boss.mood == game::BossMood::warns || box.ready;
+
+        if(! blinks || _clock / 4 % 2)
+        {
+            show_giant(box.boss.x, 8 + box.boss.y, box.boss.mood == game::BossMood::dazed ? box_giant_dazed : box_giant,
+                       (box.boss.x + box.boss.y) / 4 % 2);
+        }
+    }
+
+    for(int i = 0; i < game::box_most_skeletons; ++i)
+    {
+        const game::Skeleton& skeleton = box.skeletons[i];
+
+        if(skeleton.hits && (! skeleton.pushed || _clock / 2 % 2) && (! box.ready || _clock / 8 % 2))
+        {
+            show(box_first_skeleton + i, skeleton.x(), 8 + skeleton.y(), box_skeleton, skeleton.step / 4);
+        }
+    }
+}
+
 void View::_write_menu(const game::Game& game)
 {
     const bool debug = game::debug_menu && game.choice >= game::choice_boss;
@@ -1106,16 +1464,18 @@ void View::_write_menu(const game::Game& game)
     const game::Find& find = game::finds_by_name[game.chosen_item];
     const bn::string_view item = game.choice == game::choice_item ?
                 item_looks[look_of(find.kind, find.item)].name[0] : bn::string_view("Item wählen");
-    const bn::string_view pause_lines[] = { _english ? "Reset room" : "Raum neu", _english ? "Restart" : "Neustart",
+    const bn::string_view pause_lines[] = { _english ? "Game Box" : "Spielbox", _english ? "Reset room" : "Raum neu", _english ? "Restart" : "Neustart",
                                             _english ? "Deutsch" : "English", "Debug" };
     const bn::string_view debug_lines[] = { "Bossraum", "Alle töten",
                                             game.world.invincible ? "Unverwundbar: an" : "Unverwundbar: aus", floor, item, "Zurück" };
     const bn::string_view restart_lines[] = { _english ? "Restart?" : "Neustart?", _english ? "No" : "Nein", _english ? "Yes" : "Ja" };
     const bool asks = ! debug && game.choice >= game::choice_no;
-    const bn::string_view* lines = debug ? debug_lines : asks ? restart_lines : pause_lines;
-    const int count = debug ? 6 : asks || ! game::debug_menu ? 3 : 4;
-    const int chosen = debug ? game.choice - game::choice_boss : asks ? game.choice - game::choice_no + 1 : game.choice;
+    const bool boxed = game.world.items & game::bit(game::Item::game_box);
+    const bn::string_view* lines = debug ? debug_lines : asks ? restart_lines : pause_lines + (boxed ? 0 : 1);
+    const int count = debug ? 6 : asks ? 3 : 3 + boxed + game::debug_menu;
+    const int chosen = debug ? game.choice - game::choice_boss : asks ? game.choice - game::choice_no + 1 : game.choice + boxed;
     const int middle = debug ? 10 : -41;
+    const int step = count == 5 ? 12 : menu_step;
     constexpr int gap = 6;
     constexpr int mark_width = 6;
     _text.set_left_alignment();
@@ -1125,7 +1485,7 @@ void View::_write_menu(const game::Game& game)
         const bn::string_view& line = lines[i];
         const int width = _text.width(line);
         const int x = debug ? -width / 2 : 41;
-        const int y = middle + (2 * i - count + 1) * menu_step / 2;
+        const int y = middle + (2 * i - count + 1) * step / 2;
 
         if(i == chosen)
         {
@@ -2415,7 +2775,7 @@ void View::_play(unsigned long long events, int level)
     // Several takes of one sound change by chance, and speed varies a little, as in the original.
     struct Entry
     {
-        game::Event event;
+        unsigned long long event;                  // of game::Event or game::BoxEvent
         int takes;
         bn::sound_item sounds[3];
         bn::fixed volume;
@@ -2481,6 +2841,17 @@ void View::_play(unsigned long long events, int level)
         { game::event_impact, 3, { impact_1, impact_2, impact_3 }, 0.8, 1 },
         { game::event_shot, 1, { shot, shot, shot }, 0.6, 1 },
         { game::event_menu, 1, { menu, menu, menu }, 0.8, 1 },
+        { game::event_box_on, 1, { box_on, box_on, box_on }, 0.9, 1 },
+        { game::event_box_over, 1, { box_over, box_over, box_over }, 0.9, 1 },
+        { game::event_box_hurt, 1, { box_hurt, box_hurt, box_hurt }, 0.9, 1 },
+        { game::event_box_door, 1, { box_door, box_door, box_door }, 0.9, 1 },
+        { game::event_box_dies, 1, { box_dies, box_dies, box_dies }, 0.9, 1 },
+        { game::event_box_hit, 1, { box_hit, box_hit, box_hit }, 0.9, 1 },
+        { game::event_box_shot, 1, { box_shot, box_shot, box_shot }, 0.9, 1 },
+        { game::event_box_strike, 1, { box_strike, box_strike, box_strike }, 0.9, 1 },
+        { game::event_box_heal, 1, { box_heal, box_heal, box_heal }, 0.9, 1 },
+        { game::event_box_up, 1, { box_up, box_up, box_up }, 0.9, 1 },
+        { game::event_box_menu, 1, { box_menu, box_menu, box_menu }, 0.9, 1 },
     };
     constexpr int entry_count = sizeof(entries) / sizeof(entries[0]);
     constexpr int most_at_once = 6;
