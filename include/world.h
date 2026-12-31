@@ -721,12 +721,6 @@ private:
     [[nodiscard]] bool _nearest_enemy(const Vec& from, Vec& position) const;
 };
 
-#ifdef CARTRIDGE
-constexpr bool debug_menu = false;
-#else
-constexpr bool debug_menu = true;
-#endif
-
 // What the pause offers, in its order, then the question before a restart and the debug menu
 enum PauseChoice { choice_reset, choice_restart, choice_language, choice_debug,
                    choice_no, choice_yes,
@@ -747,6 +741,7 @@ public:
 
     Screen screen = Screen::title;
     bool english = false;                          // else German
+    bool debug_menu = true;                        // whether the pause leads to it
     int choice = 0;                                // in the pause, a PauseChoice
     int chosen_level = 0;                          // in the debug menu
     int chosen_item = 0;                           // there, in finds_by_name

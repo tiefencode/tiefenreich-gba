@@ -989,8 +989,25 @@ static void test_the_debug_menu_leads_back_to_the_pause()
     CHECK(game.screen == Screen::playing && game.world.in_well);
 }
 
+static void test_without_the_debug_menu_the_pause_ends_with_the_language()
+{
+    static Game game;
+    game.debug_menu = false;
+    run(game, 1, "s");
+    run(game, fade_frames);
+    run(game, 1);
+    run(game, 1, "s");
+    run(game, 1);
+    run(game, 1, "u");
+    CHECK(game.choice == choice_language);
+    run(game, 1);
+    run(game, 1, "d");
+    CHECK(game.choice == choice_reset);
+}
+
 int main()
 {
+    test_without_the_debug_menu_the_pause_ends_with_the_language();
     test_the_debug_menu_leads_to_the_boss();
     test_the_debug_menu_kills_all_enemies();
     test_the_debug_menu_makes_invincible();

@@ -79,7 +79,9 @@ A native GBA demake for a physical small run of 10 to 25 cartridges.
 - **DEBUG-7** The switch shall show whether the player is invincible, who then
   loses no hearts. It stays as set until the console is switched off.
 - **DEBUG-6** `make cartridge` shall build `tiefenreich-gba-cartridge.gba`
-  without the debug menu.
+  without the debug menu. This is also the ROM Tiefenreich plays inside its own
+  game: the debug menu shall show there if Tiefenreich has set the byte at 0xBC
+  of the ROM, the header's version, to 1 before the start.
 
 ## Stage 1
 

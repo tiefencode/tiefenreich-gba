@@ -1083,7 +1083,7 @@ void View::_draw_ending(const game::Game& game)
 
 void View::_write_menu(const game::Game& game)
 {
-    const bool debug = game::debug_menu && game.choice >= game::choice_boss;
+    const bool debug = game.choice >= game::choice_boss;
     _background = (debug ? bn::regular_bg_items::menu_debug : bn::regular_bg_items::menu).create_bg(0, 0);
 
     _menu_icons.clear();
@@ -1113,7 +1113,7 @@ void View::_write_menu(const game::Game& game)
     const bn::string_view restart_lines[] = { _english ? "Restart?" : "Neustart?", _english ? "No" : "Nein", _english ? "Yes" : "Ja" };
     const bool asks = ! debug && game.choice >= game::choice_no;
     const bn::string_view* lines = debug ? debug_lines : asks ? restart_lines : pause_lines;
-    const int count = debug ? 6 : asks || ! game::debug_menu ? 3 : 4;
+    const int count = debug ? 6 : asks || ! game.debug_menu ? 3 : 4;
     const int chosen = debug ? game.choice - game::choice_boss : asks ? game.choice - game::choice_no + 1 : game.choice;
     const int middle = debug ? 10 : -41;
     constexpr int gap = 6;

@@ -4011,7 +4011,7 @@ void Game::step(const Input& input)
         {
             world.start_in_well(_clock);
         }
-        else if(debug_menu && ! resumes && choice >= choice_boss)
+        else if(! resumes && choice >= choice_boss)
         {
             if(choice == choice_boss)
             {
