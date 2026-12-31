@@ -458,7 +458,7 @@ namespace
     enum BoxFigure { box_front, box_back, box_side, box_sword = box_side + 2, box_sword_down, box_orb, box_skeleton, box_heart, box_no_heart, box_eyes, box_lying = box_eyes + 2,
                      box_bone, box_numbers = box_bone + 3 };
     enum BoxGiant { box_giant, box_giant_dazed, box_slime };
-    enum BoxSprite { box_player, box_blade, box_flying, box_thrown, box_first_heart, box_first_number = box_first_heart + game::box_hearts + game::box_most_ups,
+    enum BoxSprite { box_player, box_blade, box_flying, box_thrown = box_flying + game::box_most_shots, box_first_heart, box_first_number = box_first_heart + game::box_hearts + game::box_most_ups,
                      box_first_skeleton = box_first_number + 3, box_sprite_count = box_first_skeleton + game::box_most_skeletons };
     alignas(int) BN_DATA_EWRAM_BSS bn::regular_bg_map_cell box_cells[box_map_side * box_map_side];
 
@@ -1408,9 +1408,12 @@ void View::_draw_box(const game::Game& game)
              facing == game::Side::left, facing == game::Side::up);
     }
 
-    if(box.shot_flies)
+    for(int i = 0; i < game::box_most_shots; ++i)
     {
-        show(box_flying, box.shot_x, 8 + box.shot_y, box_orb);
+        if(box.shots[i].flies)
+        {
+            show(box_flying + i, box.shots[i].x, 8 + box.shots[i].y, box_orb);
+        }
     }
 
     if(ends)

@@ -26,6 +26,7 @@ constexpr int box_skeleton_pace = 2;               // frames per pixel
 constexpr int box_strike_frames = 8;
 constexpr int box_shot_interval = 60;
 constexpr int box_shot_speed = 2;
+constexpr int box_most_shots = 3;                  // in flight at the fastest rate, as a room is no wider
 constexpr int box_push_frames = 8;                 // without another hit, as long as a strike lasts
 constexpr int box_push_way = 4;                    // a pixel in each of the first frames
 constexpr int box_hurt_frames = 120;               // without another hit
@@ -89,6 +90,14 @@ struct Walker
     [[nodiscard]] int y() const { return row * box_cell + outwards(facing).y * step; }
 };
 
+struct BoxShot
+{
+    bool flies = false;
+    Side side = Side::right;
+    short x = 0;
+    short y = 0;
+};
+
 struct Skeleton : Walker
 {
     signed char hits = 0;                          // it still bears, 0 for none
@@ -127,6 +136,7 @@ public:
 
     [[nodiscard]] bool wall(int column, int row) const { return _cells[row * box_columns + column] == wall_cell; }
     [[nodiscard]] int skeletons_left() const;
+    [[nodiscard]] int shots_left() const;
     [[nodiscard]] int ups_of(BoxStat stat) const { return ups[int(stat)]; }
     [[nodiscard]] int most_hearts() const { return box_hearts + ups_of(BoxStat::health); }
     [[nodiscard]] int turns() const;               // quarters the dead player has made
@@ -148,10 +158,7 @@ public:
     short ready = 0;                               // frames left before the room begins
     short hurt = 0;                                // frames left
     signed char strike = 0;                        // frames left of it
-    bool shot_flies = false;
-    Side shot_side = Side::right;
-    short shot_x = 0;
-    short shot_y = 0;
+    BoxShot shots[box_most_shots];
     Skeleton skeletons[box_most_skeletons];
     BoxBoss boss;
     short clock = 0;                               // frames in this state

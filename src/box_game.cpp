@@ -103,7 +103,7 @@ unsigned long long BoxGame::step(const Input& input, const Input& last, unsigned
         if(! hearts)
         {
             strike = 0;
-            shot_flies = false;
+            std::fill(std::begin(shots), std::end(shots), BoxShot());
             _change(BoxState::dying);
         }
         break;
@@ -186,6 +186,11 @@ int BoxGame::skeletons_left() const
     return std::count_if(std::begin(skeletons), std::end(skeletons), [](const Skeleton& skeleton) { return skeleton.hits > 0; });
 }
 
+int BoxGame::shots_left() const
+{
+    return std::count_if(std::begin(shots), std::end(shots), [](const BoxShot& shot) { return shot.flies; });
+}
+
 int BoxGame::turns() const
 {
     return state == BoxState::dying ? std::clamp((clock - box_still_frames) / box_turn_frames, 0, box_turns) : 0;
@@ -236,7 +241,8 @@ void BoxGame::_enter()
     player.column = 1;
     player.row = box_door_row;
     strike = _shot_wait = 0;
-    shot_flies = heart_lies = false;
+    std::fill(std::begin(shots), std::end(shots), BoxShot());
+    heart_lies = false;
     ready = box_ready_frames;
     _build();
     _aim = -1;
@@ -557,10 +563,8 @@ void BoxGame::_step_player(const Input& input, const Input& last)
 
     if(input.shoot && ! _shot_wait)
     {
-        shot_flies = true;
-        shot_side = player.facing;
-        shot_x = player.x();
-        shot_y = player.y();
+        BoxShot& shot = *std::find_if(std::begin(shots), std::end(shots) - 1, [](const BoxShot& other) { return ! other.flies; });
+        shot = { true, player.facing, short(player.x()), short(player.y()) };
         _shot_wait = box_shot_interval - ups_of(BoxStat::rate) * box_up_shot;
         _events |= event_box_shot;
     }
@@ -585,25 +589,30 @@ void BoxGame::_step_player(const Input& input, const Input& last)
         }
     }
 
-    if(shot_flies)
+    for(BoxShot& shot : shots)
     {
-        shot_x += outwards(shot_side).x * box_shot_speed;
-        shot_y += outwards(shot_side).y * box_shot_speed;
-        shot_flies = ! wall((shot_x + box_cell / 2) / box_cell, (shot_y + box_cell / 2) / box_cell);
+        if(! shot.flies)
+        {
+            continue;
+        }
+
+        shot.x += outwards(shot.side).x * box_shot_speed;
+        shot.y += outwards(shot.side).y * box_shot_speed;
+        shot.flies = ! wall((shot.x + box_cell / 2) / box_cell, (shot.y + box_cell / 2) / box_cell);
 
         for(Skeleton& skeleton : skeletons)
         {
-            if(shot_flies && skeleton.hits && touch(shot_x, shot_y, skeleton))
+            if(shot.flies && skeleton.hits && touch(shot.x, shot.y, skeleton))
             {
-                _hit(skeleton, shot_side);
-                shot_flies = false;
+                _hit(skeleton, shot.side);
+                shot.flies = false;
             }
         }
 
-        if(shot_flies && boss.hits && touch(shot_x, shot_y, boss))
+        if(shot.flies && boss.hits && touch(shot.x, shot.y, boss))
         {
             _hit_boss();
-            shot_flies = false;
+            shot.flies = false;
         }
     }
 }

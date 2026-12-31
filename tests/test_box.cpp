@@ -278,7 +278,30 @@ static void test_a_shot_flies_until_it_hits()
     CHECK(face_skeleton(box, 4));
     CHECK(play(box, 1, "b") & event_box_shot);
     CHECK(play(box, 4 * box_cell / box_shot_speed) & event_box_hit);
-    CHECK(! box.shot_flies && box.skeletons[0].hits == box_skeleton_hits - 1);
+    CHECK(! box.shots_left() && box.skeletons[0].hits == box_skeleton_hits - 1);
+}
+
+static BoxGame at_boss(int x = 80, int y = 40);
+
+static void test_no_shot_vanishes_as_the_next_one_comes()
+{
+    BoxGame box = at_boss(8, 80);
+    box.boss.mood = BossMood::dazed;
+    box.boss.clock = -1000;
+    box.ups[int(BoxStat::rate)] = box_most_ups;
+    int shot = 0;
+    int ended = 0;
+    int before = 0;
+    for(int i = 0; i < 300; ++i)
+    {
+        const bool fires = play(box, 1, "b") & event_box_shot;
+        shot += fires;
+        ended += before + fires - box.shots_left();
+        before = box.shots_left();
+        for(const BoxShot& other : box.shots) CHECK(! other.flies || other.x < (box_columns - 1) * box_cell);
+        CHECK(shot < 4 || before >= 2);
+    }
+    CHECK(shot > 10 && ended == shot - before);
 }
 
 static void test_a_shot_ends_at_a_wall()
@@ -287,7 +310,7 @@ static void test_a_shot_ends_at_a_wall()
     clear(box);
     play(box, 1, "l");
     play(box, box_columns * box_cell / box_shot_speed, "b");
-    CHECK(! box.shot_flies);
+    CHECK(! box.shots_left());
 }
 
 // Pressed again and again, and the events of a kind counted
@@ -406,7 +429,7 @@ static void test_the_rooms_go_on_and_fill_up()
 }
 
 // In the room of the boss, which stands with its corner there
-static BoxGame at_boss(int x = 80, int y = 40)
+static BoxGame at_boss(int x, int y)
 {
     BoxGame box = started();
     box.rooms = box_boss_room - 2;
@@ -522,7 +545,7 @@ static void test_a_strike_and_a_shot_hit_the_boss_once_each()
     box = at_boss(64, 36);
     play(box, 1, "b");
     play(box, 40);
-    CHECK(box.boss.hits == box_boss_hits - 1 && ! box.shot_flies);
+    CHECK(box.boss.hits == box_boss_hits - 1 && ! box.shots_left());
 }
 
 static void test_the_boss_calls_two_skeletons_once_at_half_its_hits()
@@ -921,6 +944,7 @@ int main()
     test_the_sword_hits_ahead_and_pushes_back();
     test_the_sword_does_not_hit_behind();
     test_a_shot_flies_until_it_hits();
+    test_no_shot_vanishes_as_the_next_one_comes();
     test_a_shot_ends_at_a_wall();
     test_the_sword_strikes_more_often_than_the_shot_fires();
     test_the_door_opens_once_no_skeleton_lives();
