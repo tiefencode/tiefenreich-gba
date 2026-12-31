@@ -962,6 +962,26 @@ static void test_an_alchemist_throws_a_cauldron_to_where_its_target_stood()
     for(const EnemyShot& shot : world.enemy_shots) CHECK(! shot.alive || (! shot.cauldron && ! shot.glob && shot.burns && ! shot.poisons && shot.damage == 1));
 }
 
+static void test_the_shots_of_a_cauldron_fly_unevenly()
+{
+    World world = with_a_cauldron();
+    world.player.position = at(200, 150);
+    CHECK(run_until(world, 200, "", [&]{ return world.events & event_cauldron_breaks; }));
+    double slowest = 1e9, fastest = 0, nearest = 1e9, farthest = 0;
+    for(const EnemyShot& shot : world.enemy_shots)
+    {
+        if(! shot.alive) continue;
+        const double speed = std::hypot(shot.velocity.x, shot.velocity.y);
+        const double range = speed * shot.duration / unit;
+        slowest = std::min(slowest, speed);
+        fastest = std::max(fastest, speed);
+        nearest = std::min(nearest, range);
+        farthest = std::max(farthest, range);
+    }
+    CHECK(slowest >= boss_shot_speed * 0.68 && fastest <= boss_shot_speed * 1.32 && fastest > slowest * 1.1);
+    CHECK(nearest >= 40 * 0.55 && farthest <= 40 * 1.35 && farthest > nearest * 1.1);
+}
+
 static void test_the_shots_of_a_cauldron_hurt_and_burn()
 {
     for(EnemyColour colour : { EnemyColour::none, EnemyColour::red, EnemyColour::green })
@@ -2237,6 +2257,7 @@ int main()
     test_a_spider_takes_its_whole_time_before_the_first_spit();
     test_a_spider_spits_poison_only_from_near();
     test_an_alchemist_throws_a_cauldron_to_where_its_target_stood();
+    test_the_shots_of_a_cauldron_fly_unevenly();
     test_the_shots_of_a_cauldron_hurt_and_burn();
     test_an_alchemist_walks_up_to_its_target_and_throws_at_a_pace();
     test_a_thrower_throws_a_bone_to_one_side();

@@ -3530,7 +3530,12 @@ void World::_step_enemy_shots()
 
                 for(int i = 0; i < drops; ++i)
                 {
-                    _shoot_enemy(landed.position, turned({ boss_shot_speed, 0 }, turn + i * full_turn / drops), glob_drop_range,
+                    // Those of a cauldron fly unevenly, as in the original
+                    const int aside = landed.cauldron ? _random.draw(87) - 43 : 0;
+                    const int pace = landed.cauldron ? 70 + _random.draw(61) : 100;
+                    const int reach = landed.cauldron ? 60 + _random.draw(71) : 100;
+                    _shoot_enemy(landed.position, turned({ boss_shot_speed * pace / 100, 0 }, turn + i * full_turn / drops + aside),
+                                 glob_drop_range * reach / 100,
                                  landed.cauldron ? landed.damage : 1, boss.kind == BossKind::rat, landed.cauldron,
                                  boss.kind == BossKind::spider);
                 }

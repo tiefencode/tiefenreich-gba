@@ -456,7 +456,7 @@ The rules are the original's. They extend the rules for the staff in stage 1.
   or the nearer staff. The original also throws them straight.
 - **ENEMY-12** A cauldron shall tumble in an arc over everything to where its target
   stood at the throw, harmless on its way, and burst there with a clank into
-  orange shots that fly apart as those of a glob do and set the player on fire (STATUS-8).
+  orange shots that fly apart unevenly in all directions and set the player on fire (STATUS-8).
   The original's flying splinters are left out.
 - **ENEMY-13** The alchemist, the cauldron and all shadows shall live in the places of the
   font's sprite palette that no text uses, so the fullest wave leaves one of the 16 free.
@@ -592,7 +592,7 @@ comes filled.
 | Spider: reach, distance it keeps | 56 px, 32 px | original |
 | Alchemist: pace | every 2.2 s give or take 0.3 s | original |
 | Cauldron: speed, width | 75 px per s, 16 px, the troll's 21 px | faster than the original's 51 px per s, or the player just walks away from it; width original, there 15 px for the small one |
-| Shots of a cauldron: number, range, damage | 5, 40 px, half a heart | range as a glob's; the original has 12 to 16 that fly about 28 px |
+| Shots of a cauldron: number, range, speed, damage | 5, 24 to 52 px, 56 to 104 px per s, half a heart | range and speed of a glob's, spread as in the original, which has 12 to 16 that fly about 28 px |
 | Bone thrower: pause before a throw | 1 s give or take 0.3 s | original |
 | Bone: speed, turning, angle to the side at the throw | 52 px per s, 72° per s, 60° | original |
 | Bone: time in flight, length, damage | 4 s, 10 px, half a heart | original |
