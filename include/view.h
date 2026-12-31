@@ -137,7 +137,7 @@ private:
     void _write(const game::Game& game);
     void _write_menu(const game::Game& game);
     void _write_licences(int page);
-    void _draw_items(game::Items items, int columns, int left, int top, int across, int down);
+    void _draw_items(game::Items items, int columns, int rows, int left, int top, int down);
     void _make_ending(const game::World& world);
     void _draw_ending(const game::Game& game);
     void _draw_box(const game::Game& game);

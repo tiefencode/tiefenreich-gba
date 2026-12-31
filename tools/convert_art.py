@@ -866,8 +866,8 @@ def menu(panels, places):
         panel(picture, *box)
     for left, top in places:
         for y in range(20):
-            for x in range(19):
-                side, end = x in (0, 18), y in (0, 19)
+            for x in range(20):
+                side, end = x in (0, 19), y in (0, 19)
                 if not (side and end):
                     picture[top + y][left + x] = (74, 70, 92) if side or end else (56, 53, 72)
     return picture
@@ -1217,8 +1217,8 @@ def main():
                       {"k": (16, 12, 20), "r": (208, 56, 48), "w": (255, 255, 255)})
     write_sprite("map", [map_cell((56, 52, 70), (92, 88, 108)), map_cell((96, 104, 84), (150, 160, 130)),
                          map_cell((214, 214, 190), (255, 255, 255)), mark, boss_mark], (32, 16))
-    write_background("menu", menu(((4, 4, 136, 70), (144, 4, 92, 70), (4, 78, 232, 78)),
-                                  [(11 + 18 * x, 83 + 24 * y) for y in range(3) for x in range(12)]), 256)
+    write_background("menu", menu(((4, 4, 136, 88), (144, 4, 92, 88), (4, 96, 232, 58)),
+                                  [(11 + 22 * x, 102 + 24 * y) for y in range(2) for x in range(10)]), 256)
     write_background("menu_debug", menu(((4, 4, 232, 150),), ()), 256)
     letters = font(OUT.parent / "third_party/butano/common/graphics/common_variable_8x16_font.bmp", font_colours)
     write_sprite("alchemist", [[[p and min(greys, key=lambda c: distance(p, c)) for p in row] for row in f] for f in wizard], (32, 32), letters)

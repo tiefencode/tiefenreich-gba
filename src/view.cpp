@@ -1131,15 +1131,15 @@ void View::_draw_story(const game::Game& game)
     }
 }
 
-void View::_draw_items(game::Items items, int columns, int left, int top, int across, int down)
+void View::_draw_items(game::Items items, int columns, int rows, int left, int top, int down)
 {
     int place = 0;
 
-    for(int i = 0; i < game::item_count; ++i)
+    for(int i = 0; i < game::item_count && place < columns * rows; ++i)
     {
         if(items & game::bit(game::Item(i)))
         {
-            _menu_icons.push_back(item_looks[i].picture.create_sprite(left + place % columns * across, top + place / columns * down));
+            _menu_icons.push_back(item_looks[i].picture.create_sprite(left + place % columns * 22, top + place / columns * down));
             ++place;
         }
     }
@@ -1151,7 +1151,7 @@ void View::_make_ending(const game::World& world)
     const int count = bn::popcount(unsigned(world.items)) + bn::popcount(unsigned(world.items >> 32));
     const int columns = count > 30 ? 6 : count > 24 ? 5 : 4;
     const int rows = (count + columns - 1) / columns;
-    _draw_items(world.items, columns, ending_items_x - (columns - 1) * 11, -8 - (rows - 1) * 11, 22, 22);
+    _draw_items(world.items, columns, rows, ending_items_x - (columns - 1) * 11, -8 - (rows - 1) * 11, 22);
 
     bn::sprite_affine_mat_ptr twice = bn::sprite_affine_mat_ptr::create();
     twice.set_scale(2);
@@ -1473,9 +1473,10 @@ void View::_write_menu(const game::Game& game)
     else
     {
         _draw_map(game.world);
-        constexpr int columns = 12;
-        static_assert(game::item_count <= columns * 3);
-        _draw_items(game.world.items, columns, -100, 13, 18, 24);
+        constexpr int columns = 10;
+        constexpr int rows = 2;
+        static_assert(columns * rows >= 3 * game::level_count);    // a run's items, only the debug menu gives more
+        _draw_items(game.world.items, columns, rows, -99, 32, 24);
     }
 
     bn::string<16> floor("Etage ");
@@ -1494,10 +1495,10 @@ void View::_write_menu(const game::Game& game)
     const bn::string_view* lines = debug ? debug_lines : asks ? restart_lines : pause_lines + (boxed ? 0 : 1);
     const int count = debug ? 6 : asks ? 3 : 4 + boxed + game.debug_menu;
     const int chosen = debug ? game.choice - game::choice_boss : asks ? game.choice - game::choice_no + 1 : game.choice + boxed;
-    const int middle = debug ? 10 : -41;
+    const int middle = debug ? 10 : -32;
     const int rows = debug ? count : bn::min(count, 4);
     const int top = bn::clamp(chosen - 2, 0, count - rows);
-    const int gap = debug ? 6 : 2;
+    constexpr int gap = 6;
     constexpr int mark_width = 6;
     _text.set_left_alignment();
 
@@ -1505,7 +1506,7 @@ void View::_write_menu(const game::Game& game)
     {
         const bn::string_view& line = lines[i];
         const int width = _text.width(line);
-        const int x = debug ? -width / 2 : 37;
+        const int x = debug ? -width / 2 : 41;
         const int y = middle + (2 * (i - top) - rows + 1) * menu_step / 2;
 
         if(i == chosen)
@@ -1534,7 +1535,7 @@ void View::_write_menu(const game::Game& game)
 
     if(top + rows < count)
     {
-        _text.generate(107, -17, "^", _text_sprites);
+        _text.generate(107, 1, "^", _text_sprites);
         _text_sprites.back().set_vertical_flip(true);
     }
 
@@ -1599,7 +1600,7 @@ void View::_draw_map(const game::World& world)
     constexpr int wide = 21;
     constexpr int high = 15;
     constexpr int middle_x = -48;
-    constexpr int middle_y = -41;
+    constexpr int middle_y = -32;
     enum MapFrame { unknown, visited, current, left_behind, boss };
     int left = 0;
     int right = 0;
