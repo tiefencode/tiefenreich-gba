@@ -83,6 +83,9 @@ A native GBA demake for a physical small run of 10 to 25 cartridges.
   without the debug menu. This is also the ROM Tiefenreich plays inside its own
   game: the debug menu shall show there if Tiefenreich has set the byte at 0xBC
   of the ROM, the header's version, to 1 before the start.
+  The ROM keeps the Nintendo logo in its header, as the console does not start
+  without it; Tiefenreich blanks the logo in its own copy, which therefore does
+  not start on real hardware.
 
 ## Stage 1
 
