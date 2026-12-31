@@ -1081,6 +1081,8 @@ original it opens this port. Stages 1 to 5 stay valid.
   eyes that shut slowly, each in its own time. Start or A begins a new game.
 - **BOX-7** The cross shall walk in four directions along the cells of a room. The player stops
   as soon as it is let go, and between two cells turns to the nearer gap in the direction held.
+  Of two directions held the one pressed last counts; along a wall there the player follows the
+  other one until the next gap.
 - **BOX-8** A shall strike with the sword ahead, once per press, without a pause between
   strikes. B shall shoot ahead, also while held.
 - **BOX-9** Each room shall be a new maze without dead ends, in which every place can be reached.

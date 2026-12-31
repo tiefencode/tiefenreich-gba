@@ -48,6 +48,7 @@ unsigned long long BoxGame::step(const Input& input, const Input& last, unsigned
     const bool start = input.start && ! last.start;
     const bool confirm = input.staff && ! last.staff;
     _events = 0;
+    _want(input, last);
     ++clock;
 
     switch(state)
@@ -446,65 +447,76 @@ bool BoxGame::_free(const Walker& walker, Side side) const
     return ! wall(walker.column + outwards(side).x, walker.row + outwards(side).y);
 }
 
-// Between two cells: along the way, or to a gap at its end in the direction held, the nearer one first
+// Of the directions held the one pressed last
+void BoxGame::_want(const Input& input, const Input& last)
+{
+    const bool held[] = { input.up, input.right, input.down, input.left };
+    const bool before[] = { last.up, last.right, last.down, last.left };
+
+    for(int i = 0; i < 4; ++i)
+    {
+        if(held[i] && (! before[i] || ! held[int(_wanted)]))
+        {
+            _wanted = Side(i);
+        }
+    }
+}
+
+// Between two cells: to a gap in the direction wanted, the nearer one first, else along the way
 bool BoxGame::_goes_on(const bool (&held)[4])
 {
     const Side ahead = player.facing;
     const Side back = opposite(ahead);
 
-    if(held[int(ahead)])
+    if(! held[int(_wanted)] || _wanted == ahead)
     {
-        return true;
-    }
-
-    if(held[int(back)])
-    {
-        turn_back(player);
-        return true;
+        return held[int(ahead)];
     }
 
     Walker next = player;
     next.column += outwards(ahead).x;
     next.row += outwards(ahead).y;
+    const bool passed = _wanted != back && _free(player, _wanted) && player.step < box_cell / 2;
+    const bool gap_ahead = _wanted != back && _free(next, _wanted);
 
-    for(int i = 0; i < 4; ++i)
+    if(! passed && (gap_ahead || held[int(ahead)]) && _wanted != back)
     {
-        const bool gap_ahead = held[i] && _free(next, Side(i));
-        const bool gap_behind = held[i] && _free(player, Side(i));
+        return true;
+    }
 
-        if(gap_behind && (! gap_ahead || player.step < box_cell / 2))
-        {
-            turn_back(player);
-            return true;
-        }
-
-        if(gap_ahead)
-        {
-            return true;
-        }
+    if(passed || _wanted == back || held[int(back)] || _free(player, _wanted))
+    {
+        turn_back(player);
+        return true;
     }
 
     return false;
 }
 
-// In a cell. Of two directions held the new one counts, so the player turns at the next gap
+// In a cell: in the direction wanted, along a wall there in another one held
 bool BoxGame::_sets_out(const bool (&held)[4])
 {
-    const Side before = player.facing;
-    bool goes = held[int(before)] && _free(player, before);
-
-    for(int i = 0; i < 4; ++i)
+    if(! held[int(_wanted)])
     {
-        const Side side = Side(i);
+        return false;
+    }
 
-        if(held[i] && side != before && (_free(player, side) || ! (goes || held[int(before)])))
+    if(! _free(player, _wanted))
+    {
+        for(int i = 0; i < 4; ++i)
         {
-            player.facing = side;
-            goes = _free(player, side);
+            const Side side = Side((int(player.facing) + i) % 4);
+
+            if(held[int(side)] && side != opposite(_wanted) && _free(player, side))
+            {
+                player.facing = side;
+                return true;
+            }
         }
     }
 
-    return goes;
+    player.facing = _wanted;
+    return _free(player, _wanted);
 }
 
 void BoxGame::_step_player(const Input& input, const Input& last)

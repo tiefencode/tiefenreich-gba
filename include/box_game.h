@@ -167,6 +167,7 @@ private:
 
     Random _random = Random(1);
     short _aim = -1;                               // the cell the skeletons make for
+    Side _wanted = Side::right;
     signed char _way = 0;                          // towards the next pixel, in 1/60
     signed char _shot_wait = 0;
     unsigned char _cells[box_columns * box_rows];  // walls, else how far the player is
@@ -178,6 +179,7 @@ private:
     void _win();
     [[nodiscard]] int _hits() const;
     void _measure();
+    void _want(const Input& input, const Input& last);
     [[nodiscard]] bool _goes_on(const bool (&held)[4]);
     [[nodiscard]] bool _sets_out(const bool (&held)[4]);
     void _step_player(const Input& input, const Input& last);

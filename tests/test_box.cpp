@@ -190,6 +190,73 @@ static void test_the_player_turns_into_the_nearest_gap()
     CHECK(tried);
 }
 
+static BoxGame at_boss(int x = 80, int y = 40);
+
+// In an empty room, with nobody in it
+static BoxGame in_the_open()
+{
+    BoxGame box = at_boss();
+    box.boss.hits = 0;
+    box.player = Walker();
+    box.player.column = 4;
+    box.player.row = 7;
+    play(box, 1);
+    return box;
+}
+
+static void test_of_two_directions_the_one_pressed_last_counts()
+{
+    for(const char* pair : { "ru", "ur" })
+    {
+        BoxGame box = in_the_open();
+        const char first[] = { pair[0], 0 };
+        play(box, 12, first);
+        play(box, box_cell * 2, pair);
+        const int x = box.player.x();
+        const int y = box.player.y();
+        play(box, 20, pair);
+        const bool up = pair[1] == 'u';
+        CHECK(up ? box.player.x() == x && box.player.y() < y - box_cell : box.player.y() == y && box.player.x() > x + box_cell);
+        CHECK(box.player.facing == (up ? Side::up : Side::right));
+        // Let go, the other one counts again
+        play(box, 30, first);
+        CHECK(box.player.facing == (up ? Side::right : Side::up));
+    }
+}
+
+static void test_of_two_opposite_directions_the_one_pressed_last_counts()
+{
+    BoxGame box = in_the_open();
+    play(box, 12, "r");
+    const int from = box.player.x();
+    play(box, 40, "rl");
+    CHECK(box.player.x() < from - 2 * box_cell && box.player.facing == Side::left);
+}
+
+static void test_the_player_goes_on_along_a_wall_and_turns_at_the_next_gap()
+{
+    int tried = 0;
+    for(unsigned seed = 1; seed <= 30; ++seed)
+    {
+        BoxGame box = started(seed);
+        clear(box);
+        box.up_lies = false;
+        for(int column = 3; column < box_columns - 4; column += 2)
+        {
+            if(! box.wall(column, 4) || box.wall(column + 1, 5) || box.wall(column + 2, 4)) continue;
+            box.player = Walker();
+            box.player.column = column;
+            box.player.row = 5;
+            play(box, 1);
+            play(box, 1, "r");
+            for(int i = 0; i < 60 && box.player.y() == 5 * box_cell; ++i) play(box, 1, "ru");
+            CHECK(box.player.x() == (column + 2) * box_cell && box.player.facing == Side::up);
+            ++tried;
+        }
+    }
+    CHECK(tried);
+}
+
 static void test_skeletons_find_the_player()
 {
     for(unsigned seed = 1; seed <= 50; ++seed)
@@ -280,8 +347,6 @@ static void test_a_shot_flies_until_it_hits()
     CHECK(play(box, 4 * box_cell / box_shot_speed) & event_box_hit);
     CHECK(! box.shots_left() && box.skeletons[0].hits == box_skeleton_hits - 1);
 }
-
-static BoxGame at_boss(int x = 80, int y = 40);
 
 static void test_no_shot_vanishes_as_the_next_one_comes()
 {
@@ -947,6 +1012,9 @@ int main()
     test_the_player_turns_back_between_two_cells();
     test_the_player_stops_as_soon_as_the_button_is_let_go();
     test_the_player_turns_into_the_nearest_gap();
+    test_of_two_directions_the_one_pressed_last_counts();
+    test_of_two_opposite_directions_the_one_pressed_last_counts();
+    test_the_player_goes_on_along_a_wall_and_turns_at_the_next_gap();
     test_skeletons_find_the_player();
     test_skeletons_reach_a_player_between_two_cells();
     test_a_touch_costs_one_heart_and_shields_for_a_while();
