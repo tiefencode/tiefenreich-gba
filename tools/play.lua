@@ -264,6 +264,8 @@ local black, ring_at = 0, nil
 -- ratlings with bags, four spiderlings with web balls, two warriors with piles of bones, the fullest pause
 local FORCED = 1 << 5 | 1 << 7 | 1 << 8 | 1 << 9 | 1 << 10 | 1 << 11 | 1 << 12 | 1 << 13 | 1 << 19 | 1 << 22 | 1 << 23 | 1 << 24 | 1 << 27 | 1 << 28 | 1 << 29 | 1 << 30 | 1 << 32 | 1 << 33
 local real_items, real_visited = 0, {}
+local box_missed = 0
+local boxed_once, opens = false, 0                 -- the game box, as if found in the first room
 local quick, quick_done, quick_count = 0, {}, 0
 local most_enemies, seen_ring, seen_thrown, burst_at, leapt, pause_frame = 0, false, {}, nil, false, 0
 local function read_items() return emu:read32(game + at.items) | emu:read32(game + at.items + 4) << 32 end
@@ -332,7 +334,16 @@ local function on_frame()
         quick, quick_done[level * 10 + int(at.room)] = 1, true
         quick_count = quick_count + 1
     end
-    if quick > 0 then
+    if screen == 1 and not boxed_once and rooms_cleared() >= 1 then
+        boxed_once, opens = true, 1
+        write_items(read_items() | 1 << at.game_box)
+    end
+    if opens > 0 then
+        -- Through the pause, whose first row it is with the item
+        mask = opens < 5 and 1 << START or opens >= 30 and opens < 34 and 1 << A or 0
+        if opens == 20 then shot("box_row") end
+        opens = opens < 40 and opens + 1 or 0
+    elseif quick > 0 then
         local keys = { START, UP, A, UP, UP, LEFT, B, START }
         mask = quick % 4 < 2 and 1 << keys[quick // 4 + 1] or 0
         if quick == 20 then shot("debug") end
@@ -354,7 +365,8 @@ local function on_frame()
             end
         elseif pause_frame == 40 then shot("pause")
         elseif pause_frame == 45 then
-            write_items(real_items)
+            write_items(real_items & ~(1 << at.game_box))
+            emu:write32(game + at.choice, 0)
             for i = 0, at.room_count - 1 do emu:write8(game + room_field(i, at.visited), real_visited[i]) end
         elseif pause_frame >= 50 and pause_frame < 53 then mask = 1 << DOWN
         elseif pause_frame >= 56 and pause_frame < 59 then mask = 1 << A
@@ -364,6 +376,41 @@ local function on_frame()
         elseif pause_frame >= 78 and pause_frame < 81 then
             mask = 1 << A
             resumed = frame
+        end
+    elseif screen == 5 then
+        -- The game box: its title, a room, its last skeleton struck, the next room, the menu, the end and away
+        local open = int(at.box_shown)
+        local presses = { [255] = A, [312] = A, [430] = START, [455] = A, [740] = A, [755] = A, [775] = START, [785] = UP, [795] = A, [805] = A,
+            [1170] = START, [1180] = UP, [1190] = A, [1200] = DOWN, [1210] = A, [1520] = A, [1540] = A, [1560] = START, [1570] = DOWN, [1580] = A }
+        for from, key in pairs(presses) do
+            if open >= from and open < from + 4 then mask = 1 << key end
+        end
+        if open >= 332 and open < 345 or open >= 1225 and open < 1240 then mask = 1 << RIGHT end
+        local shots = { [40] = "above", [120] = "comes", [245] = "title", [272] = "ready1", [280] = "ready2", [305] = "room", [316] = "sword", [360] = "slides", [420] = "next",
+            [450] = "menu", [495] = "dead", [512] = "turn1", [520] = "turn2", [528] = "turn3", [640] = "lies", [700] = "over", [790] = "menu3", [802] = "debug",
+            [900] = "boss", [950] = "bone1", [958] = "bone2", [1085] = "charge", [1150] = "dazed", [1330] = "walks", [1500] = "met" }
+        if open == 260 then box_missed = emu:read32(probe + 16) end
+        if open == 830 then box_missed = emu:read32(probe + 16) end
+        if open == 460 or open == 1160 then log:write(string.format("game box: missed %d frames\n", emu:read32(probe + 16) - box_missed)) end
+        if shots[open] then shot("box_" .. shots[open]) end
+        -- The pauses before the rooms are cut short
+        -- The next room is one of the last with a maze, and the player walks and shoots there
+        if open == 335 then emu:write16(game + at.box_rooms, 18) end
+        if open >= 413 and open < 429 then mask = 1 << RIGHT | 1 << B end
+        if open == 300 or open == 412 or open == 830 then emu:write16(game + at.box_ready, 0) end
+        if open == 310 then
+            for i = 0, 7 do emu:write8(game + at.box_skeletons + i * at.skeleton_size + at.skeleton_hits, i == 0 and 1 or 0) end
+            for i, value in ipairs({ 2, 5, 0, 1 }) do emu:write8(game + at.box_skeletons + i - 1, value) end
+        elseif open == 415 then
+            -- The fullest picture: every heart, an up in the room, stats of two kinds
+            for i, value in ipairs({ 5, 0, 2, 5 }) do emu:write8(game + at.box_ups + i - 1, value) end
+            for i, value in ipairs({ 1, 3, 3, 5 }) do emu:write8(game + at.box_up + i - 1, value) end
+            for i, value in ipairs({ 1, 7, 5 }) do emu:write8(game + at.box_heart + i - 1, value) end
+            emu:write8(game + at.box_hearts, 6)
+        elseif open == 330 or open == 1220 then
+            for i, value in ipairs({ 13, 5, 0, 1 }) do emu:write8(game + at.box_player + i - 1, value) end
+        elseif open == 470 then
+            emu:write8(game + at.box_hearts, 0)
         end
     elseif screen == 0 then
         -- Left alone, so the story comes

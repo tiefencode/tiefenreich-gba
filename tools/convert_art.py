@@ -16,6 +16,7 @@ import zlib
 from pathlib import Path
 
 OUT = Path(__file__).resolve().parent.parent / "graphics"
+ART = Path(__file__).resolve().parent / "box_art"        # made for this game, not from the original
 SHARPNESS = 0.7                                    # 0 is a soft picture
 KEY = (255, 0, 255)
 OUTLINE, HOOD, EYE = (8, 6, 8), (16, 11, 12), (244, 226, 214)
@@ -872,6 +873,99 @@ def menu(panels, places):
     return picture
 
 
+# The game on the game box: "#" is a dark pixel, "." a light one, which the figures leave clear and draw as "o"
+BOX_TILES = """
+........ ######## .#.#.#.#
+........ ...#.... .#.#.#.#
+........ ...#.... ########
+........ ######## .#.#.#.#
+........ .......# .#.#.#.#
+........ .......# ########
+........ .......# .#.#.#.#
+........ ######## .#.#.#.#
+"""
+# The marks of the ups: damage, rate, speed and health, the line above them in the menu, a heart that heals
+BOX_ICONS = """
+......## ........ .####... ######## ........ .##.##..
+.....### ........ .####... ##.##.## ........ #######.
+....###. ##.##.## .####... #......# ........ #######.
+#..###.. ##.##.## .#####.. #......# ######## #######.
+####.... ##.##.## .####### ##....## ........ .#####..
+.###.... ........ .####### ###..### ######## ..###...
+####.... ........ ........ ######## ........ ...#....
+#..#.... ........ .####### ........ ........ ........
+"""
+BOX_FIGURES = """
+..####.. ..####.. ..####.. ..####.. ........ ...#.... ........ ..####.. .##.##.. .##.##.. oo..oo.. ........ .#...... ........ .....##. ..####..
+.######. .######. .######. .######. ........ .#####.. ........ .#....#. #######. #..#..#. oo..oo.. oo..oo.. ..#.###. ........ .....### ..####..
+.#.##.#. .######. .###.#.. .###.#.. .#...... ...#.... ........ .##..##. #######. #.....#. ........ ........ #####.## ##....## ....#### ...##...
+.######. .######. .######. .######. .####### ...#.... ...##... ..#..#.. #######. #.....#. ........ ........ .####### ######## ...###.. ...##...
+..####.. ..####.. ..####.. ..####.. .#...... ...#.... ...##... .######. .#####.. .#...#.. ........ ........ .####### ######## ..###... ...##...
+.######. .######. .#####.. .#####.. .#...... ...#.... ........ ...##... ..###... ..#.#... ........ ........ #####.## ##....## ####.... ...##...
+#.####.# #.####.# .######. .######. ........ ...#.... ........ ..####.. ...#.... ...#.... ........ ........ #.#.###. ........ ###..... ..####..
+..#..##. .##..#.. ..#..#.. ...##... ........ ...#.... ........ ..#..##. ........ ........ ........ ........ .#...... ........ .##..... ..####..
+"""
+
+# Twice as large: the big skeleton, the same dazed, and the slime of the last room
+BOX_GIANTS = """
+....########.... ....########.... ................
+...#........#... ...#........#... ................
+..#..........#.. ..#..........#.. ................
+..#.###..###.#.. ..#.#.#..#.#.#.. ................
+..#.###..###.#.. ..#..#....#..#.. ................
+..#....##....#.. ..#.#.#..#.#.#.. ................
+...#........#... ...#........#... .....######.....
+....#.#..#.#.... ....#.#..#.#.... ...##......##...
+.....######..... .....######..... ..#..........#..
+##.....##.....## .......##....... ..#..#....#..#..
+#.############.# ...##########... .#...#....#...#.
+#......##......# ..#....##....#.. .#............#.
+...##########... ..#.########.#.. .#...#.##.#...#.
+.......##....... .......##....... .#....#..#....#.
+.....######..... .....######..... ..#..........#..
+....##....##.... ....##....##.... ..############..
+"""
+
+
+def box_pictures(path):
+    """The picture of the game on the game box in 8 x 8 tiles: a clear one, floor, wall, door, the characters from ! to z,
+    the title row by row and the marks of the ups. As sprites: the figure from the front, from behind and from the side in two steps, the sword
+    to the side and down, the shot, a skeleton, a heart full and empty,
+    the eyes in the title's gate open and half shut, the player lying, a turning bone, the digits."""
+    data = path.read_bytes()
+    start, height = struct.unpack("<I", data[10:14])[0], struct.unpack("<i", data[22:26])[0]
+    lines = [data[start + 4 * y:start + 4 * y + 4] for y in reversed(range(height))]
+    glyphs = [[2 * (v == 1) for byte in line for v in (byte >> 4, byte & 15)] for line in lines]
+
+    # The font's small letters are thinner than its capitals, so each pixel also fills the one to its right. An m would
+    # fill up
+    def glyph(c):
+        if c == "m":
+            return [[2 * (p == "#") for p in row] for row in ["........"] * 2 + ["######.."] + ["#.#.##.."] * 4 + ["........"]]
+        rows = glyphs[(ord(c) - 33) * 8:(ord(c) - 32) * 8]
+        return [[max(row[max(x - 1, 0):x + 1]) for x in range(8)] for row in rows] if c.islower() else rows
+
+    # The font leaves its last row free; the first one keeps the letters off a wall above them
+    def lower(tile):
+        return tile[-1:] + tile[:-1]
+
+    def tiles(text):
+        return [[[{"#": 2, "o": 1}.get(c, 0) for c in row] for row in tile] for tile in zip(*(row.split() for row in text.split("\n")[1:-1]))]
+
+    title = [[2 * (p[1] < 100) for p in row] for row in read_png(ART / "title.png")]
+    palette = ([KEY, (165, 190, 60), (24, 48, 24)] + [(0, 0, 0)] * 16)[:16]
+    background = tiles(BOX_TILES) + [lower(glyph(chr(c))) for c in range(ord("!"), ord("z") + 1)] + cells(title, 8, 8) + tiles(BOX_ICONS)
+    write_bmp(OUT / "box_tiles.bmp", [[0] * 8] * 8 + [[p or 1 for p in row] for tile in background for row in tile], palette)
+    (OUT / "box_tiles.json").write_text(json.dumps({"type": "regular_bg_tiles", "bpp_mode": "bpp_4"}, indent=4) + "\n")
+    write_bmp(OUT / "box_shades.bmp", [[0] * 8] * 8, palette)
+    (OUT / "box_shades.json").write_text(json.dumps({"type": "bg_palette", "bpp_mode": "bpp_4", "colors_count": 16}, indent=4) + "\n")
+    figures = tiles(BOX_FIGURES) + [glyph(c) for c in "0123456789"]
+    write_bmp(OUT / "box_figures.bmp", [row for tile in figures for row in tile], palette)
+    (OUT / "box_figures.json").write_text(json.dumps({"type": "sprite", "height": 8}, indent=4) + "\n")
+    write_bmp(OUT / "box_giants.bmp", [row for tile in tiles(BOX_GIANTS) for row in tile], palette)
+    (OUT / "box_giants.json").write_text(json.dumps({"type": "sprite", "height": 16}, indent=4) + "\n")
+
+
 def main():
     source = Path(sys.argv[1])
     assets = source / "assets"
@@ -1094,10 +1188,11 @@ def main():
              "wine_barrel": "wine_barrel", "wasp_nest": "wasp_nest", "dartboard": "false_wine",
              "lantern": "lantern", "rotten_egg": "bad_egg", "ham": "ham", "plague_bag": "plague_bag", "belladonna": "belladonna"}
     pictures = {name: halve_figure(read_png(assets / f"items/{file}.png")) for name, file in items.items()}
+    pictures["game_box"] = [[p[:3] if p[3] >= 128 else None for p in row] for row in read_png(ART / "item.png")]
     pictures["eye"] = halve_figure(red_iris(read_png(assets / "items/eye.png")))
     # The pause shows all items at once, and their palettes nearly fill the hardware's 16
     alike = [("box", "music_box", "package", "goblin_juice", "key_ring"), ("chestnut", "ferry_coin", "frog", "evil_spell"),
-             ("feather", "eel", "belladonna"), ("ball", "fire_beetle"), ("stew", "evergreen"), ("snake", "map", "wasp_nest"), ("arrow", "ring"),
+             ("feather", "eel", "belladonna", "game_box"), ("ball", "fire_beetle"), ("stew", "evergreen"), ("snake", "map", "wasp_nest"), ("arrow", "ring"),
              ("sneakers", "eye"), ("needle", "skunk", "dartboard"), ("dried_meat", "wine_barrel", "rotten_egg"),
              ("bread", "lantern", "plague_bag"), ("bean", "ham")]
     palettes = {name: shared_palette([[pictures[other] for other in group]]) for group in alike for name in group}
@@ -1167,6 +1262,10 @@ def main():
         shaft.append(shaft[-96])
     write_still("story_shaft", shaft + [[(0, 0, 0)] * 192] * 48, 512)
     write_sprite("falling_figure", [place(half("ui/story/falling_figure.png"), 64, 64, bottom=False)], (64, 64))
+    # Below it the black it comes from. Its opening is transparent, all other black is not, as the small game lies behind it
+    device = [[None if p[:3] == KEY else tuple(max(v, 1) for v in p[:3]) for p in row] for row in read_png(ART / "device.png")]
+    write_background("game_box", device + [[(1, 1, 1)] * 240 for _ in range(512 - len(device))], 256, 512)
+    box_pictures(OUT.parent / "third_party/butano/common/graphics/common_fixed_8x8_font.bmp")
     write_background("courtyard", solid(halve(read_png(assets / "rooms/surface/background.png"))), 512)
 
 

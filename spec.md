@@ -12,6 +12,8 @@ their bosses, played in one go. Built in stages, each playable on its own.
   and boss, built in four steps, below.
 - **Stage 5** (approved 2026-12-29): burning and poison with their items, built
   in five steps, below.
+- **Stage 6** (approved 2026-12-31, after playing its prototype): the
+  Verzauberte Spielbox and the small game on it, below.
 - **Later, in no stage yet:** coins and shop, hell and water
   temple. The well gets the light of the original's
   lantern, its cone of light without setting anything on fire.
@@ -220,10 +222,13 @@ not used.
   a light rim: the map at the upper left, the menu at the upper right, the items across
   the lower part.
 - **MENU-2** The menu shall offer "Raum neu", which resets the room (PUSH-12),
-  "Neustart", the other language (LANG-1), "Lizenzen" (MENU-8), and "Debug" in
+  "Neustart", the other language (LANG-1), "Lizenzen" (MENU-9), and "Debug" in
   every build but the cartridge's. Up and down choose, A confirms, Start and B
-  go on with the game.
-- **MENU-8** "Lizenzen" shall show the copyright lines and licence texts of the
+  go on with the game. It shows four lines and scrolls with the choice; an arrow
+  at its upper or lower left tells that more follow there.
+- **MENU-8** WHILE the player has the Verzauberte Spielbox, the menu shall begin with
+  "Spielbox", which opens it (BOX-3), also during a fight.
+- **MENU-9** "Lizenzen" shall show the copyright lines and licence texts of the
   parts of others in the ROM, in English and on black, as their licences ask
   for them in every copy. The cross pad leafs through the pages; A, B and Start
   lead back to the menu. A new part, or another version of Butano, updates
@@ -1046,3 +1051,93 @@ other effect beside the colour.
   nor when a whole black wave falls at once.
 - The developer plays a round after each step and judges the colours on the
   small picture.
+
+## Stage 6
+
+The item Verzauberte Spielbox opens a first Game Boy with a small game of its own:
+the player fights through rooms of skeletons to a boss and a last scene. In the
+original it opens this port. Stages 1 to 5 stay valid.
+
+### The box
+
+- **BOX-1** The Verzauberte Spielbox shall improve the player as the Zauberkasten does and
+  lie among the other items, in English "Enchanted Game Box".
+- **BOX-2** WHEN the player has picked it up and its text is gone, the box shall open by
+  itself, once. It waits while a fight runs, the screen fades or the player is dead, but
+  not for a wave that has not begun.
+- **BOX-3** The device shall come down from above within 3 s, so its buttons pass by and only
+  its upper part stays. After a chime the game's title shows.
+- **BOX-4** WHILE the box is open, the run shall stand still and its music and sounds be
+  silent. Left, it goes on where it stopped. The box opens at its title each time; the
+  original's goes on where it was closed.
+- **BOX-5** The game's picture shall be 120 x 112 px of two shades, dark on light, each pixel
+  on or off. Above a room show the hearts and the room's number. Its sounds are single square
+  waves.
+
+### The small game
+
+- **BOX-6** The title shall show the game's name over a gate with a figure and six pairs of
+  eyes that shut slowly, each in its own time. Start or A begins a new game.
+- **BOX-7** The cross shall walk in four directions along the cells of a room. The player stops
+  as soon as it is let go, and between two cells turns to the nearer gap in the direction held.
+- **BOX-8** A shall strike with the sword ahead, once per press, without a pause between
+  strikes. B shall shoot ahead, also while held.
+- **BOX-9** Each room shall be a new maze without dead ends, in which every place can be reached.
+  It begins with 2 s in which nothing moves and the enemies blink.
+- **BOX-10** The door on the right shall open once no enemy lives and lead to the next room.
+  There is no way back.
+- **BOX-11** A skeleton shall come to the player on the shortest way. A hit pushes it back by
+  half a cell.
+- **BOX-12** WHEN an enemy or a bone touches the player, the player shall lose a heart, be safe for
+  2 s and may walk through enemies; skeletons stop for a third of a
+  second, as does the big one unless it charges.
+- **BOX-13** Every three rooms one more skeleton shall wait, and in the first of these rooms an up
+  shall lie, drawn from those not at their most: damage, fire rate (only of the shots), speed, or
+  one more heart, which comes full.
+- **BOX-14** A room won shall leave a heart near its middle half the time. It can always be taken
+  and fills one heart, if one is empty.
+- **BOX-15** Start shall open a menu with "Weiter", "Ende", which leads back to the run, and the
+  four stats below them. WHERE the debug menu is on (DEBUG-1, DEBUG-6), it also offers "Debug", with
+  the ways to go to the boss and to kill all enemies of the room.
+- **BOX-16** WHEN the last heart is lost, the enemies shall vanish and the player turn around itself
+  in quarters and lie down, with a falling sound. Then "GAME OVER" shows with the number of rooms
+  done, and after a second Start or A leads to the title.
+
+### Its end
+
+- **BOX-17** Room 22 shall have no walls inside and hold a big skeleton. It walks to the player,
+  stops and blinks, charges to the wall, up, down, left or right, whichever way led most to the
+  player as the blinking began, and is dazed there. No hit pushes it.
+- **BOX-18** WHILE it walks, it shall throw one bone at a time to where the player stands. A bone
+  flies straight until it meets the player or the wall; the sword does not stop it.
+- **BOX-19** At half its hits it shall call two skeletons, once. The door opens when all are dead.
+- **BOX-20** In room 23 the player shall walk by itself to a slime, with a short fanfare. Then
+  "Tut mir leid, aber Michler ist in einem anderen Dungeon" shows above them, in English "Sorry,
+  but Michler is in another dungeon". After a second Start or A leads to the title.
+- **BOX-21** A tune of the original's piece "eerie", played by the Game Boy's own voices, shall run
+  through title and rooms. It pauses in the menu and stops at the player's death.
+
+### Stage 6 values
+
+All new. Lengths are pixels of the small game's picture; a cell has 8.
+
+| Value | Stage 6 |
+|---|---|
+| Hearts at the start, most | 3, 8 |
+| Room | 15 x 13 cells with its walls |
+| Player's speed | 38 px per s |
+| Shots: pace, speed | 1 per s, 120 px per s |
+| An up: damage, fire rate, speed | +1, 0.13 s less between two shots, +4 px per s |
+| Most ups of each stat | 5 |
+| Skeletons | 2 in rooms 1 to 3, up to 8 in rooms 19 to 21 |
+| Skeleton: hits, speed | 3, 4 from room 16; 30 px per s |
+| Big skeleton: hits, size | 20, 16 x 16 px |
+| Big skeleton: speed walking, charging | 12 px per s in each direction, 60 px per s |
+| Big skeleton: time walking, blinking, dazed | 3 s, 1 s, 1.5 s |
+| Bones: speed, time between two | 30 px per s, at least 2 s |
+
+### Stage 6 acceptance
+
+- Every rule of the small game has a host test that was red first.
+- No frame is dropped while the box is open.
+- The developer plays it to its end and accepts it; done on 2026-12-31.

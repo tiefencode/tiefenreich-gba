@@ -644,7 +644,7 @@ static void choose(Game& game, int choice, int debug = 0)
 {
     run(game, 1);
     run(game, 1, "s");
-    confirm(game, choice);
+    confirm(game, choice - game.choice);
     if(choice == choice_debug) confirm(game, debug);
     CHECK(game.screen == Screen::playing);
     run(game, 2 * fade_frames + 1);
@@ -802,7 +802,7 @@ static void test_the_debug_menu_makes_invincible()
     {
         run(game, 1);
         run(game, 1, "s");
-        confirm(game, choice_debug);
+        confirm(game, choice_debug - game.choice);
         confirm(game, choice_invincible - choice_boss);
         CHECK(game.screen == Screen::paused && game.choice == choice_invincible && game.world.invincible == on);
         run(game, 1);
@@ -835,7 +835,7 @@ static void test_the_debug_menu_leads_to_every_floor()
         const int before = world.level;
         run(game, 1);
         run(game, 1, "s");
-        confirm(game, choice_debug);
+        confirm(game, choice_debug - game.choice);
         CHECK(game.chosen_level == before);
         for(int j = 0; j < 3; ++j) { run(game, 1); run(game, 1, "d"); }
         // Both ways lead around the ends
@@ -857,7 +857,7 @@ static void open_items(Game& game)
 {
     run(game, 1);
     run(game, 1, "s");
-    confirm(game, choice_debug);
+    confirm(game, choice_debug - game.choice);
     for(int i = 0; i < 4; ++i) { run(game, 1); run(game, 1, "d"); }
     CHECK(game.choice == choice_item);
 }

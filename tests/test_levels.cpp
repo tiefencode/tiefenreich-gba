@@ -120,7 +120,7 @@ static void test_every_boss_leaves_an_item()
     for(int kind = 0; kind < level_count; ++kind)
     {
         Items seen = 0;
-        for(unsigned seed = 1; seed <= 200; ++seed)
+        for(unsigned seed = 1; seed <= 300; ++seed)
         {
             World world = fight(BossKind(kind), seed);
             run(world, 5);
