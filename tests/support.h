@@ -76,6 +76,7 @@ template<class Items>
 
 [[maybe_unused]] static constexpr Side sides[] = { Side::up, Side::right, Side::down, Side::left };
 
+constexpr int zombie_hit_points = enemy_hit_points(0);
 constexpr int item_layout = 4;
 constexpr int chest_layout = 2;
 constexpr int left_room = 4;
@@ -142,7 +143,7 @@ constexpr int left_room = 4;
     world.shots[0] = Shot();
     world.shots[0].alive = true;
     world.shots[0].position = position;
-    world.shots[0].damage = rat_hit_points;
+    world.shots[0].damage = hit_points_of(BossKind::rat);
 }
 
 // Walks up to a door and back and waits for the countdown, which starts a waiting wave there

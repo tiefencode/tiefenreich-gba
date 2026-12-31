@@ -707,7 +707,7 @@ static void test_a_reset_boss_fight_starts_anew()
     world.items = bit(Item::feather);
     world.player.position = at(60, 140);
     reset(game);
-    CHECK(world.boss.state == BossState::fighting && world.boss.hit_points == boss_hit_points);
+    CHECK(world.boss.state == BossState::fighting && world.boss.hit_points == hit_points_of(BossKind::slime));
     CHECK(world.player.position.x == entry.x && world.player.position.y == entry.y);
     CHECK(world.items == bit(Item::feather));
 }

@@ -547,7 +547,7 @@ local function on_frame()
             emu:write32(game + at.costly, 1)
             emu:write8(game + at.costly_kind, 4)
         end
-        if fights_boss and int(at.boss_hit_points) < 600 then shot("boss") end
+        if fights_boss and int(at.boss_hit_points) < 300 then shot("boss") end
         local waiting = int(at.wave_left) > 0 and emu:read8(game + at.waiting) == 1
         if int(at.wave_left) > 0 and not waiting and not ex and count == 0 and not fights_boss then
             if delay == 0 and boxed and layout_of(room) == 6 and prepared == room then

@@ -61,7 +61,6 @@ constexpr int death_frames = 100;
 
 constexpr int enemy_speed = 128;                   // 60 px/s in the original
 constexpr int fast_speed = enemy_speed * 3 / 2;    // of yellow ones and ratlings, slower than the original's
-constexpr int zombie_hit_points = 84;              // of skeletons, too
 constexpr int slimelet_hit_points = 28;
 constexpr int ratling_hit_points = 28;
 constexpr int spiderling_hit_points = 14;
@@ -119,7 +118,6 @@ constexpr int take_frames = 120;
 constexpr int take_distance = 10;
 constexpr int recharge_frames = 600;
 
-constexpr int boss_hit_points = 750;                // every boss has three quarters of the original's
 constexpr int boss_speed = 64;
 constexpr int boss_attack_interval = 240;
 constexpr int boss_attack_frames = 32;
@@ -130,17 +128,14 @@ constexpr int boss_shot_range = 160 * unit;
 constexpr int boss_glob_count = 5;
 constexpr int glob_drops = 6;                      // shots of whatever bursts
 constexpr int ring_shots = 16;
-constexpr int rat_hit_points = 1050;
 constexpr int rat_speed = 160;                     // 235 would be the original's 110 px/s
 constexpr int rat_run_min = 120;                   // it runs so long before it stands and attacks
 constexpr int rat_run_max = 180;
-constexpr int spider_hit_points = 1350;
 constexpr int spider_speed = 384;                  // faster than the player, as it rests long after each dash
 constexpr int spider_run_min = 48;
 constexpr int spider_run_max = 72;
 constexpr int spider_rest = 60;                    // it still stands after an attack
 constexpr int spider_web_count = 2;
-constexpr int troll_hit_points = 2100;
 constexpr int troll_walk = 88;                     // with its attack 2 s
 constexpr int troll_ball_count = 2;
 constexpr int fall_count = 3;                      // bags or piles of bones at once
@@ -441,7 +436,6 @@ enum class BossAttack : unsigned char { burst, ring, globs, summon, leap, falls,
 
 struct BossRules
 {
-    int hit_points;
     int speed;
     int thrown;                                    // globs, web or bone balls at once
     EnemyKind helper;
@@ -454,21 +448,35 @@ struct BossRules
 
 // In the order of BossKind
 constexpr BossRules boss_rules[] = {
-    { boss_hit_points, boss_speed, boss_glob_count, EnemyKind::slimelet, 1, 3, 4, 4,
+    { boss_speed, boss_glob_count, EnemyKind::slimelet, 1, 3, 4, 4,
       { BossAttack::burst, BossAttack::ring, BossAttack::globs, BossAttack::summon } },
-    { rat_hit_points, rat_speed, 0, EnemyKind::ratling, 2, 3, 4, 3,
+    { rat_speed, 0, EnemyKind::ratling, 2, 3, 4, 3,
       { BossAttack::burst, BossAttack::falls, BossAttack::summon } },
-    { spider_hit_points, spider_speed, spider_web_count, EnemyKind::spiderling, 2, 3, 4, 4,
+    { spider_speed, spider_web_count, EnemyKind::spiderling, 2, 3, 4, 4,
       { BossAttack::burst, BossAttack::globs, BossAttack::leap, BossAttack::summon } },
-    { troll_hit_points, fast_speed, troll_ball_count, EnemyKind::warrior, 1, 1, 2, 6,
+    { fast_speed, troll_ball_count, EnemyKind::warrior, 1, 1, 2, 6,
       { BossAttack::ring, BossAttack::burst, BossAttack::globs, BossAttack::falls, BossAttack::cauldron, BossAttack::summon } },
 };
 
 static_assert(sizeof(boss_rules) / sizeof(boss_rules[0]) == level_count);
 
+constexpr int first_floor_shots = 3;               // of a player without items for an enemy, one more on each further floor
+constexpr int boss_shots = 25;                     // more on each floor
+constexpr int coloured_share = 25;                 // of the waves in percent, more on each floor
+
+[[nodiscard]] constexpr int enemy_hit_points(int level)
+{
+    return (first_floor_shots + level) * plain_damage;
+}
+
+[[nodiscard]] constexpr int coloured_waves(int level)
+{
+    return coloured_share * (level + 1);
+}
+
 [[nodiscard]] constexpr int hit_points_of(BossKind kind)
 {
-    return boss_rules[int(kind)].hit_points;
+    return boss_shots * (int(kind) + 1) * plain_damage;
 }
 
 struct Boss

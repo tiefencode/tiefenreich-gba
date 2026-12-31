@@ -866,7 +866,7 @@ void World::enter(int new_room, Side side)
         const int costly = _random.draw(2 * wave_left);
         _costly = level ? costly : -1;
         _costly_kind = level ? costly_kinds[_random.draw(costly_kinds_on[level])] : EnemyKind::zombie;
-        _colour = _random.draw(2) ? EnemyColour(1 + _random.draw(5)) : EnemyColour::none;
+        _colour = _random.draw(100) < coloured_waves(level) ? EnemyColour(1 + _random.draw(5)) : EnemyColour::none;
         _carriers = 1u << _random.draw(wave_left);
 
         for(int i = 0; i < wave_left; ++i)
@@ -2494,7 +2494,7 @@ void World::_spawn(EnemyKind kind, const Vec& position, EnemyColour colour)
             enemy.position = position;
             enemy.hit_points = kind == EnemyKind::slimelet ? slimelet_hit_points :
                                kind == EnemyKind::ratling ? ratling_hit_points :
-                               kind == EnemyKind::spiderling ? spiderling_hit_points : zombie_hit_points;
+                               kind == EnemyKind::spiderling ? spiderling_hit_points : enemy_hit_points(level);
             enemy.reload = interval_of(enemy.kind);
             enemy.voice = _pause(kind);
             return;
@@ -2658,7 +2658,7 @@ void World::_stand_up(Enemy& enemy)
     const Rect body = body_at(enemy.position, enemy_walk_half_width, enemy_walk_half_height);
     enemy.state = inside(body, playfield) ? EnemyState::chasing : EnemyState::entering;
     enemy.colour = _random.draw(100) < blue_again ? EnemyColour::blue : EnemyColour::none;
-    enemy.hit_points = zombie_hit_points;
+    enemy.hit_points = enemy_hit_points(level);
     enemy.knockback = 0;
     enemy.burning = enemy.poisoned = {};
     enemy.reload = interval_of(enemy.kind);

@@ -195,13 +195,46 @@ static void test_crystals_are_rarer_on_the_later_floors()
     CHECK(crystals[1] > 70 && crystals[1] < 130);
 }
 
+// How many shots of a player without items it takes
+static int shots_for(int hit_points)
+{
+    return (hit_points + base.damage - 1) / base.damage;
+}
+
+static void test_enemies_and_bosses_take_more_shots_on_every_floor()
+{
+    for(int level = 0; level < level_count; ++level)
+    {
+        World world = around(3);
+        world.level = level;
+        world.enter(0, Side::down);
+        start_wave(world);
+        CHECK(run_until(world, 600, "", [&]{ return living(world) > 0; }));
+        CHECK(shots_for(world.enemies[0].hit_points) == first_floor_shots + level);
+        CHECK(shots_for(fight(BossKind(level)).boss.hit_points) == boss_shots * (level + 1));
+    }
+}
+
+static void test_the_one_after_a_blue_enemy_is_as_strong_as_its_floor()
+{
+    World world = arena();
+    world.level = 2;
+    world.floor.rooms[0].cleared = false;
+    const Enemy& enemy = put_enemy(world, EnemyKind::warrior, at(200, 60), EnemyColour::blue);
+    put_deadly_shot(world, enemy.position);
+    world.step(Input());
+    CHECK(enemy.state == EnemyState::dying);
+    CHECK(run_until(world, dying_frames + 1, "", [&]{ return living(world) == 1; }));
+    CHECK(shots_for(enemy.hit_points) == first_floor_shots + world.level);
+}
+
 // --- rat
 
 static void test_the_rat_runs_and_stands_to_attack()
 {
     World world = fight(BossKind::rat);
     CHECK(world.boss.kind == BossKind::rat);
-    CHECK(world.boss.hit_points == rat_hit_points);
+    CHECK(world.boss.hit_points == hit_points_of(BossKind::rat));
     int ran = 0;
     int attacks = 0;
     for(int i = 0; i < 60 * 60; ++i)
@@ -286,7 +319,7 @@ static void test_every_attack_has_its_size()
 {
     check_attacks(BossKind::rat, 0, EnemyKind::ratling, ratling_hit_points);
     check_attacks(BossKind::spider, spider_web_count, EnemyKind::spiderling, spiderling_hit_points);
-    check_attacks(BossKind::troll, troll_ball_count, EnemyKind::warrior, zombie_hit_points);
+    check_attacks(BossKind::troll, troll_ball_count, EnemyKind::warrior, enemy_hit_points(3));
 }
 
 static void test_bags_land_one_after_another()
@@ -372,7 +405,7 @@ static void test_the_spider_dies_on_the_floor()
 static void test_the_spider_dashes_and_rests()
 {
     World world = fight(BossKind::spider);
-    CHECK(world.boss.hit_points == spider_hit_points);
+    CHECK(world.boss.hit_points == hit_points_of(BossKind::spider));
     int ran = 0;
     int stood = 0;
     int attacks = 0;
@@ -492,7 +525,7 @@ static void test_only_the_first_floor_leads_to_the_well()
 static void test_the_troll_attacks_at_a_fixed_interval()
 {
     World world = fight(BossKind::troll);
-    CHECK(world.boss.hit_points == troll_hit_points);
+    CHECK(world.boss.hit_points == hit_points_of(BossKind::troll));
     int last = 0;
     int attacks = 0;
     for(int frame = 1; frame < 60 * 60; ++frame)
@@ -610,6 +643,8 @@ int main()
     test_a_boss_leaves_nothing_once_every_item_was_drawn();
     test_a_death_leads_back_to_the_first_floor();
     test_crystals_are_rarer_on_the_later_floors();
+    test_enemies_and_bosses_take_more_shots_on_every_floor();
+    test_the_one_after_a_blue_enemy_is_as_strong_as_its_floor();
     test_the_rat_runs_and_stands_to_attack();
     test_the_rat_is_no_faster_than_fast_enemies();
     test_every_attack_has_its_size();

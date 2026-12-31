@@ -48,6 +48,7 @@ constexpr int item_count = int(Item::belladonna) + 1;
 // What the Tollkirsche gives the shots, one after the other
 enum class Step : unsigned char { none, fans, bounces, pierces, waves, seeks, circles, ignites, poisons };
 
+constexpr int plain_damage = 14;                   // of a shot without items
 constexpr int step_count = int(Step::poisons);
 
 // What the items found in a run make of the player and the staffs
