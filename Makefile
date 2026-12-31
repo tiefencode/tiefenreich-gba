@@ -73,6 +73,14 @@ endif
 include $(LIBBUTANOABS)/butano.mak
 
 #---------------------------------------------------------------------------------------------------------------------
+# Butano's .gba rule plus the maker code: without -m the header keeps Nintendo's 01 from the start code.
+#---------------------------------------------------------------------------------------------------------------------
+%.gba: %.elf
+	$(SILENTCMD)$(OBJCOPY) -O binary $< $@
+	@echo Fixing $(notdir $@)...
+	$(SILENTCMD)gbafix -t"$(ROMTITLE)" -c"$(ROMCODE)" -m00 $@
+
+#---------------------------------------------------------------------------------------------------------------------
 # Changed flags rebuild everything: objects of the engine kept from before would keep its old limits.
 #---------------------------------------------------------------------------------------------------------------------
 ifeq ($(BUILD),$(notdir $(CURDIR)))
@@ -81,8 +89,9 @@ $(OFILES)	:	flags
 endif
 
 #---------------------------------------------------------------------------------------------------------------------
-# The ROM for the cartridge, without the debug menu:
+# The ROM for the cartridge, without the debug menu, and its copy for Tiefenreich without the header's logo at 0x04 to 0x9F:
 #---------------------------------------------------------------------------------------------------------------------
 .PHONY: cartridge
 cartridge:
 	@$(MAKE) BUILD=build-cartridge TARGET=tiefenreich-gba-cartridge EXTRAFLAGS=-DCARTRIDGE
+	@{ head -c 4 tiefenreich-gba-cartridge.gba; head -c 156 /dev/zero; tail -c +161 tiefenreich-gba-cartridge.gba; } > tiefenreich-gba-app.gba

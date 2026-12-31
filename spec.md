@@ -28,6 +28,7 @@ A native GBA demake for a physical small run of 10 to 25 cartridges.
 |---|---|
 | Hardware | ARM7TDMI at 16.78 MHz, 288 KB RAM, 96 KB VRAM, 240 x 160 px at 60 Hz, at most 128 hardware sprites |
 | Cartridge | ChisFlash 1.0V: 32 MB rewritable NOR flash; its 4 Mbit SRAM stays unused |
+| ROM header | maker code 00, none, and not 01, which is Nintendo's |
 | Unlocks | none: one mode, played in one go, needs no password system |
 | Programming | GBFlash with FlashGBX on the Mac |
 | Runs on | original GBA hardware; Analogue Pocket is untested with this cartridge |
@@ -79,9 +80,12 @@ A native GBA demake for a physical small run of 10 to 25 cartridges.
 - **DEBUG-7** The switch shall show whether the player is invincible, who then
   loses no hearts. It stays as set until the console is switched off.
 - **DEBUG-6** `make cartridge` shall build `tiefenreich-gba-cartridge.gba`
-  without the debug menu. This is also the ROM Tiefenreich plays inside its own
-  game: the debug menu shall show there if Tiefenreich has set the byte at 0xBC
-  of the ROM, the header's version, to 1 before the start.
+  without the debug menu, and `tiefenreich-gba-app.gba`, the ROM Tiefenreich
+  plays inside its own game: the same but for the Nintendo logo in the header,
+  0x04 to 0x9F, which is all zero there. The cartridge's ROM keeps the logo, as
+  the console does not start without it. The debug menu shall show in
+  Tiefenreich if it has set the byte at 0xBC of the ROM, the header's version,
+  to 1 before the start.
 
 ## Stage 1
 
