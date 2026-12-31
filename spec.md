@@ -79,7 +79,9 @@ A native GBA demake for a physical small run of 10 to 25 cartridges.
 - **DEBUG-7** The switch shall show whether the player is invincible, who then
   loses no hearts. It stays as set until the console is switched off.
 - **DEBUG-6** `make cartridge` shall build `tiefenreich-gba-cartridge.gba`
-  without the debug menu.
+  without the debug menu. This is also the ROM Tiefenreich plays inside its own
+  game: the debug menu shall show there if Tiefenreich has set the byte at 0xBC
+  of the ROM, the header's version, to 1 before the start.
 
 ## Stage 1
 
@@ -252,11 +254,11 @@ Lengths and speeds are GBA pixels. "New" has no counterpart in the original.
 | Take-back time, distance | 2 s, 10 px | original |
 | Staff hit points | 3 half hearts | original |
 | Staff recharge after breaking | 10 s | original |
-| Boss hit points, walking speed | 187.5, 15 px per s | three quarters of the original's 250, which took too long; speed original |
+| Boss walking speed | 15 px per s | original; hit points in stage 4, Balance |
 | Boss attack interval | 4 s, the first after a full interval | slower than the original's 3.2 s |
 | Boss burst | 6 to 8 shots in a 50° cone | original |
 | Boss ring | 16 shots | original |
-| Boss globs | 5, each bursting into 6 shots | original; 8 to 12 shots there |
+| Boss globs | 5, each bursting into 5 shots | original; 8 to 12 shots there |
 | Slimelets per summoning, most alive | 1 to 3, 4 | original |
 | Slimelet hit points | 7 | original |
 | Boss shot speed | about 80 px per s | original |
@@ -424,21 +426,21 @@ The rules are the original's. They extend the rules for the staff in stage 1.
 - **ENEMY-1** Each enemy of a wave shall be a zombie or a skeleton warrior with
   equal chance, as in the original's Depths.
 - **ENEMY-2** Zombies, skeleton warriors, skeleton mages, spiders, alchemists and bone throwers shall have the same
-  speed and hit points. The original's skeletons and spider hold out less, and its
-  warrior and spider are faster.
+  speed and, on one floor, the same hit points. The original's skeletons and spider
+  hold out less than its zombie, and its warrior and spider are faster.
 - **ENEMY-3** At most one enemy of a wave shall be a costly one, as these take the
   most time per frame: a skeleton mage from the second floor on, a spider and a bone
   thrower from the third on, an alchemist from the fourth on, each of those a floor has equally likely.
 - **ENEMY-4** Obstacles that stop the player's shots shall stop the enemies'
   shots, too.
-- **ENEMY-5** Half of all waves shall have one colour, worn by at least one
+- **ENEMY-5** A share of the waves (BALANCE-2) shall have one colour, worn by at least one
   enemy:
   - Yellow: as fast as ENEMY-8 allows; the original's more than doubles the speed.
   - Red: a hit costs a full heart.
   - Blue: WHEN it has died, one more of its kind shall stand up on its spot
     with full hit points, by chance blue again, otherwise plain. The original
     splits it into two or three weaker ones. Blue enemies are hard on purpose,
-    as in the original, and are not weakened to make the game easier.
+    as in the original, and hold out no less than the others of their floor.
 - **ENEMY-6** Skeletons, spiders and alchemists shall have the original's voices of their own: now and
   then, when hurt and when dying.
 - **ENEMY-7** WHEN the last enemy of a wave dies, all enemy shots shall vanish.
@@ -456,7 +458,7 @@ The rules are the original's. They extend the rules for the staff in stage 1.
   or the nearer staff. The original also throws them straight.
 - **ENEMY-12** A cauldron shall tumble in an arc over everything to where its target
   stood at the throw, harmless on its way, and burst there with a clank into
-  orange shots that fly apart as those of a glob do and set the player on fire (STATUS-8).
+  orange shots that fly apart unevenly in all directions and set the player on fire (STATUS-8).
   The original's flying splinters are left out.
 - **ENEMY-13** The alchemist, the cauldron and all shadows shall live in the places of the
   font's sprite palette that no text uses, so the fullest wave leaves one of the 16 free.
@@ -586,13 +588,13 @@ comes filled.
 | Pickup in a chest: key, half heart, heart | 46 %, 26 %, 28 % | original, without coins |
 | Room reward: crystal | 20 % | new; about 1.8 crystals a run, about as many as in a run over the original's four floors. On the later floors stage 4 sets it |
 | Room reward: nothing, key, half heart, heart, one-use item | 18 %, 21 %, 21 %, 13 %, 7 % | the original's shares of what the crystals leave, without coins |
-| Zombie, skeleton warrior, skeleton mage, spider, alchemist, bone thrower: hit points, speed | 21, 30 px per s | the original's zombie |
+| Zombie, skeleton warrior, skeleton mage, spider, alchemist, bone thrower: speed | 30 px per s | the original's zombie; hit points in stage 4, Balance |
 | Mage shot: pace, speed, range, damage | every 2 s give or take 0.3 s, 90 px per s, 120 px, half a heart | original |
 | Spider's spit: pace, speed, range, damage | every 2.5 s give or take 0.3 s, 64 to 96 px per s, 80 px, half a heart | original, but at one speed all the way and spread as the boss's burst |
 | Spider: reach, distance it keeps | 56 px, 32 px | original |
 | Alchemist: pace | every 2.2 s give or take 0.3 s | original |
 | Cauldron: speed, width | 75 px per s, 16 px, the troll's 21 px | faster than the original's 51 px per s, or the player just walks away from it; width original, there 15 px for the small one |
-| Shots of a cauldron: number, range, damage | 5, 40 px, half a heart | range as a glob's; the original has 12 to 16 that fly about 28 px |
+| Shots of a cauldron: number, range, speed, damage | 5, 24 to 52 px, 56 to 104 px per s, half a heart | range and speed of a glob's, spread as in the original, which has 12 to 16 that fly about 28 px |
 | Bone thrower: pause before a throw | 1 s give or take 0.3 s | original |
 | Bone: speed, turning, angle to the side at the throw | 52 px per s, 72° per s, 60° | original |
 | Bone: time in flight, length, damage | 4 s, 10 px, half a heart | original |
@@ -785,6 +787,24 @@ the blocked door on arrival.
   (BOSS-6), so a run has twelve.
 - **LEVEL-10** The exit of the last floor built shall lead to the ending (Ending).
 
+### Balance
+
+The items make the player stronger from floor to floor, so the enemies grow, too.
+The start is easier than the original's on purpose, as playing is harder with the
+GBA's buttons.
+
+- **BALANCE-1** Every floor shall make the ordinary enemies hold out one more shot
+  of a player without items, and its boss 25 more. Slimelets, ratlings and
+  spiderlings stay as they are.
+- **BALANCE-2** Every floor shall have more coloured waves. All colours come on
+  every floor, equally likely.
+
+| | Tiefen | Zisterne | Krypta | Schwelle | Source |
+|---|---|---|---|---|---|
+| Shots an enemy takes, hit points | 3, 10.5 | 4, 14 | 5, 17.5 | 6, 21 | new; the original's zombie has 21 everywhere |
+| Shots a boss takes, hit points | 25, 87.5 | 50, 175 | 75, 262.5 | 100, 350 | new; the original's have 250, 350, 450 and 700, which took too long |
+| Coloured waves | 25 % | 50 % | 75 % | 100 % | new; half in the original |
+
 ### Mood
 
 - **MOOD-1** In the Depths, a drop shall fall to a random spot of the floor
@@ -838,11 +858,10 @@ green (STATUS-7).
 
 | Value | Rat | Spider | Troll | Source |
 |---|---|---|---|---|
-| Hit points | 262.5 | 337.5 | 525 | three quarters of the original, as the slime |
 | Speed | 37.5 px per s | 90 px per s | 45 px per s | ENEMY-8; the original's rat has 55, its spider 120 |
 | Attack interval | one per stop | one per stop, then 1 s of rest | 2 s | the troll a quarter slower than the original, as the slime |
 | Thrown at once | 3 bags | 2 web balls | 2 bone balls, 3 piles or a cauldron | simplified |
-| Shots of each burst object | 6 | 6 | 6 | as the slime's globs |
+| Shots of each burst object | 5 | 5 | 5 | as the slime's globs |
 | Helpers per summoning, most alive | 2 to 3, 4 | 2 to 3, 4 | 1, 2 | fewer than the original |
 | Helper hit points, speed | 7, 45 px per s | 3.5, 45 px per s | those of the skeleton warrior | hit points original, speed ENEMY-8 |
 
@@ -912,8 +931,7 @@ other effect beside the colour.
 ### 5b: Green enemies
 
 - **GREEN-1** A coloured wave (ENEMY-5) can also be green: a touch, a mage's
-  shot or a bone that hurts the player shall also poison. All five colours are equally
-  likely, and half of all waves stay coloured.
+  shot or a bone that hurts the player shall also poison.
 
 ### 5c: Lantern and bag
 
@@ -935,7 +953,7 @@ other effect beside the colour.
   target. It tumbles straight on as far as a shot, whatever the shot items do.
   The original's bag lies behind the player until then.
 - **BAG-2** WHEN it hits an enemy, the boss, a wall or an obstacle that stops
-  shots, or at the end of its way, it shall burst into six drops with the sound
+  shots, or at the end of its way, it shall burst into five drops with the sound
   of the rat's bag. Bag and drops do the damage of a plain shot (3.5) and poison
   for 3 s. The drops fly as the player's shots, are green (STATUS-7) and spare whom the bag hit.
   Fewer fly while there are many other shots, as those share the nine sprites (ITEM-5).
@@ -949,8 +967,9 @@ other effect beside the colour.
   time back to full and never adds up.
 - **SLOW-2** Slowing shall stay with the player through doors, and healing shall not
   end it. Staffs are never slowed.
-- **SLOW-3** The pace alone shall show it: a colour would take the last free
-  sprite palette.
+- **SLOW-3** WHILE slowed, the player shall be black, in greys that swell and fade as green
+  does (STATUS-2); only the eyes stay bright. Red and green come first.
+  It darkens the player's own palette and takes no other.
 - **SLOW-4** The shots of the boss spider's web balls and of the ring at its landing
   shall slow and stay white.
 - **BLACK-1** A coloured wave can also be black, as GREEN-1 says. A touch, a

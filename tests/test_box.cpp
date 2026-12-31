@@ -829,6 +829,17 @@ static void test_the_pause_offers_no_box_without_the_item()
     CHECK(game.choice == choice_reset);
 }
 
+static void test_the_box_offers_debug_as_the_pause_does()
+{
+    for(bool debug : { false, true })
+    {
+        Game& game = with_box();
+        game.debug_menu = debug;
+        run(game, found_frames + 10);
+        CHECK(game.screen == Screen::box && game.box.debug == debug);
+    }
+}
+
 static void test_a_new_run_owes_no_box()
 {
     Game& game = with_box();
@@ -888,6 +899,7 @@ int main()
     test_the_box_opens_before_the_fight_of_a_room_begins();
     test_the_pause_opens_the_box_again_and_again();
     test_the_pause_offers_no_box_without_the_item();
+    test_the_box_offers_debug_as_the_pause_does();
     test_a_new_run_owes_no_box();
     return report();
 }

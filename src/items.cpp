@@ -66,7 +66,7 @@ namespace
 
 Stats stats_of(Items items, const Books& books, bool hurries)
 {
-    Effect sum = { 100, 14, 4, 100, 3 };
+    Effect sum = { 100, plain_damage, 4, 100, 3 };
 
     for(int i = 0; i < item_count; ++i)
     {

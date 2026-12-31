@@ -688,20 +688,24 @@ static void test_half_of_the_waves_have_one_costly_enemy_drawn_from_those_of_the
     }
 }
 
-static void test_half_of_the_waves_wear_one_colour()
+static void test_more_waves_wear_a_colour_on_every_floor()
 {
-    int coloured = 0;
-    int waves[6] = {};
-    for(unsigned seed = 1; seed <= 400; ++seed)
+    for(int level = 0; level < level_count; ++level)
     {
-        const Wave wave = wave_of(seed);
-        int colours = 0;
-        for(int i = 1; i < 6; ++i) { colours += wave.colours[i] > 0; waves[i] += wave.colours[i] > 0; }
-        CHECK(colours <= 1);
-        coloured += colours;
+        int coloured = 0;
+        int waves[6] = {};
+        for(unsigned seed = 1; seed <= 1000; ++seed)
+        {
+            const Wave wave = wave_of(seed, 3, level);
+            int colours = 0;
+            for(int i = 1; i < 6; ++i) { colours += wave.colours[i] > 0; waves[i] += wave.colours[i] > 0; }
+            CHECK(colours <= 1);
+            coloured += colours;
+        }
+        const int expected = 1000 * coloured_share * (level + 1) / 100;
+        CHECK(std::abs(coloured - expected) <= 40);
+        for(int i = 1; i < 6; ++i) CHECK(std::abs(waves[i] - expected / 5) <= 40);
     }
-    CHECK(coloured > 160 && coloured < 240);
-    for(int i = 1; i < 6; ++i) CHECK(waves[i] > 25 && waves[i] < 55);
     // Also in a wave of two, where a colour without anyone to wear it would show
     CHECK(room_layouts[1].enemies == 2);
     int plain = 0;
@@ -956,6 +960,26 @@ static void test_an_alchemist_throws_a_cauldron_to_where_its_target_stood()
     CHECK(! (world.events & event_glob_lands));
     CHECK(alive(world.enemy_shots) == 5);
     for(const EnemyShot& shot : world.enemy_shots) CHECK(! shot.alive || (! shot.cauldron && ! shot.glob && shot.burns && ! shot.poisons && shot.damage == 1));
+}
+
+static void test_the_shots_of_a_cauldron_fly_unevenly()
+{
+    World world = with_a_cauldron();
+    world.player.position = at(200, 150);
+    CHECK(run_until(world, 200, "", [&]{ return world.events & event_cauldron_breaks; }));
+    double slowest = 1e9, fastest = 0, nearest = 1e9, farthest = 0;
+    for(const EnemyShot& shot : world.enemy_shots)
+    {
+        if(! shot.alive) continue;
+        const double speed = std::hypot(shot.velocity.x, shot.velocity.y);
+        const double range = speed * shot.duration / unit;
+        slowest = std::min(slowest, speed);
+        fastest = std::max(fastest, speed);
+        nearest = std::min(nearest, range);
+        farthest = std::max(farthest, range);
+    }
+    CHECK(slowest >= boss_shot_speed * 0.68 && fastest <= boss_shot_speed * 1.32 && fastest > slowest * 1.1);
+    CHECK(nearest >= 40 * 0.55 && farthest <= 40 * 1.35 && farthest > nearest * 1.1);
 }
 
 static void test_the_shots_of_a_cauldron_hurt_and_burn()
@@ -1507,7 +1531,7 @@ static void test_a_player_inside_the_boss_hits_it_in_every_direction()
         world.player.facing = side;
         world.player.since_shot = world.stats.fire_interval;
         run(world, 5, "b");
-        CHECK(world.boss.hit_points < boss_hit_points);
+        CHECK(world.boss.hit_points < hit_points_of(BossKind::slime));
     }
 }
 
@@ -1642,7 +1666,7 @@ static void test_shots_do_not_push_the_boss()
     const int x = world.boss.position.x;
     run(world, 1, "r");
     run(world, 60, "b");
-    CHECK(world.boss.hit_points < boss_hit_points);
+    CHECK(world.boss.hit_points < hit_points_of(BossKind::slime));
     CHECK(world.boss.position.x < x);
 }
 
@@ -2221,7 +2245,7 @@ int main()
     test_shots_wear_a_zombie_down();
     test_an_enemy_right_at_the_player_can_be_shot();
     test_half_of_the_waves_have_one_costly_enemy_drawn_from_those_of_the_floor();
-    test_half_of_the_waves_wear_one_colour();
+    test_more_waves_wear_a_colour_on_every_floor();
     test_yellow_enemies_ratlings_and_spiderlings_share_the_fast_pace();
     test_a_red_enemy_costs_a_full_heart();
     test_another_one_stands_up_where_a_blue_enemy_died();
@@ -2233,6 +2257,7 @@ int main()
     test_a_spider_takes_its_whole_time_before_the_first_spit();
     test_a_spider_spits_poison_only_from_near();
     test_an_alchemist_throws_a_cauldron_to_where_its_target_stood();
+    test_the_shots_of_a_cauldron_fly_unevenly();
     test_the_shots_of_a_cauldron_hurt_and_burn();
     test_an_alchemist_walks_up_to_its_target_and_throws_at_a_pace();
     test_a_thrower_throws_a_bone_to_one_side();

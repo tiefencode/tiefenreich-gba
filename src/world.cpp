@@ -867,7 +867,7 @@ void World::enter(int new_room, Side side)
         const int costly = _random.draw(2 * wave_left);
         _costly = level ? costly : -1;
         _costly_kind = level ? costly_kinds[_random.draw(costly_kinds_on[level])] : EnemyKind::zombie;
-        _colour = _random.draw(2) ? EnemyColour(1 + _random.draw(5)) : EnemyColour::none;
+        _colour = _random.draw(100) < coloured_waves(level) ? EnemyColour(1 + _random.draw(5)) : EnemyColour::none;
         _carriers = 1u << _random.draw(wave_left);
 
         for(int i = 0; i < wave_left; ++i)
@@ -2495,7 +2495,7 @@ void World::_spawn(EnemyKind kind, const Vec& position, EnemyColour colour)
             enemy.position = position;
             enemy.hit_points = kind == EnemyKind::slimelet ? slimelet_hit_points :
                                kind == EnemyKind::ratling ? ratling_hit_points :
-                               kind == EnemyKind::spiderling ? spiderling_hit_points : zombie_hit_points;
+                               kind == EnemyKind::spiderling ? spiderling_hit_points : enemy_hit_points(level);
             enemy.reload = interval_of(enemy.kind);
             enemy.voice = _pause(kind);
             return;
@@ -2659,7 +2659,7 @@ void World::_stand_up(Enemy& enemy)
     const Rect body = body_at(enemy.position, enemy_walk_half_width, enemy_walk_half_height);
     enemy.state = inside(body, playfield) ? EnemyState::chasing : EnemyState::entering;
     enemy.colour = _random.draw(100) < blue_again ? EnemyColour::blue : EnemyColour::none;
-    enemy.hit_points = zombie_hit_points;
+    enemy.hit_points = enemy_hit_points(level);
     enemy.knockback = 0;
     enemy.burning = enemy.poisoned = {};
     enemy.reload = interval_of(enemy.kind);
@@ -3525,13 +3525,17 @@ void World::_step_enemy_shots()
                 shot.alive = false;
                 // The first of its shots may take its place
                 const EnemyShot landed = shot;
-                const int drops = landed.cauldron ? cauldron_shots : glob_drops;
                 events |= landed.cauldron ? event_cauldron_breaks : event_glob_lands;
                 const int turn = _random.draw(full_turn);
 
-                for(int i = 0; i < drops; ++i)
+                for(int i = 0; i < glob_drops; ++i)
                 {
-                    _shoot_enemy(landed.position, turned({ boss_shot_speed, 0 }, turn + i * full_turn / drops), glob_drop_range,
+                    // Those of a cauldron fly unevenly, as in the original
+                    const int aside = landed.cauldron ? _random.draw(87) - 43 : 0;
+                    const int pace = landed.cauldron ? 70 + _random.draw(61) : 100;
+                    const int reach = landed.cauldron ? 60 + _random.draw(71) : 100;
+                    _shoot_enemy(landed.position, turned({ boss_shot_speed * pace / 100, 0 }, turn + i * full_turn / glob_drops + aside),
+                                 glob_drop_range * reach / 100,
                                  landed.cauldron ? landed.damage : 1, boss.kind == BossKind::rat, landed.cauldron,
                                  boss.kind == BossKind::spider);
                 }
@@ -4048,7 +4052,7 @@ void Game::step(const Input& input)
         {
             world.start_in_well(_clock);
         }
-        else if(debug_menu && ! resumes && choice >= choice_boss)
+        else if(! resumes && choice >= choice_boss)
         {
             if(choice == choice_boss)
             {

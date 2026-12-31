@@ -76,6 +76,11 @@ int main()
     static game::Game game;
     static View view;
 
+#ifdef CARTRIDGE
+    // The version byte of the ROM's header, 0 as built: Tiefenreich sets it to 1 before it starts this ROM
+    game.debug_menu = *reinterpret_cast<const volatile unsigned char*>(0x080000BC) == 1;
+#endif
+
     while(true)
     {
         game.step(read_input());

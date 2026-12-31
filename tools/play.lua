@@ -529,6 +529,11 @@ local function on_frame()
                 if int(at.bag_left) == 20 then shot("bag") end
             end
         end
+        -- Slowed and not in turn, so the player's own colours come and go
+        if room % 2 == 1 and count > 0 then
+            emu:write32(game + at.slowed, frame % 300 < 200 and 100 or 0)
+            if frame % 300 == 45 or frame % 300 == 100 or frame % 300 == 250 then shot("slowed" .. room .. "_" .. frame % 300) end
+        end
         -- Both friends at once, the eye on its round on the first floor
         emu:write8(game + at.skunk, 1)
         -- and, against a boss, all three staffs standing from the first frame to the last
@@ -591,7 +596,7 @@ local function on_frame()
             emu:write32(game + at.costly, 1)
             emu:write8(game + at.costly_kind, 4)
         end
-        if fights_boss and int(at.boss_hit_points) < 600 then shot("boss") end
+        if fights_boss and int(at.boss_hit_points) < 300 then shot("boss") end
         local waiting = int(at.wave_left) > 0 and emu:read8(game + at.waiting) == 1
         if int(at.wave_left) > 0 and not waiting and not ex and count == 0 and not fights_boss then
             if delay == 0 and boxed and layout_of(room) == 6 and prepared == room then

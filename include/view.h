@@ -65,6 +65,7 @@ private:
         bn::vector<bn::sprite_ptr, game::max_staffs> masks;     // of the light under them
         bn::vector<bn::sprite_ptr, game::max_staffs> rings;     // the same in violet, for the lantern
         Tint tints[2];                             // red and green
+        bool darkened = false;                     // whether the player's own palette is dark, as slowed
         bn::vector<bn::sprite_ptr, 4> circle;      // of the lantern's light, a quarter each
         bn::vector<bn::sprite_ptr, game::max_staffs> crystals;
         bn::vector<bn::sprite_ptr, game::max_loot> loot;
@@ -151,6 +152,7 @@ private:
     void _colour(bn::sprite_ptr& figure, const bn::sprite_palette_item& own, bool white,
                  const game::Status& burning, const game::Status& poisoned);
     void _step_tints();
+    void _darken_player(const bn::sprite_palette_item& own, bool slowed);
     void _draw_player(const game::World& world);
     void _draw_friends(const game::World& world);
     void _draw_enemies(const game::World& world);
