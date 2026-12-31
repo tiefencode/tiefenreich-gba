@@ -73,6 +73,14 @@ endif
 include $(LIBBUTANOABS)/butano.mak
 
 #---------------------------------------------------------------------------------------------------------------------
+# Butano's .gba rule plus the maker code: without -m the header keeps Nintendo's 01 from the start code.
+#---------------------------------------------------------------------------------------------------------------------
+%.gba: %.elf
+	$(SILENTCMD)$(OBJCOPY) -O binary $< $@
+	@echo Fixing $(notdir $@)...
+	$(SILENTCMD)gbafix -t"$(ROMTITLE)" -c"$(ROMCODE)" -m00 $@
+
+#---------------------------------------------------------------------------------------------------------------------
 # Changed flags rebuild everything: objects of the engine kept from before would keep its old limits.
 #---------------------------------------------------------------------------------------------------------------------
 ifeq ($(BUILD),$(notdir $(CURDIR)))

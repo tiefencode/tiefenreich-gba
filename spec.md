@@ -28,6 +28,7 @@ A native GBA demake for a physical small run of 10 to 25 cartridges.
 |---|---|
 | Hardware | ARM7TDMI at 16.78 MHz, 288 KB RAM, 96 KB VRAM, 240 x 160 px at 60 Hz, at most 128 hardware sprites |
 | Cartridge | ChisFlash 1.0V: 32 MB rewritable NOR flash; its 4 Mbit SRAM stays unused |
+| ROM header | maker code 00, none, and not 01, which is Nintendo's |
 | Unlocks | none: one mode, played in one go, needs no password system |
 | Programming | GBFlash with FlashGBX on the Mac |
 | Runs on | original GBA hardware; Analogue Pocket is untested with this cartridge |
