@@ -229,8 +229,8 @@ not used.
 - **MENU-8** WHILE the player has the Verzauberte Spielbox, the menu shall begin with
   "Spielbox", which opens it (BOX-3), also during a fight.
 - **MENU-9** "Lizenzen" shall show the copyright lines and licence texts of the
-  parts of others in the ROM, in English and on black, as their licences ask
-  for them in every copy. The cross pad leafs through the pages; A, B and Start
+  parts of others in the ROM, in English and on black, where their licences ask
+  for them in every copy; the Mozilla Public License is content with links. The cross pad leafs through the pages; A, B and Start
   lead back to the menu. A new part, or another version of Butano, updates
   `include/licences.h`.
 - **MENU-7** "Neustart" shall ask "Nein" or "Ja" first, with "Nein" chosen. "Ja"

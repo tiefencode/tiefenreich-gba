@@ -5,13 +5,13 @@ namespace game
 
 constexpr int licence_page_lines = 10;
 
-// The parts of others in the ROM, as its linker map shows them, then the texts of their licences. No line is wider than 228 px
+// The parts of others that the linker map shows in the ROM and whose licences ask for a notice, then the licences' texts. No line is wider than 228 px
 constexpr const char* licence_lines[] = {
     "Made with Butano by Gustavo",
     "Valiente.",
     "",
-    "The parts of others in this game",
-    "and their licences:",
+    "Parts of others that ask to be",
+    "named with their licences:",
     "",
     "libtonc (MIT License)",
     "Copyright 2005-2009 J Vijn",
