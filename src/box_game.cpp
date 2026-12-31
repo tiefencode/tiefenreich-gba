@@ -96,6 +96,7 @@ unsigned long long BoxGame::step(const Input& input, const Input& last, unsigned
             if(boss.hits)
             {
                 _step_boss();
+                _step_bone();
             }
         }
 
@@ -122,6 +123,7 @@ unsigned long long BoxGame::step(const Input& input, const Input& last, unsigned
         if(clock == box_slide_frames)
         {
             const bool last_room = rooms == box_boss_room;
+            hurt = last_room ? 0 : hurt;
             _change(last_room ? BoxState::won : BoxState::playing);
             _events = last_room ? event_box_won : event_box_door;
         }
@@ -741,6 +743,50 @@ void BoxGame::_hurt()
     }
 }
 
+// Thrown to where the player stands, straight on until the wall
+void BoxGame::_step_bone()
+{
+    if(! boss.bone_flies)
+    {
+        boss.bone_wait -= boss.mood == BossMood::walks && boss.bone_wait > 0;
+
+        if(boss.mood == BossMood::walks && ! boss.bone_wait)
+        {
+            const int x = boss.x + (box_boss_size - box_cell) / 2;
+            const int y = boss.y + (box_boss_size - box_cell) / 2;
+            const int across = std::abs(player.x() - x);
+            const int down = std::abs(player.y() - y);
+            // Near enough to the length without a root
+            const int length = std::max(std::max(across, down) + std::min(across, down) * 3 / 8, 1);
+            boss.bone_x = x * box_bone_unit;
+            boss.bone_y = y * box_bone_unit;
+            boss.bone_way_x = (player.x() - x) * box_bone_unit * box_bone_speed / 60 / length;
+            boss.bone_way_y = (player.y() - y) * box_bone_unit * box_bone_speed / 60 / length;
+            boss.bone_flies = true;
+            boss.bone_wait = box_bone_interval;
+            _events |= event_box_shot;
+        }
+
+        return;
+    }
+
+    boss.bone_wait -= boss.bone_wait > 0;
+    boss.bone_x += boss.bone_way_x;
+    boss.bone_y += boss.bone_way_y;
+    const int x = boss.bone_x / box_bone_unit;
+    const int y = boss.bone_y / box_bone_unit;
+
+    if(wall((x + box_cell / 2) / box_cell, (y + box_cell / 2) / box_cell))
+    {
+        boss.bone_flies = false;
+    }
+    else if(touch(x, y, player))
+    {
+        boss.bone_flies = false;
+        _hurt();
+    }
+}
+
 void BoxGame::_step_boss()
 {
     const int left = player.x() + box_cell / 2 - boss.x - box_boss_size / 2;
@@ -765,6 +811,7 @@ void BoxGame::_step_boss()
 
         if(boss.clock == box_boss_walk_frames)
         {
+            boss.charge = std::abs(left) > std::abs(down) ? (left > 0 ? Side::right : Side::left) : down > 0 ? Side::down : Side::up;
             change(BossMood::warns);
         }
         break;
@@ -772,7 +819,6 @@ void BoxGame::_step_boss()
     case BossMood::warns:
         if(boss.clock == box_boss_warn_frames)
         {
-            boss.charge = std::abs(left) > std::abs(down) ? (left > 0 ? Side::right : Side::left) : down > 0 ? Side::down : Side::up;
             change(BossMood::charges);
         }
         break;

@@ -121,7 +121,7 @@ private:
     bn::optional<Stage> _stage;
     bn::optional<bn::regular_bg_ptr> _box_picture; // on the screen of the game box
     bn::optional<bn::sprite_ptr> _box_giant;       // there its big skeleton or slime
-    bn::vector<bn::sprite_ptr, 22> _box_sprites;   // its figures, hearts and number
+    bn::vector<bn::sprite_ptr, 23> _box_sprites;   // its figures, hearts and number
     bn::vector<bn::sprite_ptr, 1 + game::max_shots> _figure;    // of the ending, and its shots
     bn::optional<bn::sprite_ptr> _falling;         // the figure in the shaft of the story
     game::Screen _screen = game::Screen::playing;

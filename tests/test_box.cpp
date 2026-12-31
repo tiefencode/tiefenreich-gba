@@ -447,21 +447,69 @@ static void test_the_boss_warns_charges_to_the_wall_and_is_dazed()
         BoxGame box = at_boss(48, 40);
         box.player.column = 7 + 6 * outwards(side).x;
         box.player.row = 6 + 5 * outwards(side).y;
-        box.boss.mood = BossMood::warns;
+        box.boss.clock = box_boss_walk_frames - 1;
+        play(box, 1);
+        const int from_x = box.boss.x;
+        const int from_y = box.boss.y;
+        // It charges to where the player stood as the warning began
+        box.player.column = 7 - 6 * outwards(side).x;
+        box.player.row = 6 - 5 * outwards(side).y;
         play(box, box_boss_warn_frames - 1);
-        CHECK(box.boss.mood == BossMood::warns && box.boss.x == 48 && box.boss.y == 40);
+        CHECK(box.boss.mood == BossMood::warns && box.boss.x == from_x && box.boss.y == from_y);
         play(box, 1);
         CHECK(box.boss.mood == BossMood::charges && box.boss.charge == side);
-        for(int i = 0; i < 100 && box.boss.mood == BossMood::charges; ++i) play(box, 1);
+        for(int i = 0; i < 200 && box.boss.mood == BossMood::charges; ++i) play(box, 1);
         CHECK(box.boss.mood == BossMood::dazed);
         const int x = box.boss.x;
         const int y = box.boss.y;
-        CHECK(x == (side == Side::left ? box_cell : side == Side::right ? (box_columns - 1) * box_cell - box_boss_size : 48));
-        CHECK(y == (side == Side::up ? box_cell : side == Side::down ? (box_rows - 1) * box_cell - box_boss_size : 40));
+        CHECK(x == (side == Side::left ? box_cell : side == Side::right ? (box_columns - 1) * box_cell - box_boss_size : from_x));
+        CHECK(y == (side == Side::up ? box_cell : side == Side::down ? (box_rows - 1) * box_cell - box_boss_size : from_y));
         play(box, box_boss_daze_frames - 1);
         CHECK(box.boss.x == x && box.boss.y == y);
         play(box, 1);
         CHECK(box.boss.mood == BossMood::walks);
+    }
+}
+
+static void test_the_boss_throws_one_slow_bone_at_a_time_at_the_player()
+{
+    BoxGame box = at_boss(80, 80);
+    int thrown = 0;
+    bool flew = false;
+    for(int i = 0; i < box_boss_walk_frames - 1 && box.hearts == box_hearts; ++i)
+    {
+        thrown += ! flew && box.boss.bone_flies;
+        flew = box.boss.bone_flies;
+        play(box, 1);
+    }
+    CHECK(thrown == 1);
+    // Whoever stays is hit, and it is slower than the player
+    for(int i = 0; i < 400 && box.hearts == box_hearts && box.boss.bone_flies; ++i) play(box, 1);
+    CHECK(box.hearts == box_hearts - 1 && ! box.boss.bone_flies);
+    CHECK(box_bone_speed < box_player_speed);
+}
+
+static void test_a_bone_flies_past_a_player_who_moves_and_ends_at_the_wall()
+{
+    BoxGame box = at_boss(80, 36);
+    for(int i = 0; i < box_bone_interval && ! box.boss.bone_flies; ++i) play(box, 1);
+    CHECK(box.boss.bone_flies);
+    box.boss.mood = BossMood::dazed;
+    box.boss.clock = -1000;
+    play(box, 30, "d");
+    for(int i = 0; i < 400 && box.boss.bone_flies; ++i) play(box, 1);
+    CHECK(! box.boss.bone_flies && box.hearts == box_hearts);
+}
+
+static void test_no_bone_is_thrown_but_while_the_boss_walks()
+{
+    BoxGame box = at_boss();
+    box.boss.mood = BossMood::dazed;
+    box.boss.clock = -1000;
+    for(int i = 0; i < 2 * box_bone_interval; ++i)
+    {
+        play(box, 1);
+        CHECK(! box.boss.bone_flies);
     }
 }
 
@@ -515,8 +563,9 @@ static void test_the_last_room_plays_by_itself_and_leads_to_the_title()
     box.boss.hits = 0;
     box.boss.called = true;
     leave(box);
+    box.hurt = box_hurt_frames;
     CHECK(play(box, box_slide_frames) & event_box_won);
-    CHECK(box.state == BoxState::won && box.rooms == box_boss_room);
+    CHECK(box.state == BoxState::won && box.rooms == box_boss_room && ! box.hurt);
     int frames = 0;
     while(box.state == BoxState::won && ++frames < 1000) play(box, 1, frames % 2 ? "las" : "");
     CHECK(box.state == BoxState::met);
@@ -882,6 +931,9 @@ int main()
     test_the_boss_room_has_no_walls_inside_and_stays_shut();
     test_the_boss_walks_to_the_player_and_costs_a_heart();
     test_the_boss_warns_charges_to_the_wall_and_is_dazed();
+    test_the_boss_throws_one_slow_bone_at_a_time_at_the_player();
+    test_a_bone_flies_past_a_player_who_moves_and_ends_at_the_wall();
+    test_no_bone_is_thrown_but_while_the_boss_walks();
     test_a_strike_and_a_shot_hit_the_boss_once_each();
     test_the_boss_calls_two_skeletons_once_at_half_its_hits();
     test_the_door_opens_once_boss_and_helpers_are_dead();

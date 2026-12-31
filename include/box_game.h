@@ -37,13 +37,15 @@ constexpr int box_turn_frames = 8;                 // of a quarter turn
 constexpr int box_turns = 13;                      // quarters, so it lies in the end
 constexpr int box_lie_frames = 50;
 constexpr int box_heart_chance = 50;               // in percent, of a heart as a room is won
-constexpr int box_boss_hits = 25;
+constexpr int box_boss_hits = 20;
 constexpr int box_boss_size = 16;
-constexpr int box_boss_pace = 3;                   // frames per pixel while it walks
+constexpr int box_boss_pace = 5;                   // frames per pixel while it walks
 constexpr int box_boss_walk_frames = 180;
-constexpr int box_boss_warn_frames = 45;           // it stands and blinks before it charges
-constexpr int box_boss_charge_speed = 2;
-constexpr int box_boss_daze_frames = 60;           // at the wall
+constexpr int box_boss_warn_frames = 60;           // it stands and blinks before it charges
+constexpr int box_boss_charge_speed = 1;
+constexpr int box_boss_daze_frames = 90;           // at the wall
+constexpr int box_bone_interval = 120;             // while it walks, one bone at a time
+constexpr int box_bone_speed = 30;                 // in pixels per second
 constexpr int box_boss_helpers = 2;                // called once, at half its hits
 constexpr int box_meeting_column = 6;              // where the player walks to in the last room
 constexpr int box_meeting_row = 10;
@@ -96,6 +98,8 @@ struct Skeleton : Walker
 
 enum class BossMood : unsigned char { walks, warns, charges, dazed };
 
+constexpr int box_bone_unit = 256;
+
 // The big skeleton. It goes pixel by pixel, as its room has no walls inside
 struct BoxBoss
 {
@@ -107,6 +111,12 @@ struct BoxBoss
     short x = 0;                                   // its upper left corner
     short y = 0;
     short clock = 0;                               // frames in this mood
+    short bone_wait = box_bone_interval / 2;       // frames left
+    bool bone_flies = false;
+    short bone_x = 0;                              // in 1/box_bone_unit px, as its way
+    short bone_y = 0;
+    short bone_way_x = 0;                          // per frame
+    short bone_way_y = 0;
 };
 
 class BoxGame
@@ -167,6 +177,7 @@ private:
     void _step_player(const Input& input, const Input& last);
     void _step_skeleton(Skeleton& skeleton);
     void _step_boss();
+    void _step_bone();
     void _hit_boss();
     void _hurt();
     void _step_debug(const Input& input, const Input& last);

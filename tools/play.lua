@@ -388,7 +388,7 @@ local function on_frame()
         if open >= 332 and open < 345 or open >= 1225 and open < 1240 then mask = 1 << RIGHT end
         local shots = { [40] = "above", [120] = "comes", [245] = "title", [272] = "ready1", [280] = "ready2", [305] = "room", [316] = "sword", [360] = "slides", [420] = "next",
             [450] = "menu", [495] = "dead", [512] = "turn1", [520] = "turn2", [528] = "turn3", [640] = "lies", [700] = "over", [790] = "menu3", [802] = "debug",
-            [900] = "boss", [1058] = "charge", [1110] = "dazed", [1330] = "walks", [1500] = "met" }
+            [900] = "boss", [950] = "bone1", [958] = "bone2", [1085] = "charge", [1150] = "dazed", [1330] = "walks", [1500] = "met" }
         if open == 260 then box_missed = emu:read32(probe + 16) end
         if open == 830 then box_missed = emu:read32(probe + 16) end
         if open == 460 or open == 1160 then log:write(string.format("game box: missed %d frames\n", emu:read32(probe + 16) - box_missed)) end

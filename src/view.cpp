@@ -455,9 +455,10 @@ namespace
     constexpr int box_text_row = 12;                // of the title, two rows that blink
     enum BoxTile { box_floor = 1, box_wall, box_gate, box_letters, box_title = box_letters + 'z' - '!' + 1,
                    box_icons = box_title + box_width * box_height, box_line = box_icons + game::box_stats, box_healing };
-    enum BoxFigure { box_front, box_back, box_side, box_sword = box_side + 2, box_sword_down, box_orb, box_skeleton, box_heart, box_no_heart, box_eyes, box_lying = box_eyes + 2, box_numbers };
+    enum BoxFigure { box_front, box_back, box_side, box_sword = box_side + 2, box_sword_down, box_orb, box_skeleton, box_heart, box_no_heart, box_eyes, box_lying = box_eyes + 2,
+                     box_bone, box_numbers = box_bone + 3 };
     enum BoxGiant { box_giant, box_giant_dazed, box_slime };
-    enum BoxSprite { box_player, box_blade, box_flying, box_first_heart, box_first_number = box_first_heart + game::box_hearts + game::box_most_ups,
+    enum BoxSprite { box_player, box_blade, box_flying, box_thrown, box_first_heart, box_first_number = box_first_heart + game::box_hearts + game::box_most_ups,
                      box_first_skeleton = box_first_number + 3, box_sprite_count = box_first_skeleton + game::box_most_skeletons };
     alignas(int) BN_DATA_EWRAM_BSS bn::regular_bg_map_cell box_cells[box_map_side * box_map_side];
 
@@ -1415,6 +1416,14 @@ void View::_draw_box(const game::Game& game)
     if(ends)
     {
         show_giant((game::box_meeting_column + 2) * 8 - 4, game::box_meeting_row * 8, box_slime, false);
+    }
+
+    if(box.boss.hits && box.boss.bone_flies)
+    {
+        // Flat, slanting, upright, slanting the other way
+        const int turn = _clock / 8 % 4;
+        show(box_thrown, box.boss.bone_x / game::box_bone_unit, 8 + box.boss.bone_y / game::box_bone_unit,
+             box_bone + (turn == 3 ? 1 : turn), turn == 1);
     }
 
     if(box.boss.hits)
