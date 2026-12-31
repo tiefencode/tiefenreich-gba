@@ -553,7 +553,7 @@ void BoxGame::_step_player(const Input& input, const Input& last)
         _events |= event_box_strike;
     }
 
-    if(input.shoot && ! last.shoot && ! _shot_wait)
+    if(input.shoot && ! _shot_wait)
     {
         shot_flies = true;
         shot_side = player.facing;
@@ -686,15 +686,18 @@ void BoxGame::_step_skeleton(Skeleton& skeleton)
     {
         --skeleton.pushed;
 
-        if(skeleton.step && skeleton.facing == opposite(skeleton.push))
+        if(skeleton.pushed >= box_push_frames - box_push_way)
         {
-            turn_back(skeleton);
-        }
+            if(skeleton.step && skeleton.facing == opposite(skeleton.push))
+            {
+                turn_back(skeleton);
+            }
 
-        if(skeleton.step ? skeleton.facing == skeleton.push : _free(skeleton, skeleton.push))
-        {
-            skeleton.facing = skeleton.push;
-            go(skeleton);
+            if(skeleton.step ? skeleton.facing == skeleton.push : _free(skeleton, skeleton.push))
+            {
+                skeleton.facing = skeleton.push;
+                go(skeleton);
+            }
         }
     }
     else if(clock % box_skeleton_pace == 0 && hurt <= box_hurt_frames - box_stun_frames)

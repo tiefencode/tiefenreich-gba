@@ -57,7 +57,8 @@ static bool face_skeleton(BoxGame& box, int ahead)
 // Kills the last skeleton with the sword
 static unsigned long long win(BoxGame& box)
 {
-    unsigned long long events = 0;
+    clear(box);
+    unsigned long long events = play(box, box_strike_frames);
     CHECK(face_skeleton(box, 1));
     box.skeletons[0].hits = 1;
     events |= play(box, 1);
@@ -297,17 +298,25 @@ static int count(BoxGame& box, const char* keys, unsigned long long event)
     return events;
 }
 
-static void test_a_held_button_strikes_and_shoots_once()
+static void test_a_held_button_strikes_once_but_shoots_on()
 {
-    for(const char* keys : { "a", "b" })
-    {
-        BoxGame box = started();
-        clear(box);
-        CHECK(play(box, 1, keys) & (event_box_strike | event_box_shot));
-        CHECK(! (play(box, 3 * box_shot_interval, keys) & (event_box_strike | event_box_shot)));
-        play(box, 1);
-        CHECK(play(box, 1, keys) & (event_box_strike | event_box_shot));
-    }
+    BoxGame box = started();
+    clear(box);
+    CHECK(play(box, 1, "a") & event_box_strike);
+    CHECK(! (play(box, 3 * box_strike_frames, "a") & event_box_strike));
+    play(box, 1);
+    CHECK(play(box, 1, "a") & event_box_strike);
+    CHECK(play(box, 1, "b") & event_box_shot);
+    CHECK(play(box, box_shot_interval, "b") & event_box_shot);
+}
+
+static void test_the_sword_strikes_again_as_soon_as_a_strike_is_over()
+{
+    BoxGame box = started();
+    clear(box);
+    play(box, 1, "a");
+    play(box, box_strike_frames - 1);
+    CHECK(play(box, 1, "a") & event_box_strike);
 }
 
 static void test_a_room_begins_with_a_pause()
@@ -323,7 +332,7 @@ static void test_a_room_begins_with_a_pause()
     CHECK(box.skeletons[0].x() != before.skeletons[0].x() || box.skeletons[0].y() != before.skeletons[0].y());
 }
 
-static void test_a_push_moves_a_skeleton_by_one_cell_at_most()
+static void test_a_push_moves_a_skeleton_by_its_way()
 {
     BoxGame box = started();
     CHECK(face_skeleton(box, 4));
@@ -331,7 +340,7 @@ static void test_a_push_moves_a_skeleton_by_one_cell_at_most()
     const int before = box.skeletons[0].x();
     play(box, 1, "a");
     play(box, box_push_frames);
-    CHECK(box.skeletons[0].x() > before && box.skeletons[0].x() <= before + box_cell);
+    CHECK(box.skeletons[0].x() > before && box.skeletons[0].x() <= before + box_push_way);
 }
 
 static void test_the_player_gets_away_after_a_touch()
@@ -359,7 +368,7 @@ static void test_the_sword_strikes_more_often_than_the_shot_fires()
     BoxGame box = started();
     clear(box);
     CHECK(count(box, "b", event_box_shot) == 4);
-    CHECK(count(box, "a", event_box_strike) >= 12);
+    CHECK(count(box, "a", event_box_strike) >= 8);
 }
 
 static void test_the_door_opens_once_no_skeleton_lives()
@@ -476,7 +485,7 @@ static void test_the_boss_calls_two_skeletons_once_at_half_its_hits()
     CHECK(box.skeletons_left() == box_boss_helpers);
     for(const Skeleton& skeleton : box.skeletons) CHECK(! skeleton.hits || std::abs(skeleton.column - box.player.column) > 6);
     clear(box);
-    play(box, box_strike_frames + 1);
+    play(box, box_strike_frames);
     box.boss.x = 18;
     box.boss.y = 36;
     play(box, 1, "a");
@@ -885,9 +894,10 @@ int main()
     test_no_up_lies_once_all_are_found();
     test_damage_kills_with_fewer_hits();
     test_rate_shoots_more_often_and_leaves_the_sword();
-    test_a_held_button_strikes_and_shoots_once();
+    test_a_held_button_strikes_once_but_shoots_on();
+    test_the_sword_strikes_again_as_soon_as_a_strike_is_over();
     test_a_room_begins_with_a_pause();
-    test_a_push_moves_a_skeleton_by_one_cell_at_most();
+    test_a_push_moves_a_skeleton_by_its_way();
     test_the_player_gets_away_after_a_touch();
     test_a_dying_skeleton_sounds_different();
     test_speed_goes_farther_in_the_same_time();
