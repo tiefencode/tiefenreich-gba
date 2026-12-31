@@ -220,8 +220,14 @@ not used.
   a light rim: the map at the upper left, the menu at the upper right, the items across
   the lower part.
 - **MENU-2** The menu shall offer "Raum neu", which resets the room (PUSH-12),
-  "Neustart", the other language (LANG-1), and "Debug" in every build but the
-  cartridge's. Up and down choose, A confirms, Start and B go on with the game.
+  "Neustart", the other language (LANG-1), "Lizenzen" (MENU-8), and "Debug" in
+  every build but the cartridge's. Up and down choose, A confirms, Start and B
+  go on with the game.
+- **MENU-8** "Lizenzen" shall show the copyright lines and licence texts of the
+  parts of others in the ROM, in English and on black, as their licences ask
+  for them in every copy. The cross pad leafs through the pages; A, B and Start
+  lead back to the menu. A new part, or another version of Butano, updates
+  `include/licences.h`.
 - **MENU-7** "Neustart" shall ask "Nein" or "Ja" first, with "Nein" chosen. "Ja"
   begins a new run in the well; "Nein" and B lead back to the menu.
 - **MENU-3** The map shall have room for a floor of 6 x 4 rooms.

@@ -1,4 +1,5 @@
 #include "support.h"
+#include "licences.h"
 
 // Stage 2c: starting the wave and pushing crates and barrels
 
@@ -989,7 +990,7 @@ static void test_the_debug_menu_leads_back_to_the_pause()
     CHECK(game.screen == Screen::playing && game.world.in_well);
 }
 
-static void test_without_the_debug_menu_the_pause_ends_with_the_language()
+static void test_without_the_debug_menu_the_pause_ends_with_the_licences()
 {
     static Game game;
     game.debug_menu = false;
@@ -999,15 +1000,45 @@ static void test_without_the_debug_menu_the_pause_ends_with_the_language()
     run(game, 1, "s");
     run(game, 1);
     run(game, 1, "u");
-    CHECK(game.choice == choice_language);
+    CHECK(game.choice == choice_licences);
     run(game, 1);
     run(game, 1, "d");
     CHECK(game.choice == choice_reset);
 }
 
+static void test_the_licences_are_leafed_through()
+{
+    static Game game;
+    run(game, 1, "s");
+    run(game, fade_frames);
+    run(game, 1, "s");
+    game.choice = choice_licences;
+    for(const char* back : { "a", "b", "s" })
+    {
+        confirm(game, 0);
+        CHECK(game.licence_page == 0);
+        run(game, 1);
+        run(game, 1, "l");
+        CHECK(game.licence_page == 0);
+        for(int page = 1; page < licence_page_count + 2; ++page)
+        {
+            run(game, 1);
+            run(game, 1, page % 2 ? "r" : "d");
+            CHECK(game.licence_page == std::min(page, licence_page_count - 1));
+        }
+        run(game, 1);
+        run(game, 1, "u");
+        CHECK(game.licence_page == licence_page_count - 2);
+        run(game, 1);
+        run(game, 1, back);
+        CHECK(game.licence_page < 0 && game.screen == Screen::paused && game.choice == choice_licences);
+    }
+}
+
 int main()
 {
-    test_without_the_debug_menu_the_pause_ends_with_the_language();
+    test_without_the_debug_menu_the_pause_ends_with_the_licences();
+    test_the_licences_are_leafed_through();
     test_the_debug_menu_leads_to_the_boss();
     test_the_debug_menu_kills_all_enemies();
     test_the_debug_menu_makes_invincible();

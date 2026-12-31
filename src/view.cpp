@@ -1,5 +1,7 @@
 #include "view.h"
 
+#include "licences.h"
+
 #include <algorithm>
 
 #include "bn_array.h"
@@ -281,7 +283,7 @@ namespace
 
     // Butano's font with the German letters it lacks
     constexpr bn::utf8_character letters[] = {
-        "Á", "É", "Í", "Ó", "Ú", "Ü", "Ñ", "á", "é", "í", "ó", "ú", "ü", "ñ", "¡", "¿", "ä", "ö", "ß"
+        "Á", "É", "Í", "Ó", "Ú", "Ü", "Ñ", "á", "é", "í", "ó", "ú", "ü", "ñ", "¡", "¿", "ä", "ö", "ß", "ã"
     };
     constexpr bn::span<const bn::utf8_character> letter_span(letters);
     constexpr auto letter_map = bn::utf8_characters_map<letter_span>();
@@ -289,14 +291,14 @@ namespace
 
     struct Widths
     {
-        int8_t values[common_widths + 3];
+        int8_t values[common_widths + 4];
     };
 
     constexpr Widths make_widths()
     {
         Widths result = {};
 
-        for(int i = 0; i < common_widths + 3; ++i)
+        for(int i = 0; i < common_widths + 4; ++i)
         {
             result.values[i] = i < common_widths ? common::variable_8x16_sprite_font_character_widths[i] : int8_t(7);
         }
@@ -1107,15 +1109,16 @@ void View::_write_menu(const game::Game& game)
     const bn::string_view item = game.choice == game::choice_item ?
                 item_looks[look_of(find.kind, find.item)].name[0] : bn::string_view("Item wählen");
     const bn::string_view pause_lines[] = { _english ? "Reset room" : "Raum neu", _english ? "Restart" : "Neustart",
-                                            _english ? "Deutsch" : "English", "Debug" };
+                                            _english ? "Deutsch" : "English", _english ? "Licences" : "Lizenzen", "Debug" };
     const bn::string_view debug_lines[] = { "Bossraum", "Alle töten",
                                             game.world.invincible ? "Unverwundbar: an" : "Unverwundbar: aus", floor, item, "Zurück" };
     const bn::string_view restart_lines[] = { _english ? "Restart?" : "Neustart?", _english ? "No" : "Nein", _english ? "Yes" : "Ja" };
     const bool asks = ! debug && game.choice >= game::choice_no;
     const bn::string_view* lines = debug ? debug_lines : asks ? restart_lines : pause_lines;
-    const int count = debug ? 6 : asks || ! game.debug_menu ? 3 : 4;
+    const int count = debug ? 6 : asks ? 3 : game.debug_menu ? 5 : 4;
     const int chosen = debug ? game.choice - game::choice_boss : asks ? game.choice - game::choice_no + 1 : game.choice;
     const int middle = debug ? 10 : -41;
+    const int step = ! debug && count == 5 ? 13 : menu_step;   // as many as fit into the panel
     constexpr int gap = 6;
     constexpr int mark_width = 6;
     _text.set_left_alignment();
@@ -1125,7 +1128,7 @@ void View::_write_menu(const game::Game& game)
         const bn::string_view& line = lines[i];
         const int width = _text.width(line);
         const int x = debug ? -width / 2 : 41;
-        const int y = middle + (2 * i - count + 1) * menu_step / 2;
+        const int y = middle + (2 * i - count + 1) * step / 2;
 
         if(i == chosen)
         {
@@ -1146,6 +1149,24 @@ void View::_write_menu(const game::Game& game)
     _text.set_center_alignment();
 }
 
+void View::_write_licences(int page)
+{
+    _menu_icons.clear();
+    _drop_background();                            // frees the last page's memory, too, as two do not fit
+    _text.set_left_alignment();
+
+    for(int i = 0; i < game::licence_page_lines; ++i)
+    {
+        _text.generate(-114, -70 + 14 * i, game::licence_lines[page * game::licence_page_lines + i], _text_sprites);
+    }
+
+    _text.set_center_alignment();
+    bn::string<8> number = bn::to_string<8>(page + 1);
+    number += '/';
+    number += bn::to_string<2>(game::licence_page_count);
+    _text.generate(0, 72, number, _text_sprites);
+}
+
 void View::_write(const game::Game& game)
 {
     _english = game.english;
@@ -1158,7 +1179,14 @@ void View::_write(const game::Game& game)
         break;
 
     case game::Screen::paused:
-        _write_menu(game);
+        if(game.licence_page < 0)
+        {
+            _write_menu(game);
+        }
+        else
+        {
+            _write_licences(game.licence_page);
+        }
         break;
 
     case game::Screen::ending:

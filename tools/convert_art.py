@@ -755,7 +755,7 @@ FONT_PLACES = 11, 13
 
 
 def font(path, colours):
-    """Butano's variable 8 x 16 font with the German letters it lacks. Text uses two colours, those given take other places."""
+    """Butano's variable 8 x 16 font with the German letters and the ã it lacks. Text uses two colours, those given take other places."""
     data = path.read_bytes()
     start, height = struct.unpack("<I", data[10:14])[0], struct.unpack("<i", data[22:26])[0]
     palette = [(data[i + 2], data[i + 1], data[i]) for i in range(54, 54 + 64, 4)]
@@ -771,6 +771,9 @@ def font(path, colours):
         rows += glyphs[c][:4] + dots + glyphs[c][6:]
     blank = [[0] * 8]
     rows += blank * 5 + [[{"e": bright, "c": dark}.get(c, 0) for c in row] for row in sharp] + blank * 3
+    # An a with the tilde of the n, which comes 13th after the letters of ASCII
+    n = (94 + 13) * 16
+    rows += rows[n:n + 6] + glyphs["a"][6:]
     write_bmp(OUT / "font.bmp", rows, palette)
     (OUT / "font.json").write_text(json.dumps({"type": "sprite", "height": 16}, indent=4) + "\n")
 

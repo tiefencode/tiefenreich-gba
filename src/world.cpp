@@ -1,5 +1,7 @@
 #include "world.h"
 
+#include "licences.h"
+
 #include <algorithm>
 #include <initializer_list>
 
@@ -3936,12 +3938,23 @@ void Game::step(const Input& input)
 
     case Screen::paused:
     {
+        if(licence_page >= 0)
+        {
+            const bool next = (input.right && ! _last.right) || (input.down && ! _last.down);
+            const bool previous = (input.left && ! _last.left) || (input.up && ! _last.up);
+            const bool closes = confirm || (input.shoot && ! _last.shoot);
+            const int page = closes ? -1 : std::clamp(licence_page + next - previous, 0, licence_page_count - 1);
+            events = page == licence_page ? 0 : unsigned(event_menu);
+            licence_page = page;
+            break;
+        }
+
         if((input.up && ! _last.up) || (input.down && ! _last.down))
         {
             const bool in_debug = choice >= choice_boss;
             const bool asks = choice >= choice_no;
             const int first = in_debug ? choice_boss : asks ? choice_no : choice_reset;
-            const int last = in_debug ? choice_back : asks ? choice_yes : debug_menu ? choice_debug : choice_language;
+            const int last = in_debug ? choice_back : asks ? choice_yes : debug_menu ? choice_debug : choice_licences;
             choice = input.up ? (choice == first ? last : choice - 1) : choice == last ? first : choice + 1;
             events = event_menu;
         }
@@ -3987,6 +4000,12 @@ void Game::step(const Input& input)
         if(! resumes && choice == choice_language)
         {
             english = ! english;
+            break;
+        }
+
+        if(! resumes && choice == choice_licences)
+        {
+            licence_page = 0;
             break;
         }
 
