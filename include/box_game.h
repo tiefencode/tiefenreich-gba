@@ -19,7 +19,6 @@ constexpr int box_rooms_per_skeleton = 3;          // until one more waits in ea
 constexpr int box_boss_room = 22;                  // the one after it is the last
 constexpr int box_skeleton_hits = 3;               // in the first rooms
 constexpr int box_rooms_per_hit = 15;              // until each bears one more
-constexpr int box_most_hits = 9;
 constexpr int box_skeleton_distance = 6;           // in cells of its way to the player as a room begins, also of an up
 constexpr int box_player_speed = 38;               // in pixels per second, at most 60
 constexpr int box_skeleton_pace = 2;               // frames per pixel
@@ -161,7 +160,7 @@ public:
     BoxShot shots[box_most_shots];
     Skeleton skeletons[box_most_skeletons];
     BoxBoss boss;
-    short clock = 0;                               // frames in this state
+    int clock = 0;                                 // frames in this state
 
 private:
     static constexpr int wall_cell = 255;

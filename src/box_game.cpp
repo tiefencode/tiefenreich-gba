@@ -280,7 +280,7 @@ void BoxGame::_enter()
 
 int BoxGame::_hits() const
 {
-    return std::min(box_skeleton_hits + rooms / box_rooms_per_hit, box_most_hits);
+    return box_skeleton_hits + rooms / box_rooms_per_hit;
 }
 
 // One of those the player can still use, at a place away from the entrance

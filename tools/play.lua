@@ -394,6 +394,9 @@ local function on_frame()
         if open == 460 or open == 1160 then log:write(string.format("game box: missed %d frames\n", emu:read32(probe + 16) - box_missed)) end
         if shots[open] then shot("box_" .. shots[open]) end
         -- The pauses before the rooms are cut short
+        -- The next room is one of the last with a maze, and the player walks and shoots there
+        if open == 335 then emu:write16(game + at.box_rooms, 18) end
+        if open >= 413 and open < 429 then mask = 1 << RIGHT | 1 << B end
         if open == 300 or open == 412 or open == 830 then emu:write16(game + at.box_ready, 0) end
         if open == 310 then
             for i = 0, 7 do emu:write8(game + at.box_skeletons + i * at.skeleton_size + at.skeleton_hits, i == 0 and 1 or 0) end

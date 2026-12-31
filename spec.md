@@ -1064,7 +1064,8 @@ original it opens this port. Stages 1 to 5 stay valid.
   silent. Left, it goes on where it stopped. The box opens at its title each time; the
   original's goes on where it was closed.
 - **BOX-5** The game's picture shall be 120 x 112 px of two shades, dark on light, each pixel
-  on or off. Its sounds are single square waves.
+  on or off. Above a room show the hearts and the room's number. Its sounds are single square
+  waves.
 
 ### The small game
 
@@ -1081,7 +1082,8 @@ original it opens this port. Stages 1 to 5 stay valid.
 - **BOX-11** A skeleton shall come to the player on the shortest way. A hit pushes it back by
   half a cell.
 - **BOX-12** WHEN an enemy or a bone touches the player, the player shall lose a heart, be safe for
-  2 s and may walk through enemies; these stop for a third of a second.
+  2 s and may walk through enemies; skeletons stop for a third of a
+  second, as does the big one unless it charges.
 - **BOX-13** Every three rooms one more skeleton shall wait, and in the first of these rooms an up
   shall lie, drawn from those not at their most: damage, fire rate (only of the shots), speed, or
   one more heart, which comes full.
@@ -1092,19 +1094,19 @@ original it opens this port. Stages 1 to 5 stay valid.
   the ways to go to the boss and to kill all enemies of the room.
 - **BOX-16** WHEN the last heart is lost, the enemies shall vanish and the player turn around itself
   in quarters and lie down, with a falling sound. Then "GAME OVER" shows with the number of rooms
-  done, and Start or A leads to the title.
+  done, and after a second Start or A leads to the title.
 
 ### Its end
 
 - **BOX-17** Room 22 shall have no walls inside and hold a big skeleton. It walks to the player,
-  stops and blinks, charges to where the player stood as the blinking began, on to the wall, and
-  is dazed there. No hit pushes it.
+  stops and blinks, charges to the wall, up, down, left or right, whichever way led most to the
+  player as the blinking began, and is dazed there. No hit pushes it.
 - **BOX-18** WHILE it walks, it shall throw one bone at a time to where the player stands. A bone
-  flies straight to the wall; the sword does not stop it.
+  flies straight until it meets the player or the wall; the sword does not stop it.
 - **BOX-19** At half its hits it shall call two skeletons, once. The door opens when all are dead.
 - **BOX-20** In room 23 the player shall walk by itself to a slime, with a short fanfare. Then
   "Tut mir leid, aber Michler ist in einem anderen Dungeon" shows above them, in English "Sorry,
-  but Michler is in another dungeon". Start or A leads to the title.
+  but Michler is in another dungeon". After a second Start or A leads to the title.
 - **BOX-21** A tune of the original's piece "eerie", played by the Game Boy's own voices, shall run
   through title and rooms. It pauses in the menu and stops at the player's death.
 

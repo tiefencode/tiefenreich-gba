@@ -1220,6 +1220,12 @@ void View::_draw_box(const game::Game& game)
     const bool ends = box.state == game::BoxState::won || box.state == game::BoxState::met;
     const bool plays = slides || dies || ends || box.state == game::BoxState::playing;
 
+    // The fanfare ends with its scene, so the tune begins with the title
+    if(box.state == game::BoxState::title && bn::dmg_music::playing_item() == bn::dmg_music_items::box_victory)
+    {
+        bn::dmg_music::stop();
+    }
+
     if(ends)
     {
         if(game.events & game::event_box_won)
@@ -1366,7 +1372,7 @@ void View::_draw_box(const game::Game& game)
         show(box_first_heart + i, i * 8, 0, i < box.hearts ? box_heart : box_no_heart);
     }
 
-    const bn::string<3> number = bn::to_string<3>(bn::min(box.rooms + 1, 999));
+    const bn::string<3> number = bn::to_string<3>(box.rooms + 1);
 
     for(int i = 0; i < number.size(); ++i)
     {

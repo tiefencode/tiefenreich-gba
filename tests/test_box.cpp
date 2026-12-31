@@ -618,6 +618,16 @@ static void test_the_debug_menu_leads_to_the_boss_and_kills_all()
     CHECK(box.state == BoxState::menu && box.choice == box_debug);
 }
 
+static void test_game_over_waits_for_a_button_as_long_as_it_takes()
+{
+    BoxGame box = started();
+    box.hearts = 0;
+    play(box, 40000);
+    CHECK(box.state == BoxState::over);
+    play(box, 1, "a");
+    CHECK(box.state == BoxState::title);
+}
+
 static void test_the_menu_has_no_debug_without_the_flag()
 {
     BoxGame box = started();
@@ -964,6 +974,7 @@ int main()
     test_the_last_room_plays_by_itself_and_leads_to_the_title();
     test_the_debug_menu_leads_to_the_boss_and_kills_all();
     test_the_menu_has_no_debug_without_the_flag();
+    test_game_over_waits_for_a_button_as_long_as_it_takes();
     test_walking_onto_an_up_takes_it_once();
     test_every_other_room_won_leaves_a_heart_in_its_middle();
     test_a_heart_is_always_taken_and_fills_at_most_all();
