@@ -1497,7 +1497,7 @@ void View::_write_menu(const game::Game& game)
     const int middle = debug ? 10 : -41;
     const int rows = debug ? count : bn::min(count, 4);
     const int top = bn::clamp(chosen - 2, 0, count - rows);
-    constexpr int gap = 6;
+    const int gap = debug ? 6 : 2;
     constexpr int mark_width = 6;
     _text.set_left_alignment();
 
@@ -1505,7 +1505,7 @@ void View::_write_menu(const game::Game& game)
     {
         const bn::string_view& line = lines[i];
         const int width = _text.width(line);
-        const int x = debug ? -width / 2 : 41;
+        const int x = debug ? -width / 2 : 37;
         const int y = middle + (2 * (i - top) - rows + 1) * menu_step / 2;
 
         if(i == chosen)
@@ -1524,17 +1524,17 @@ void View::_write_menu(const game::Game& game)
         _text.set_palette_item(bn::sprite_items::font.palette_item());
     }
 
-    // Arrows where more lines follow, in the column of the mark, which never stands there at the same time
+    // Arrows where more lines follow
     _text.set_palette_item(chosen_palette);
 
     if(top > 0)
     {
-        _text.generate(29, -63, "^", _text_sprites);
+        _text.generate(107, -65, "^", _text_sprites);
     }
 
     if(top + rows < count)
     {
-        _text.generate(29, -19, "^", _text_sprites);
+        _text.generate(107, -17, "^", _text_sprites);
         _text_sprites.back().set_vertical_flip(true);
     }
 

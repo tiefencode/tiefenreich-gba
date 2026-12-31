@@ -225,7 +225,7 @@ not used.
   "Neustart", the other language (LANG-1), "Lizenzen" (MENU-9), and "Debug" in
   every build but the cartridge's. Up and down choose, A confirms, Start and B
   go on with the game. It shows four lines and scrolls with the choice; an arrow
-  at its upper or lower left tells that more follow there.
+  at its upper or lower right tells that more follow there.
 - **MENU-8** WHILE the player has the Verzauberte Spielbox, the menu shall begin with
   "Spielbox", which opens it (BOX-3), also during a fight.
 - **MENU-9** "Lizenzen" shall show the copyright lines and licence texts of the
