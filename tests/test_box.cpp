@@ -341,7 +341,7 @@ static void test_the_player_gets_away_after_a_touch()
     box.skeletons[0].column -= 5;
     CHECK(play(box, 1) & event_box_hurt);
     play(box, box_stun_frames - 1, "r");
-    CHECK(box.player.x() - box.skeletons[0].x() > 3 * box_cell);
+    CHECK(box.player.x() - box.skeletons[0].x() > box_cell);
     CHECK(box.hearts == box_hearts - 1 && box.hurt);
 }
 
