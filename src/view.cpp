@@ -1753,6 +1753,36 @@ void View::_step_tints()
     }
 }
 
+// A slowed player goes black as burning ones go red, but in their own palette, as they alone use it and none may be free
+void View::_darken_player(const bn::sprite_palette_item& own, bool slowed)
+{
+    if(slowed == _stage->darkened && (! slowed || _clock % 4))
+    {
+        return;
+    }
+
+    if(! _stage->darkened)
+    {
+        _stage->player.set_palette(own);
+    }
+
+    const bn::span<const bn::color> bright = own.colors_ref();
+    const int brightness = (19 + 9 * bn::degrees_lut_cos(_clock * 4 % 360)).round_integer();
+    bn::array<bn::color, 16> colors;
+
+    for(int i = 0; i < 16; ++i)
+    {
+        const bn::color& colour = bright[i];
+        const bool eye = colour.green() > 24;
+        const int grey = (colour.red() * 2 + colour.green() * 5 + colour.blue()) * brightness / 512;
+        colors[i] = slowed && ! eye ? bn::color(grey, grey, grey) : colour;
+    }
+
+    bn::sprite_palette_ptr palette = _stage->player.palette();
+    palette.set_colors(colors);
+    _stage->darkened = slowed;
+}
+
 void View::_draw_player(const game::World& world)
 {
     Stage& stage = *_stage;
@@ -1766,8 +1796,15 @@ void View::_draw_player(const game::World& world)
     const bn::sprite_item& item = flooded ? (armed ? bn::sprite_items::player_wet : bn::sprite_items::player_sword_wet) :
                                             (armed ? bn::sprite_items::player : bn::sprite_items::player_sword);
     show_frame(stage.player, item, player_frame(player, armed, _clock));
-    _colour(stage.player, item.palette_item(), false, player.dead ? game::Status() : player.burning,
-            player.dead ? game::Status() : player.poisoned);
+    const bool slowed = player.slowed && ! player.burning.left && ! player.poisoned.left && ! player.dead;
+    _darken_player(item.palette_item(), slowed);
+
+    if(! slowed)
+    {
+        _colour(stage.player, item.palette_item(), false, player.dead ? game::Status() : player.burning,
+                player.dead ? game::Status() : player.poisoned);
+    }
+
     stage.player.set_horizontal_flip(! player.dead && ! player.hurt && player.facing == game::Side::left);
     stage.player.set_z_order(depth_order(player.position, game::player_half_height));
     stage.player.set_visible(player.dead || player.hurt || (player.invulnerable / 6) % 2 == 0);
