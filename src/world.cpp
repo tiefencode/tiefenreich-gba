@@ -3524,17 +3524,16 @@ void World::_step_enemy_shots()
                 shot.alive = false;
                 // The first of its shots may take its place
                 const EnemyShot landed = shot;
-                const int drops = landed.cauldron ? cauldron_shots : glob_drops;
                 events |= landed.cauldron ? event_cauldron_breaks : event_glob_lands;
                 const int turn = _random.draw(full_turn);
 
-                for(int i = 0; i < drops; ++i)
+                for(int i = 0; i < glob_drops; ++i)
                 {
                     // Those of a cauldron fly unevenly, as in the original
                     const int aside = landed.cauldron ? _random.draw(87) - 43 : 0;
                     const int pace = landed.cauldron ? 70 + _random.draw(61) : 100;
                     const int reach = landed.cauldron ? 60 + _random.draw(71) : 100;
-                    _shoot_enemy(landed.position, turned({ boss_shot_speed * pace / 100, 0 }, turn + i * full_turn / drops + aside),
+                    _shoot_enemy(landed.position, turned({ boss_shot_speed * pace / 100, 0 }, turn + i * full_turn / glob_drops + aside),
                                  glob_drop_range * reach / 100,
                                  landed.cauldron ? landed.damage : 1, boss.kind == BossKind::rat, landed.cauldron,
                                  boss.kind == BossKind::spider);

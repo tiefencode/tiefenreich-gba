@@ -2496,7 +2496,7 @@ static void test_a_shot_throws_a_bag_ahead_every_ten_seconds()
     while(! world.bag.bursts && frames < 1000) { run(world, 1); ++frames; }
     // It ends where a shot does
     CHECK(std::abs(world.bag.position.x - from.x - world.stats.range) <= 2 * shot_speed);
-    CHECK(! world.bag.left && drops_of(world) == glob_drops);
+    CHECK(! world.bag.left && drops_of(world) == 5);
     run(world, 1);
     CHECK(! world.bag.bursts);
     ++frames;

@@ -256,7 +256,7 @@ Lengths and speeds are GBA pixels. "New" has no counterpart in the original.
 | Boss attack interval | 4 s, the first after a full interval | slower than the original's 3.2 s |
 | Boss burst | 6 to 8 shots in a 50° cone | original |
 | Boss ring | 16 shots | original |
-| Boss globs | 5, each bursting into 6 shots | original; 8 to 12 shots there |
+| Boss globs | 5, each bursting into 5 shots | original; 8 to 12 shots there |
 | Slimelets per summoning, most alive | 1 to 3, 4 | original |
 | Slimelet hit points | 7 | original |
 | Boss shot speed | about 80 px per s | original |
@@ -859,7 +859,7 @@ green (STATUS-7).
 | Speed | 37.5 px per s | 90 px per s | 45 px per s | ENEMY-8; the original's rat has 55, its spider 120 |
 | Attack interval | one per stop | one per stop, then 1 s of rest | 2 s | the troll a quarter slower than the original, as the slime |
 | Thrown at once | 3 bags | 2 web balls | 2 bone balls, 3 piles or a cauldron | simplified |
-| Shots of each burst object | 6 | 6 | 6 | as the slime's globs |
+| Shots of each burst object | 5 | 5 | 5 | as the slime's globs |
 | Helpers per summoning, most alive | 2 to 3, 4 | 2 to 3, 4 | 1, 2 | fewer than the original |
 | Helper hit points, speed | 7, 45 px per s | 3.5, 45 px per s | those of the skeleton warrior | hit points original, speed ENEMY-8 |
 
@@ -951,7 +951,7 @@ other effect beside the colour.
   target. It tumbles straight on as far as a shot, whatever the shot items do.
   The original's bag lies behind the player until then.
 - **BAG-2** WHEN it hits an enemy, the boss, a wall or an obstacle that stops
-  shots, or at the end of its way, it shall burst into six drops with the sound
+  shots, or at the end of its way, it shall burst into five drops with the sound
   of the rat's bag. Bag and drops do the damage of a plain shot (3.5) and poison
   for 3 s. The drops fly as the player's shots, are green (STATUS-7) and spare whom the bag hit.
   Fewer fly while there are many other shots, as those share the nine sprites (ITEM-5).

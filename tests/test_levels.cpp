@@ -387,7 +387,7 @@ static void test_bags_fall_and_burst_where_they_land()
     world.step(Input());
     CHECK(alive(world.enemy_shots) == 1 && world.enemy_shots[0].falls);
     world.step(Input());
-    CHECK(alive(world.enemy_shots) == glob_drops && ! world.enemy_shots[0].falls);
+    CHECK(alive(world.enemy_shots) == 5 && ! world.enemy_shots[0].falls);
 }
 
 // --- spider
