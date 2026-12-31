@@ -1265,12 +1265,12 @@ void View::_draw_box(const game::Game& game)
 
         if(box.state == game::BoxState::met)
         {
-            constexpr bn::string_view german[] = { "Tut mir leid,", "aber Michler", "ist in einem", "anderen", "Dungeon :3" };
-            constexpr bn::string_view english[] = { "", "Sorry, but", "Michler is", "in another", "dungeon :3" };
+            constexpr bn::string_view german[] = { "Tut mir", "leid, aber", "Michler ist", "in einem", "anderen", "Dungeon" };
+            constexpr bn::string_view english[] = { "", "Sorry, but", "Michler is", "in another", "dungeon", "" };
 
-            for(int i = 0; i < 5; ++i)
+            for(int i = 0; i < 6; ++i)
             {
-                put_text(2 + i, _english ? english[i] : german[i]);
+                put_text(4 + i, _english ? english[i] : german[i]);
             }
         }
     }
