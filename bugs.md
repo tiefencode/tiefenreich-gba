@@ -16,3 +16,7 @@ P1 crash or run cannot be finished, P2 wrong behaviour, P3 cosmetic.
 - **P3 (2026-12-29, twice in one scripted run):** the picture stands still for
   one frame right after the countdown when several crates were moved, as the
   enemies' plan takes half a frame per row.
+- **P3 (2027-01-01, every time the game box opens by itself):** the item's name
+  and text stay sharp while the picture breaks into coarse pixels, though they
+  shall be gone by then (BOX-2). The box opens in the very step the text ends,
+  so the view never draws the dungeon without it. From the pause it is right.
