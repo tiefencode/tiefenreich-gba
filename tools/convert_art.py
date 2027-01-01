@@ -874,15 +874,17 @@ def menu(panels, places):
 
 
 # The game on the game box: "#" is a dark pixel, "." a light one, which the figures leave clear and draw as "o"
+# The bricks are dark and the joints light, at the bottom and the right of each: so one wall fits beside and under any
+# other, without double lines or open edges
 BOX_TILES = """
-........ ######## .#.#.#.#
-........ ...#.... .#.#.#.#
-........ ...#.... ########
-........ ######## .#.#.#.#
-........ .......# .#.#.#.#
-........ .......# ########
-........ .......# .#.#.#.#
-........ ######## .#.#.#.#
+........ ###.#### .#.#.#.#
+........ ###.#### .#.#.#.#
+........ ###.#### ########
+........ ........ .#.#.#.#
+........ #######. .#.#.#.#
+........ #######. ########
+........ #######. .#.#.#.#
+........ ........ .#.#.#.#
 """
 # The marks of the ups: damage, rate, speed and health, the line above them in the menu, a heart that heals
 BOX_ICONS = """
