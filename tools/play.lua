@@ -251,7 +251,7 @@ local function hurt_is_playing()
     return false
 end
 
-local over, over_once, last_keys, story, well, well_pause = false, false, 0, 0, 0, 0
+local over, over_once, last_keys, story, well = false, false, 0, 0, 0
 local held = false
 local places, at_room, burst, shattered, resumed = {}, -1, -100, -100, -100
 local helped = 0
@@ -338,13 +338,7 @@ local function on_frame()
         boxed_once, opens = true, 1
         write_items(read_items() | 1 << at.game_box)
     end
-    if emu:read8(game + at.in_well) == 1 and (well == 40 or screen == 2) and not over_once then
-        -- The map in the well, before the floor is laid out and back from it
-        well_pause = well_pause % 50 + 1
-        mask = (well_pause < 5 or well_pause >= 30 and well_pause < 34) and 1 << START or 0
-        if well_pause == 20 then shot(returned and "well_map_again" or "well_map") end
-        if well_pause == 50 then well = 41 end
-    elseif opens > 0 then
+    if opens > 0 then
         -- Through the pause, whose first row it is with the item
         mask = opens < 5 and 1 << START or opens >= 30 and opens < 34 and 1 << A or 0
         if opens == 20 then shot("box_row") end

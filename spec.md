@@ -331,8 +331,7 @@ effects (green and black ones came with stage 5); enemy sizes.
 
 - **MAP-1** The pause screen shall show the map in a panel of its own (MENU-3).
 - **MAP-2** The map shall show visited rooms, as unknown the rooms next to them,
-  or with the Dungeon Karte all others, and where the player is. On the first
-  floor it shows the well below room 01, too, which the original hides.
+  or with the Dungeon Karte all others, and where the player is.
 - **MAP-3** A visited room with a pickup, item or closed chest left in it
   shall be marked.
 - **MAP-4** The boss room shall be marked as soon as it shows on the map.
@@ -697,8 +696,8 @@ items charged by staffs.
   has only the sword and uses no one-use item. The water is loaded again behind
   the fade.
 - **WELL-4** The floor shall be laid out as the player leaves the well, drawn
-  from the time spent there too, so a run after an untouched title differs. Of its
-  rooms the map shows only room 01 before that.
+  from the time spent there too, so a run after an untouched title differs. The
+  map shows no room before that.
 - **WELL-5** WHEN the player resets the room in the well, the player shall
   stand in its middle again.
 - **WELL-6** Water shall stand in the well: half transparent, a little up its

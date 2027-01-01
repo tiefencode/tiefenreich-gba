@@ -1864,7 +1864,7 @@ static void test_the_well_holds_the_player_until_the_door()
 
     for(int i = 0; i < room_count; ++i)
     {
-        CHECK(world.on_map(i) == (i == start_room));
+        CHECK(! world.on_map(i));
     }
 
     // The blocks beside the stairs stand in the way

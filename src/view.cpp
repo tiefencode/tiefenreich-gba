@@ -1689,7 +1689,7 @@ void View::_draw_map(const game::World& world)
     int left = 0;
     int right = 0;
     int top = 0;
-    int bottom = world.level ? 0 : 1;              // the well lies below the first floor's start room
+    int bottom = 0;
 
     for(const game::Room& room : world.floor.rooms)
     {
@@ -1697,20 +1697,6 @@ void View::_draw_map(const game::World& world)
         right = bn::max(right, room.x);
         top = bn::min(top, room.y);
         bottom = bn::max(bottom, room.y);
-    }
-
-    const auto show = [&](int room_x, int room_y, int frame)
-    {
-        const int x = middle_x + room_x * wide - (left + right) * wide / 2;
-        const int y = middle_y + room_y * high - (top + bottom) * high / 2;
-        bn::sprite_ptr sprite = bn::sprite_items::map.create_sprite(x, y, frame);
-        sprite.set_z_order(-_menu_icons.size());
-        _menu_icons.push_back(bn::move(sprite));
-    };
-
-    if(! world.level)
-    {
-        show(0, 1, world.in_well ? current : visited);
     }
 
     for(int i = 0; i < game::room_count; ++i)
@@ -1722,16 +1708,24 @@ void View::_draw_map(const game::World& world)
             continue;
         }
 
-        show(room.x, room.y, i == world.room && ! world.in_well ? current : room.visited ? visited : unknown);
+        const int x = middle_x + room.x * wide - (left + right) * wide / 2;
+        const int y = middle_y + room.y * high - (top + bottom) * high / 2;
+        const auto show = [&](int frame)
+        {
+            bn::sprite_ptr sprite = bn::sprite_items::map.create_sprite(x, y, frame);
+            sprite.set_z_order(-_menu_icons.size());
+            _menu_icons.push_back(bn::move(sprite));
+        };
+        show(i == world.room ? current : room.visited ? visited : unknown);
 
         if(i == world.floor.boss)
         {
-            show(room.x, room.y, boss);
+            show(boss);
         }
 
         if(world.has_loot(i))
         {
-            show(room.x, room.y, left_behind);
+            show(left_behind);
         }
     }
 }
