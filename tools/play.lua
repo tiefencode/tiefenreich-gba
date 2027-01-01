@@ -251,7 +251,7 @@ local function hurt_is_playing()
     return false
 end
 
-local over, over_once, last_keys, story, well = false, false, 0, 0, 0
+local over, over_once, last_keys, story, well, start_map = false, false, 0, 0, 0, 0
 local held = false
 local places, at_room, burst, shattered, resumed = {}, -1, -100, -100, -100
 local helped = 0
@@ -319,6 +319,7 @@ local function on_frame()
         last_level, prepared, at_room = level, -1, -1
         taken = {}
         shot("start")
+        start_map = level > 0 and 1 or 0
     end
     if frame % 1200 == 0 then
         local x, y = px(at.player)
@@ -338,7 +339,16 @@ local function on_frame()
         boxed_once, opens = true, 1
         write_items(read_items() | 1 << at.game_box)
     end
-    if opens > 0 then
+    if start_map > 0 then
+        -- The map in the first room of every further floor, with the Dungeon Karte
+        if start_map == 1 then
+            real_items = read_items()
+            write_items(real_items | 1 << at.map)
+        elseif start_map == 40 then write_items(real_items) end
+        mask = (start_map < 5 or start_map >= 30 and start_map < 34) and 1 << START or 0
+        if start_map == 20 then shot("start_map") end
+        start_map = start_map < 40 and start_map + 1 or 0
+    elseif opens > 0 then
         -- Through the pause, whose first row it is with the item
         mask = opens < 5 and 1 << START or opens >= 30 and opens < 34 and 1 << A or 0
         if opens == 20 then shot("box_row") end

@@ -47,6 +47,9 @@ static void test_the_exit_leads_to_the_middle_of_the_next_floor()
             CHECK(world.layout().level == level);
             CHECK(world.waiting);
             CHECK(! world.floor.rooms[world.floor.boss].visited);
+            world.items = bit(Item::map);
+            for(int i = 0; i < room_count; ++i) CHECK(world.on_map(i) == (i < world.floor.count));
+            world.items = 0;
             CHECK(std::abs(world.player.position.x - 160 * unit) < 20 * unit && std::abs(world.player.position.y - 90 * unit) < 20 * unit);
             CHECK(world.is_free(body_at(world.player.position, player_half_width, player_half_height)));
             CHECK(world.climbs);

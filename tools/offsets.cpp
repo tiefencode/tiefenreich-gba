@@ -90,6 +90,7 @@ int main()
                 offsetof(Room, loot));
     std::printf("room_count = %d, item_count = %d, box_dissolve = %d,\n", room_count, item_count, box_dissolve_frames);
     std::printf("game_box = %d,\n", int(Item::game_box));
+    std::printf("map = %d,\n", int(Item::map));
     std::printf("pickup_size = %zu, pickup_position = %zu,\n", sizeof(Pickup), offsetof(Pickup, position));
     std::printf("levels = %d,\nchests = { ", level_count);
 

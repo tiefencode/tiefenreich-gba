@@ -1003,7 +1003,8 @@ Step World::step_of_shots() const
 
 bool World::on_map(int index) const
 {
-    bool shown = floor.rooms[index].visited || items & bit(Item::map);
+    // The unused rooms of a smaller floor lie where its start room is
+    bool shown = floor.rooms[index].visited || (items & bit(Item::map) && index < floor.count);
 
     for(int next : floor.rooms[index].next)
     {
