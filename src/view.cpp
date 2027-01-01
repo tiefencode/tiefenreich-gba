@@ -1257,6 +1257,7 @@ void View::_dissolve(int frame)
         // What stays sharp on the way into the courtyard
         if(_stage)
         {
+            _stage->name.clear();
             _light->set_mosaic_enabled(true);
             _stage->key.set_mosaic_enabled(true);
             _stage->slot.set_mosaic_enabled(true);
