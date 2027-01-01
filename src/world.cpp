@@ -1003,7 +1003,7 @@ Step World::step_of_shots() const
 
 bool World::on_map(int index) const
 {
-    bool shown = floor.rooms[index].visited || items & bit(Item::map);
+    bool shown = floor.rooms[index].visited || items & bit(Item::map) || (in_well && index == start_room);
 
     for(int next : floor.rooms[index].next)
     {
