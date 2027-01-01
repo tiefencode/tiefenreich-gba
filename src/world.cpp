@@ -3916,7 +3916,7 @@ void Game::_open_box()
     screen = Screen::box;
     box = BoxGame();
     box.debug = debug_menu;
-    box_shown = 0;
+    box_shown = -box_dissolve_frames;
 }
 
 void Game::step(const Input& input)

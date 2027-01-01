@@ -342,6 +342,7 @@ local function on_frame()
         -- Through the pause, whose first row it is with the item
         mask = opens < 5 and 1 << START or opens >= 30 and opens < 34 and 1 << A or 0
         if opens == 20 then shot("box_row") end
+        if opens == 29 then box_missed = emu:read32(probe + 16) end
         opens = opens < 40 and opens + 1 or 0
     elseif quick > 0 then
         local keys = { START, UP, A, UP, UP, LEFT, B, START }
@@ -389,6 +390,8 @@ local function on_frame()
         local shots = { [40] = "above", [120] = "comes", [245] = "title", [272] = "ready1", [280] = "ready2", [305] = "room", [316] = "sword", [360] = "slides", [420] = "next",
             [450] = "menu", [495] = "dead", [512] = "turn1", [520] = "turn2", [528] = "turn3", [640] = "lies", [700] = "over", [790] = "menu3", [802] = "debug",
             [900] = "boss", [950] = "bone1", [958] = "bone2", [1085] = "charge", [1150] = "dazed", [1330] = "walks", [1500] = "met" }
+        if open == 10 then log:write(string.format("dissolving: missed %d frames\n", emu:read32(probe + 16) - box_missed)) end
+        if open < 0 and open % 8 == 0 then shot("dissolve_" .. at.box_dissolve + open) end
         if open == 260 then box_missed = emu:read32(probe + 16) end
         if open == 830 then box_missed = emu:read32(probe + 16) end
         if open == 460 or open == 1160 then log:write(string.format("game box: missed %d frames\n", emu:read32(probe + 16) - box_missed)) end

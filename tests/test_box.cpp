@@ -912,7 +912,7 @@ static void test_the_box_opens_once_after_its_text_and_leads_back()
     CHECK(game.screen == Screen::box);
     const Vec before = game.world.player.position;
     // No button counts before its picture shows
-    run(game, box_open_frames - 20, "s");
+    run(game, box_dissolve_frames + box_open_frames - 20, "s");
     CHECK(game.screen == Screen::box && game.box.state == BoxState::title);
     run(game, 40);
     for(const char* keys : { "s", "", "s", "", "d", "", "a" }) run(game, 1, keys);
@@ -961,7 +961,12 @@ static void test_the_pause_opens_the_box_again_and_again()
         for(const char* keys : { "", "s", "" }) run(game, 1, keys);
         CHECK(game.screen == Screen::paused && game.choice == choice_box);
         run(game, 1, "a");
-        CHECK(game.screen == Screen::box && game.box.state == BoxState::title && ! game.box_shown);
+        CHECK(game.screen == Screen::box && game.box.state == BoxState::title && game.box_dissolved() == 0);
+        // The picture before goes first, then the device comes
+        run(game, box_dissolve_frames - 1);
+        CHECK(game.box_dissolved() == box_dissolve_frames - 1 && game.box_shown < 0);
+        run(game, 1);
+        CHECK(! game.box_shown);
         run(game, box_open_frames + 20);
         for(const char* keys : { "s", "", "s", "", "d", "", "a" }) run(game, 1, keys);
         CHECK(game.screen == Screen::playing);

@@ -719,6 +719,7 @@ enum PauseChoice { choice_box = -1,              // offered with the item
 
 enum class Screen : unsigned char { title, playing, paused, ending, story, box };
 
+constexpr int box_dissolve_frames = 72;            // before it the picture turns coarse, green and black
 constexpr int box_slide_in_frames = 180;           // the game box comes down from above
 constexpr int box_open_frames = box_slide_in_frames + 50; // its picture comes on after the chime
 
@@ -730,6 +731,7 @@ public:
     [[nodiscard]] int story_shown() const;         // frames since the picture came
     [[nodiscard]] int story_fade() const;          // 0 clear to story_fade_frames black
     [[nodiscard]] int story_shake() const;         // frames left of it, 0 when the picture is still
+    [[nodiscard]] int box_dissolved() const { return box_shown + box_dissolve_frames; }
 
     [[nodiscard]] bool ending_asks() const;        // whether the ending offers the title
 
@@ -743,7 +745,7 @@ public:
     unsigned long long events = 0;
     World world;
     BoxGame box;                                   // on the game box
-    int box_shown = 0;                             // frames since it opened
+    int box_shown = 0;                             // frames since the game box began to come down, below 0 before
 
 private:
     void _open_box();

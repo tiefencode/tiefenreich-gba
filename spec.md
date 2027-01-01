@@ -1066,8 +1066,10 @@ original it opens this port. Stages 1 to 5 stay valid.
 - **BOX-2** WHEN the player has picked it up and its text is gone, the box shall open by
   itself, once. It waits while a fight runs, the screen fades or the player is dead, but
   not for a wave that has not begun.
-- **BOX-3** The device shall come down from above within 3 s, so its buttons pass by and only
-  its upper part stays. After a chime the game's title shows.
+- **BOX-3** As the box opens, the picture before, the dungeon or the pause, shall break into
+  ever coarser pixels within 0.8 s, take on the green and black shades of the first Game Boy and
+  go out shade by shade. Then the device shall come down from above within 3 s, so its buttons
+  pass by and only its upper part stays. After a chime the game's title shows.
 - **BOX-4** WHILE the box is open, the run shall stand still and its music and sounds be
   silent. Left, it goes on where it stopped. The box opens at its title each time; the
   original's goes on where it was closed.

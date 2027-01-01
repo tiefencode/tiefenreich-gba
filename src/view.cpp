@@ -448,6 +448,28 @@ namespace
     static_assert(sizeof(level_looks) / sizeof(level_looks[0]) == game::level_count);
 
     // The picture of the game box. While one room gives way to the next, both lie side by side in its map
+    constexpr int dissolve_greens = 8;              // steps from the own colours to the green ones
+    int dissolve_step = 0;
+
+    // The four shades of the first Game Boy, the darkest one black as the picture ends in it
+    void to_box_shades(bn::span<bn::color> colours)
+    {
+        constexpr bn::color shades[] = { bn::color(0, 0, 0), bn::color(4, 9, 4), bn::color(11, 15, 5), bn::color(20, 23, 7) };
+        const int green = bn::min(dissolve_step, dissolve_greens);
+        const int darker = dissolve_step - green;
+
+        for(bn::color& colour : colours)
+        {
+            // Their light, the dungeon being dark: a shade more for every few levels
+            const int light = (colour.red() * 2 + colour.green() * 5 + colour.blue()) / 8;
+            const int shade = light < 3 ? 0 : light < 7 ? 1 : light < 13 ? 2 : 3;
+            const bn::color to = shades[bn::max(shade - darker, 0)];
+            colour = bn::color(colour.red() + (to.red() - colour.red()) * green / dissolve_greens,
+                               colour.green() + (to.green() - colour.green()) * green / dissolve_greens,
+                               colour.blue() + (to.blue() - colour.blue()) * green / dissolve_greens);
+        }
+    }
+
     constexpr int box_map_side = 32;
     constexpr int box_width = game::box_columns;    // in tiles
     constexpr int box_height = game::box_rows + 1;  // with the row of the hearts above the room
@@ -909,7 +931,14 @@ void View::update(const game::Game& game)
 {
     ++_clock;
 
-    if(game.screen != _screen)
+    // The picture before stays until it is gone
+    const bool dissolves = game.screen == game::Screen::box && game.box_shown < 0;
+
+    if(dissolves)
+    {
+        _dissolve(game.box_dissolved());
+    }
+    else if(game.screen != _screen)
     {
         _change_screen(game);
     }
@@ -937,7 +966,7 @@ void View::update(const game::Game& game)
     {
         _draw_ending(game);
     }
-    else if(game.screen == game::Screen::box)
+    else if(game.screen == game::Screen::box && ! dissolves)
     {
         _draw_box(game);
     }
@@ -990,6 +1019,10 @@ void View::_change_screen(const game::Game& game)
     bn::blending::set_fade_alpha(0);
     bn::blending::set_transparency_alpha(0.5);
     bn::bg_palettes::set_fade(bn::color(0, 0, 0), 0);
+    bn::bg_palettes::set_custom_effect(nullptr);
+    bn::sprite_palettes::set_custom_effect(nullptr);
+    bn::bgs_mosaic::set_stretch(0);
+    bn::sprites_mosaic::set_stretch(0);
 
     switch(game.screen)
     {
@@ -1202,6 +1235,56 @@ void View::_draw_ending(const game::Game& game)
     if(game.ending_asks() && _text_sprites.empty())
     {
         _write(game);
+    }
+}
+
+void View::_dissolve(int frame)
+{
+    if(! frame)
+    {
+        const auto coarsen = [](auto& sprites)
+        {
+            for(bn::sprite_ptr& sprite : sprites)
+            {
+                sprite.set_mosaic_enabled(true);
+            }
+        };
+
+        _background->set_mosaic_enabled(true);
+        coarsen(_text_sprites);
+        coarsen(_menu_icons);
+
+        // What stays sharp on the way into the courtyard
+        if(_stage)
+        {
+            _light->set_mosaic_enabled(true);
+            _stage->key.set_mosaic_enabled(true);
+            _stage->slot.set_mosaic_enabled(true);
+            _stage->slot_back.set_mosaic_enabled(true);
+            _stage->carried.set_mosaic_enabled(true);
+            coarsen(_stage->hearts);
+            coarsen(_stage->crystals);
+            coarsen(_stage->keys);
+        }
+
+        dissolve_step = 0;
+        bn::bg_palettes::set_custom_effect(to_box_shades);
+        bn::sprite_palettes::set_custom_effect(to_box_shades);
+    }
+
+    // The colours first turn green, stay so for a moment, then go out shade by shade
+    constexpr int coarsest = game::box_dissolve_frames * 2 / 3;
+    const bn::fixed coarse = bn::fixed(bn::min(frame, coarsest)) / coarsest;
+    bn::bgs_mosaic::set_stretch(coarse);
+    bn::sprites_mosaic::set_stretch(coarse);
+
+    const int step = bn::min(frame / 4, dissolve_greens) + bn::max((frame - coarsest) / 6, 0);
+
+    if(step != dissolve_step)
+    {
+        dissolve_step = step;
+        bn::bg_palettes::reload_custom_effect();
+        bn::sprite_palettes::reload_custom_effect();
     }
 }
 

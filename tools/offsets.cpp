@@ -88,7 +88,7 @@ int main()
     std::printf("room_size = %zu, next = %zu, locked = %zu, cleared = %zu, visited = %zu, chest = %zu, loot = %zu,\n", sizeof(Room),
                 offsetof(Room, next), offsetof(Room, locked), offsetof(Room, cleared), offsetof(Room, visited), offsetof(Room, chest),
                 offsetof(Room, loot));
-    std::printf("room_count = %d, item_count = %d,\n", room_count, item_count);
+    std::printf("room_count = %d, item_count = %d, box_dissolve = %d,\n", room_count, item_count, box_dissolve_frames);
     std::printf("game_box = %d,\n", int(Item::game_box));
     std::printf("pickup_size = %zu, pickup_position = %zu,\n", sizeof(Pickup), offsetof(Pickup, position));
     std::printf("levels = %d,\nchests = { ", level_count);

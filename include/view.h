@@ -140,6 +140,7 @@ private:
     void _draw_items(game::Items items, int columns, int rows, int left, int top, int down);
     void _make_ending(const game::World& world);
     void _draw_ending(const game::Game& game);
+    void _dissolve(int frame);
     void _draw_box(const game::Game& game);
     void _draw_map(const game::World& world);
     void _draw_world(const game::World& world);
