@@ -1575,7 +1575,7 @@ void View::_write_menu(const game::Game& game)
                                             game.world.invincible ? "Unverwundbar: an" : "Unverwundbar: aus", floor, item, "Zurück" };
     const bn::string_view restart_lines[] = { _english ? "Restart?" : "Neustart?", _english ? "No" : "Nein", _english ? "Yes" : "Ja" };
     const bool asks = ! debug && game.choice >= game::choice_no;
-    const bool boxed = game.world.items & game::bit(game::Item::game_box);
+    const bool boxed = game.box_found;
     const bn::string_view* lines = debug ? debug_lines : asks ? restart_lines : pause_lines + (boxed ? 0 : 1);
     const int count = debug ? 6 : asks ? 3 : 4 + boxed + game.debug_menu;
     const int chosen = debug ? game.choice - game::choice_boss : asks ? game.choice - game::choice_no + 1 : game.choice + boxed;

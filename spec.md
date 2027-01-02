@@ -226,8 +226,9 @@ not used.
   every build but the cartridge's. Up and down choose, A confirms, Start and B
   go on with the game. It shows four lines and scrolls with the choice; an arrow
   at its upper or lower right tells that more follow there.
-- **MENU-8** WHILE the player has the Verzauberte Spielbox, the menu shall begin with
-  "Spielbox", which opens it (BOX-3), also during a fight.
+- **MENU-8** Once the player has found the Verzauberte Spielbox, the menu shall begin with
+  "Spielbox", which opens it (BOX-3), also during a fight. The line stays through death and new
+  runs until the device is switched off.
 - **MENU-9** "Lizenzen" shall show the copyright lines and licence texts of the
   parts of others in the ROM, in English and on black, where their licences ask
   for them in every copy; the Mozilla Public License is content with links. The cross pad leafs through the pages; A, B and Start

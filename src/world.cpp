@@ -3926,7 +3926,8 @@ void Game::step(const Input& input)
     events = 0;
 
     const bool start = input.start && ! _last.start;
-    const int first_choice = world.items & bit(Item::game_box) ? choice_box : choice_reset;
+    box_found |= bool(world.items & bit(Item::game_box));
+    const int first_choice = box_found ? choice_box : choice_reset;
     const bool confirm = start || (input.staff && ! _last.staff);
 
     switch(screen)

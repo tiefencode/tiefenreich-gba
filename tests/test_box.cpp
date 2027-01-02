@@ -977,10 +977,26 @@ static void test_the_pause_opens_the_box_again_and_again()
     CHECK(game.screen == Screen::box && ! game.world.box_waits);
 }
 
+static void test_the_pause_keeps_the_box_after_a_death_and_a_restart()
+{
+    Game& game = with_box();
+    game.world.box_waits = false;
+    game.world.player.half_hearts = 0;
+    game.world.player.dead = 1;
+    for(int i = 0; i < 1000 && game.world.items; ++i) run(game, 1);
+    CHECK(! game.world.items && ! game.world.player.dead && game.screen == Screen::playing);
+    for(const char* keys : { "", "s", "" }) run(game, 1, keys);
+    CHECK(game.screen == Screen::paused && game.choice == choice_box);
+    game.choice = choice_yes;
+    for(const char* keys : { "a", "", "s", "", "a" }) run(game, 1, keys);
+    CHECK(game.screen == Screen::box && ! game.world.items);
+}
+
 static void test_the_pause_offers_no_box_without_the_item()
 {
     Game& game = with_box();
     game.world.items = 0;
+    game.box_found = false;
     game.world.box_waits = false;
     for(const char* keys : { "", "s", "" }) run(game, 1, keys);
     CHECK(game.choice == choice_reset);
@@ -1068,6 +1084,7 @@ int main()
     test_the_box_waits_for_a_fight_and_a_fade();
     test_the_box_opens_before_the_fight_of_a_room_begins();
     test_the_pause_opens_the_box_again_and_again();
+    test_the_pause_keeps_the_box_after_a_death_and_a_restart();
     test_the_pause_offers_no_box_without_the_item();
     test_the_box_offers_debug_as_the_pause_does();
     test_a_new_run_owes_no_box();

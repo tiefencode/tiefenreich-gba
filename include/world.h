@@ -712,7 +712,7 @@ private:
 };
 
 // What the pause offers, in its order, then the question before a restart and the debug menu
-enum PauseChoice { choice_box = -1,              // offered with the item
+enum PauseChoice { choice_box = -1,              // offered once the item was found
                    choice_reset, choice_restart, choice_language, choice_licences, choice_debug,
                    choice_no, choice_yes,
                    choice_boss, choice_kill, choice_invincible, choice_floor, choice_item, choice_back };
@@ -745,6 +745,7 @@ public:
     unsigned long long events = 0;
     World world;
     BoxGame box;                                   // on the game box
+    bool box_found = false;                        // once, in this run or one before
     int box_shown = 0;                             // frames since the game box began to come down, below 0 before
 
 private:
