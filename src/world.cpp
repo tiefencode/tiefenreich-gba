@@ -1014,17 +1014,24 @@ bool World::on_map(int index) const
     return shown;
 }
 
-bool World::has_loot(int index) const
+Left World::left_in(int index) const
 {
     const Room& place = floor.rooms[index];
-    bool left = place.chest == Chest::closed || place.chest == Chest::locked;
+    Left left = place.chest == Chest::closed || place.chest == Chest::locked ? Left::chest : Left::nothing;
 
     for(const Pickup& pickup : place.loot)
     {
-        left |= pickup.kind != PickupKind::none;
+        if(pickup.kind == PickupKind::half_heart || pickup.kind == PickupKind::heart)
+        {
+            left = Left::heart;
+        }
+        else if(pickup.kind != PickupKind::none && left == Left::nothing)
+        {
+            left = Left::thing;
+        }
     }
 
-    return left && place.visited;
+    return place.visited ? left : Left::nothing;
 }
 
 int World::fade() const

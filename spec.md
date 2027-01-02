@@ -333,9 +333,11 @@ effects (green and black ones came with stage 5); enemy sizes.
 - **MAP-1** The pause screen shall show the map in a panel of its own (MENU-3).
 - **MAP-2** The map shall show visited rooms, as unknown the rooms next to them,
   or with the Dungeon Karte all others, and where the player is.
-- **MAP-3** A visited room with a pickup, item or closed chest left in it
-  shall be marked.
-- **MAP-4** The boss room shall be marked as soon as it shows on the map.
+- **MAP-3** A visited room with something left in it shall be gold with the original's
+  symbol: a heart, else a closed chest, else a diamond for all other pickups and items. It
+  does not pulse. The player's room has a dot instead.
+- **MAP-4** The boss room shall be red as soon as it shows on the map, darker before the
+  visit; the player's dot and MAP-3 go before.
 
 ### 2a: Items
 

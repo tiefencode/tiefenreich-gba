@@ -825,21 +825,18 @@ def slot(size, radius):
     return rim, back
 
 
-def map_cell(fill, rim):
+def map_cell(fill, rim, symbol=()):
+    """A room of the map with a dark symbol in its middle."""
     result = [[None] * 32 for _ in range(16)]
     for y in range(1, 14):
         for x in range(6, 25):
             side, end = x in (6, 24), y in (1, 13)
             if not (side and end):
                 result[y][x] = rim if side or end else fill
-    return result
-
-
-def drawn(rows, colours):
-    """A mark of the map, in the middle of its cell."""
-    picture = [[colours.get(c) for c in row] for row in rows]
-    result = [[None] * 32 for _ in range(16)]
-    paste(result, picture, 15 - len(rows[0]) // 2, 7 - len(rows) // 2)
+    for y, row in enumerate(symbol, 7 - len(symbol) // 2):
+        for x, pixel in enumerate(row, 12):
+            if pixel == "#":
+                result[y][x] = (40, 36, 48)
     return result
 
 
@@ -1212,13 +1209,16 @@ def main():
     for name, picture in uses.items():
         write_sprite(f"item_{name}", picture, (16, 16), palette)
 
-    # The map's rooms: unknown, visited, the player's, and the marks for something left behind and the boss
-    mark = drawn(["....k....", "...kyk...", "..kyyyk..", ".kyyyyyk.", "kyyyyyyyk", ".kyyyyyk.", "..kyyyk..", "...kyk...", "....k...."],
-                 {"k": (16, 12, 20), "y": (255, 200, 60)})
-    boss_mark = drawn(["..kkkk..", ".krrrrk.", "krwrrwrk", "krwrrwrk", "krrrrrrk", ".kkkkkk."],
-                      {"k": (16, 12, 20), "r": (208, 56, 48), "w": (255, 255, 255)})
+    # The map's rooms: unknown, visited, the player's, the boss's before and after the visit, and those with
+    # something left behind in gold; the symbols are the original's, which it draws from shapes
+    dot = ["..###..", ".#####.", "#######", "#######", "#######", ".#####.", "..###.."]
+    heart = [".##.##.", "#######", "#######", "#######", ".#####.", "..###..", "...#..."]
+    chest = ["#######", "#######", ".......", "#######", "#######", "#######", "#######"]
+    diamond = ["...#...", "..###..", ".#####.", "#######", ".#####.", "..###..", "...#..."]
+    gold = (232, 184, 80), (255, 224, 136)
     write_sprite("map", [map_cell((56, 52, 70), (92, 88, 108)), map_cell((96, 104, 84), (150, 160, 130)),
-                         map_cell((214, 214, 190), (255, 255, 255)), mark, boss_mark], (32, 16))
+                         map_cell((214, 214, 190), (255, 255, 255), dot), map_cell((96, 36, 48), (136, 60, 72)),
+                         map_cell((166, 31, 31), (224, 88, 80)), *(map_cell(*gold, symbol) for symbol in (heart, chest, diamond))], (32, 16))
     write_background("menu", menu(((4, 4, 136, 88), (144, 4, 92, 88), (4, 96, 232, 58)),
                                   [(11 + 22 * x, 102 + 24 * y) for y in range(2) for x in range(10)]), 256)
     write_background("menu_debug", menu(((4, 4, 232, 150),), ()), 256)

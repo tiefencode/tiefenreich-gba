@@ -234,7 +234,7 @@ static void test_the_map_shows_visited_rooms_and_those_beside_them()
         bool beside = i == start_room;
         for(Side side : sides) beside |= behind(world, start_room, side) == i;
         CHECK(world.on_map(i) == beside);
-        CHECK(! world.has_loot(i));
+        CHECK(world.left_in(i) == Left::nothing);
     }
 }
 
@@ -243,19 +243,26 @@ static void test_the_map_marks_what_was_left_in_a_visited_room()
     for(PickupKind kind : { PickupKind::half_heart, PickupKind::heart, PickupKind::key, PickupKind::crystal, PickupKind::item, PickupKind::glass_ball })
     {
         World world = arena();
-        CHECK(! world.has_loot(0));
+        CHECK(world.left_in(0) == Left::nothing);
         lay(world, kind);
-        CHECK(world.has_loot(0));
+        CHECK(world.left_in(0) == (kind == PickupKind::half_heart || kind == PickupKind::heart ? Left::heart : Left::thing));
         world.floor.rooms[0].visited = false;
-        CHECK(! world.has_loot(0));
+        CHECK(world.left_in(0) == Left::nothing);
     }
     World world = around(chest_layout);
     world.enter(0, Side::down);
     for(Chest chest : { Chest::closed, Chest::locked, Chest::open, Chest::locked_open })
     {
         world.floor.rooms[0].chest = chest;
-        CHECK(world.has_loot(0) == (chest == Chest::closed || chest == Chest::locked));
+        CHECK(world.left_in(0) == (chest == Chest::closed || chest == Chest::locked ? Left::chest : Left::nothing));
     }
+
+    // A heart goes before a chest, a chest before all else
+    world.floor.rooms[0].chest = Chest::closed;
+    world.floor.rooms[0].loot[0].kind = PickupKind::key;
+    CHECK(world.left_in(0) == Left::chest);
+    world.floor.rooms[0].loot[1].kind = PickupKind::heart;
+    CHECK(world.left_in(0) == Left::heart);
 }
 
 // --- keys and rewards
@@ -1060,7 +1067,7 @@ static void test_the_map_item_shows_every_room_and_makes_a_bit_faster()
 {
     World world(3);
     world.items = bit(Item::map);
-    for(int i = 0; i < room_count; ++i) CHECK(world.on_map(i) && ! world.has_loot(i));
+    for(int i = 0; i < room_count; ++i) CHECK(world.on_map(i) && world.left_in(i) == Left::nothing);
     CHECK(stats_of(bit(Item::map)).speed == base.speed * 115 / 100);
 }
 
