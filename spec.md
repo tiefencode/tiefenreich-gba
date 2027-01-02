@@ -1017,6 +1017,10 @@ other effect beside the colour.
   does neither.
 - **BELLA-4** A shot shall keep the effect it was fired with; only a circle is let go
   as its turn ends. The drops of the Pestsack have none.
+- **BELLA-5** WHILE the player has the Tollkirsche, the figure's colours shall wander
+  through all hues, once around in 1.5 s, also in the ending, as the rainbow of the
+  effects demo does. Red, green and black (STATUS-2, SLOW-3) come first. As SLOW-3 it
+  takes no other palette. The figure is not bent, unlike the original's.
 - Left out of the original's: fireworks, bubbles, stunning, slowing and fear, the
   wavering figure and the longer burning and poison of the player.
 

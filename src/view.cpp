@@ -631,6 +631,14 @@ namespace
         }
     }
 
+    // The Tollkirsche's rainbow: the colours of the figure's own palette go through all hues
+    void turn_hues(const bn::sprite_ptr& figure, bool turns, int clock)
+    {
+        constexpr int round = 90;
+        bn::sprite_palette_ptr palette = figure.palette();
+        palette.set_hue_shift_intensity(turns ? bn::fixed(clock % round) / round : bn::fixed(0));
+    }
+
     void take_look(bn::sprite_ptr& sprite, const bn::sprite_ptr& other)
     {
         sprite.set_tiles(other.shape_size(), other.tiles());
@@ -1207,6 +1215,7 @@ void View::_draw_ending(const game::Game& game)
     constexpr int feet = 20;
     const game::World& world = game.world;
     show_frame(_figure[0], bn::sprite_items::player, player_frame(world.player, true, _clock));
+    turn_hues(_figure[0], world.items & game::bit(game::Item::belladonna), _clock);
     _figure[0].set_y(feet - 2 * 12);
 
     for(int i = 0; i < game::max_shots; ++i)
@@ -2300,6 +2309,8 @@ void View::_draw_player(const game::World& world)
                 player.dead ? game::Status() : player.poisoned);
     }
 
+    const bool tinted = ! player.dead && (player.burning.left || player.poisoned.left || player.slowed);
+    turn_hues(stage.player, world.items & game::bit(game::Item::belladonna) && ! tinted, _clock);
     stage.player.set_horizontal_flip(! player.dead && ! player.hurt && player.facing == game::Side::left);
     stage.player.set_z_order(depth_order(player.position, game::player_half_height));
     stage.player.set_visible(player.dead || player.hurt || (player.invulnerable / 6) % 2 == 0);
