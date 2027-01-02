@@ -195,6 +195,9 @@ constexpr int seek_beat = 8;                       // frames between two looks f
 constexpr int pressed_frames = 8;
 constexpr int max_enemy_shots = 48;
 
+// What lies in a room, the first of them that does, as in the original
+enum class Left : unsigned char { nothing, heart, chest, thing };
+
 enum class DoorState : unsigned char { none, closed, locked, open, exit };
 
 // The box game's own follow, in BoxEvent
@@ -529,7 +532,7 @@ public:
     [[nodiscard]] Vec orbiting() const;            // where the eye is seen on its round, its height taken off
     [[nodiscard]] bool on_map(int room) const;
     [[nodiscard]] Step step_of_shots() const;      // the Tollkirsche's now
-    [[nodiscard]] bool has_loot(int room) const;
+    [[nodiscard]] Left left_in(int room) const;    // what the map shows of it
 
     Player player;
     Staff staffs[max_staffs];

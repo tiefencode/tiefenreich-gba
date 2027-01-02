@@ -1685,7 +1685,8 @@ void View::_draw_map(const game::World& world)
     constexpr int high = 15;
     constexpr int middle_x = -48;
     constexpr int middle_y = -32;
-    enum MapFrame { unknown, visited, current, left_behind, boss };
+    enum MapFrame { unknown, visited, current, unknown_boss, boss, heart, chest, thing };
+    constexpr MapFrame marks[] = { visited, heart, chest, thing };    // in the order of game::Left
     int left = 0;
     int right = 0;
     int top = 0;
@@ -1710,23 +1711,11 @@ void View::_draw_map(const game::World& world)
 
         const int x = middle_x + room.x * wide - (left + right) * wide / 2;
         const int y = middle_y + room.y * high - (top + bottom) * high / 2;
-        const auto show = [&](int frame)
-        {
-            bn::sprite_ptr sprite = bn::sprite_items::map.create_sprite(x, y, frame);
-            sprite.set_z_order(-_menu_icons.size());
-            _menu_icons.push_back(bn::move(sprite));
-        };
-        show(i == world.room ? current : room.visited ? visited : unknown);
-
-        if(i == world.floor.boss)
-        {
-            show(boss);
-        }
-
-        if(world.has_loot(i))
-        {
-            show(left_behind);
-        }
+        const game::Left left_there = world.left_in(i);
+        const bool bosses = i == world.floor.boss && left_there == game::Left::nothing;
+        const MapFrame frame = i == world.room ? current : bosses ? room.visited ? boss : unknown_boss :
+                               room.visited ? marks[int(left_there)] : unknown;
+        _menu_icons.push_back(bn::sprite_items::map.create_sprite(x, y, frame));
     }
 }
 
